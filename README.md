@@ -1,6 +1,6 @@
 # AI Media Studio V2
 
-A free desktop app for stills, video, audio, and a clip Frame Editor. You work on a node canvas, pick a model, and generate. You bring your own API keys (fal for almost everything; optional xAI for prompt enhance; optional Runware for Frame Editor / Aleph). You pay those providers for usage. This app does not sell credits.
+A free desktop app for stills, video, audio, and a clip Frame Editor. You work on a node canvas, pick a model, and generate. You bring your own API keys (fal for image, video, audio, and Frame Editor; optional xAI for prompt enhance). You pay those providers for usage. This app does not sell credits.
 
 Version **2.0.0-rc5**.
 
@@ -16,9 +16,7 @@ Image catalog includes **Meta Muse Image** (T2I + Edit, ~$0.01) and **Bria Fibo 
 
 ## Windows (Release zip)
 
-Current package: **`AIMediaStudioV2-2.0.0-rc5-windows.zip`** (GitHub Releases). Includes YuE2 local music (T2M / Cover / Rerender-from-ABC), Qwen Image 2.1 T2I + multi-ref edit / multi-angle R2I, ACE-Step 1.5 music workflows, MiniMax H3, and prior Muse / Gemini / Wan lanes.
-
-The older **2.0.0-rc4** GitHub asset is stale relative to this tree (no YuE2 AIMS lane / Qwen 2.1 pack from this cut). Prefer the rc5 zip.
+Current package: **`AIMediaStudioV2-2.0.0-rc5-windows.zip`** (GitHub Releases). Music is cloud-only (ElevenLabs, Lyria, MiniMax, Sonilo, Stable Audio). Frame Editor runs on fal. Character Builder is cloud-only.
 
 1. Download the **2.0.0-rc5** Windows zip for this repo (GitHub Releases). Unzip it.
 2. Run `AIMediaStudioV2.exe` or `AMS_V2.bat`. Keep the `_internal` folder next to the exe.
@@ -69,24 +67,12 @@ Bring your own. Never commit `.env` or `secrets.json`.
 
 | Key | Used for | Where to get it |
 |-----|----------|-----------------|
-| fal (`FAL_KEY`) | Image, video, audio, Tools | https://fal.ai/dashboard/keys |
+| fal (`FAL_KEY`) | Image, video, audio, Tools, Frame Editor | https://fal.ai/dashboard/keys |
 | xAI (optional) | Prompt Enhance / Grok text | https://console.x.ai/team/default/api-keys |
-| Runware (optional) | Frame Editor / Aleph only | https://my.runware.ai/keys |
 
-**Local Comfy (no keys).** Settings → COMFY_URL (`http://127.0.0.1:8188`). Test connection. **16 GB VRAM recommended** (graphs built on RTX 5070 Ti). ACE-Step file in `workflows/comfy/` is not wired from Character Builder.
+Character Builder uses the cloud image models only. Music is cloud-only. The song-name field still names the saved file for those cloud music models.
 
-### Character Builder: Local vs Cloud
-
-Toggle at the top of Character Builder, next to Generate / Upload / Ref: **Local Comfy** | **Cloud (fal)**. Persists for the browser session. Defaults to Local when Settings Comfy is Connected, otherwise Cloud. Local is disabled with tooltip “Start ComfyUI” while Offline.
-
-- **Local** — no fal, Est. cost always `$0.00`. Front engine is Z-Image Turbo (fixed, identity prompt, 2 MP 9:16). Angles are Qwen Edit 2511 Multiangle with Horizontal / Vertical / Zoom sliders (not a rewritten identity prompt). Confirm is SeedVR2. If the Comfy client 404s, the error is shown — there is no fal fallback. UI log: `provider: comfy | workflow: … | $0.00`.
-- **Cloud** — existing Front/Angle fal dropdowns and billing. No Comfy.
-
-Do not add Local rows into the fal model list. Create tab is unchanged.
-
-**Local ACE-Step 1.5.** Same COMFY_URL. Browser POSTs `/generate` on AMS; AMS talks to Comfy. Health is GET `{COMFY_URL}/system_stats` (JSON `devices`/`system`). MiniMax / ElevenLabs remain fal fallbacks. No Comfy UI is embedded.
-
-**Local YuE2.** Same COMFY_URL. Music models: text-to-music, cover, re-render from ABC. WAV saved with prefix `AIMS_YuE2_`. Cost $0.00. No fal fallback. CC-BY-NC weights.
+Frame Editor models on fal: LTX 2.5 Shot Edit (timestamped pins), Happy Wan Edit and Happy Wan Prime (stills are untimed references), and Kling 4.0 Edit (stills become first / middle / last frames, not exact times).
 
 Packaged Windows app: Settings only (`%LOCALAPPDATA%\AI Media Studio V2\secrets.json`). From source in production mode: Settings (OS app-data folder above). Dev (`AMS_DEV=1`): Settings or repo-root `.env` (gitignored).
 

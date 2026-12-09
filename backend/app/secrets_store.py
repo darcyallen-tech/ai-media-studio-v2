@@ -21,8 +21,6 @@ SECRETS_FILENAME = "secrets.json"
 # JSON keys (internal)
 _FAL = "fal_key"
 _XAI = "xai_api_key"
-# Optional second provider — Runware (Aleph 2.0). Never used for fal models.
-_RUNWARE = "runware_key"
 
 
 def app_data_dir() -> Path:
@@ -74,7 +72,6 @@ def load_secrets() -> dict[str, str]:
     return {
         "fal_key": str(raw.get(_FAL) or "").strip(),
         "xai_api_key": str(raw.get(_XAI) or "").strip(),
-        "runware_key": str(raw.get(_RUNWARE) or "").strip(),
     }
 
 
@@ -82,10 +79,8 @@ def save_secrets(
     *,
     fal_key: str | None = None,
     xai_api_key: str | None = None,
-    runware_key: str | None = None,
     clear_fal: bool = False,
     clear_xai: bool = False,
-    clear_runware: bool = False,
 ) -> dict[str, str]:
     """
     Update stored keys.
@@ -104,16 +99,10 @@ def save_secrets(
     elif xai_api_key is not None and xai_api_key.strip():
         current["xai_api_key"] = xai_api_key.strip()
 
-    if clear_runware:
-        current["runware_key"] = ""
-    elif runware_key is not None and runware_key.strip():
-        current["runware_key"] = runware_key.strip()
-
     _write_raw(
         {
             _FAL: current["fal_key"],
             _XAI: current["xai_api_key"],
-            _RUNWARE: current.get("runware_key") or "",
         }
     )
     return current
@@ -138,11 +127,6 @@ def has_xai_key() -> bool:
     return bool(effective_xai_key())
 
 
-def has_runware_key() -> bool:
-    """True if Runware/Aleph key is available (optional second provider)."""
-    return bool(effective_runware_key())
-
-
 def effective_fal_key() -> str:
     """Local secrets win over environment / .env."""
     stored = load_secrets().get("fal_key") or ""
@@ -158,38 +142,14 @@ def effective_xai_key() -> str:
     return (os.environ.get("XAI_API_KEY") or os.environ.get("XAI_KEY") or "").strip()
 
 
-def effective_runware_key() -> str:
-    """
-    Runware API key for Aleph 2.0 only.
-
-    Never used for fal models. Local secrets win over RUNWARE_API_KEY env.
-    """
-    stored = load_secrets().get("runware_key") or ""
-    if stored.strip():
-        return stored.strip()
-    return (
-        os.environ.get("RUNWARE_API_KEY")
-        or os.environ.get("RUNWARE_KEY")
-        or ""
-    ).strip()
-
-
 def apply_secrets_to_env() -> None:
-    """
-    Push effective keys into process env so fal_client / openai / runware work.
-
-    Call on startup and after Settings save.
-    FAL and Runware keys stay separate env vars — never mixed.
-    """
+    """Push effective keys into process env so fal and xAI clients work."""
     fal = effective_fal_key()
     xai = effective_xai_key()
-    runware = effective_runware_key()
     if fal:
         os.environ["FAL_KEY"] = fal
     if xai:
         os.environ["XAI_API_KEY"] = xai
-    if runware:
-        os.environ["RUNWARE_API_KEY"] = runware
     # Invalidate cached xAI client so new keys take effect
     try:
         from app.xai_client import get_client

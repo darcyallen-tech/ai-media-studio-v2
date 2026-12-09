@@ -52,7 +52,7 @@ RAW_EXTS = {
 GENERATED_INDEX = LIBRARY_DIR / "generated.json"
 FLAGS_PATH = LIBRARY_DIR / "flags.json"
 
-SKIP_DIR_NAMES = {"_smoke", "__pycache__", "thumbs", "_aleph_proxies"}
+SKIP_DIR_NAMES = {"_smoke", "__pycache__", "thumbs", "_frame_proxies", "_aleph_proxies"}
 
 # External stills/clips named in handoff JSON but living outside the inbox.
 _RESOLVE_EXT: dict[str, Path] = {}

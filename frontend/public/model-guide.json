@@ -1,5 +1,5 @@
 {
-  "title": "AI Media Studio V2 · Model Guide",
+  "title": "AI Media Studio V2 \u00b7 Model Guide",
   "version": "1.0",
   "updated": "2026-08-27",
   "app": "AI Media Studio V2",
@@ -7,7 +7,7 @@
   "sections": [
     {
       "id": "t2i",
-      "label": "Text → Image",
+      "label": "Text \u2192 Image",
       "blurb": "Generate a still from a prompt. Nail start/end frames here before you spend on video.",
       "models": [
         {
@@ -120,7 +120,7 @@
           "modalities": [
             "t2i"
           ],
-          "tagline": "Best for fast stills (0.5K–4K)",
+          "tagline": "Best for fast stills (0.5K\u20134K)",
           "strengths": [
             "Fast Google T2I with resolution control.",
             "Cheap end-frame exploration.",
@@ -171,7 +171,7 @@
           ],
           "weaknesses": [
             "Not the photoreal listing king (use Flux / Seedream).",
-            "Newer SKU — watch edge cases."
+            "Newer SKU \u2014 watch edge cases."
           ],
           "use_cases": [
             "For-sale signs",
@@ -251,13 +251,13 @@
           ],
           "tagline": "Best for instruction + typography (~$0.01)",
           "strengths": [
-            "Meta Muse T2I — follows the instruction tightly.",
+            "Meta Muse T2I \u2014 follows the instruction tightly.",
             "Strong typography / signage stills.",
-            "~$0.01/image. Aspects 21:9–9:21."
+            "~$0.01/image. Aspects 21:9\u20139:21."
           ],
           "weaknesses": [
             "Not the photoreal default (Flux 2 Pro still is).",
-            "No region mask — that's an edit SKU."
+            "No region mask \u2014 that's an edit SKU."
           ],
           "use_cases": [
             "Type on a still",
@@ -268,15 +268,17 @@
         {
           "id": "vision:gpt image 2.5 flare t2i",
           "label": "GPT Image 2.5 Flare (quality / speed)",
-          "modalities": ["t2i"],
-          "tagline": "Default OpenAI still — faster, high quality",
+          "modalities": [
+            "t2i"
+          ],
+          "tagline": "Default OpenAI still \u2014 faster, high quality",
           "strengths": [
             "Fal openai/gpt-image-2.5/flare/text-to-image.",
             "Quality auto through max, including xhigh.",
-            "Transparent background. Est. ~$0.21 @ high 1024²."
+            "Transparent background. Est. ~$0.21 @ high 1024\u00b2."
           ],
           "weaknesses": [
-            "Token-billed — xhigh and max cost more than high.",
+            "Token-billed \u2014 xhigh and max cost more than high.",
             "Not the precision lane (Sunburst is)."
           ],
           "use_cases": [
@@ -288,8 +290,10 @@
         {
           "id": "vision:gpt image 2.5 sunburst t2i",
           "label": "GPT Image 2.5 Sunburst (precision / multi-round edit)",
-          "modalities": ["t2i"],
-          "tagline": "OpenAI precision still — same price, finer detail",
+          "modalities": [
+            "t2i"
+          ],
+          "tagline": "OpenAI precision still \u2014 same price, finer detail",
           "strengths": [
             "Fal openai/gpt-image-2.5/sunburst/text-to-image.",
             "Same quality enum and token price as Flare.",
@@ -297,7 +301,7 @@
           ],
           "weaknesses": [
             "Slower than Flare.",
-            "Token-billed — xhigh and max cost more."
+            "Token-billed \u2014 xhigh and max cost more."
           ],
           "use_cases": [
             "Detail stills",
@@ -308,8 +312,10 @@
         {
           "id": "vision:gpt image 2 t2i",
           "label": "GPT Image 2",
-          "modalities": ["t2i"],
-          "tagline": "Previous OpenAI still — still selectable",
+          "modalities": [
+            "t2i"
+          ],
+          "tagline": "Previous OpenAI still \u2014 still selectable",
           "strengths": [
             "Fal openai/gpt-image-2.",
             "Quality auto/low/medium/high."
@@ -325,14 +331,17 @@
     },
     {
       "id": "i2i",
-      "label": "Image → Image",
+      "label": "Image \u2192 Image",
       "blurb": "Edit a source still. Staging, wardrobe, sky, cleanup.",
       "models": [
         {
           "id": "vision:gpt image 2.5 flare i2i",
           "label": "GPT Image 2.5 Flare (quality / speed)",
-          "modalities": ["i2i", "r2i"],
-          "tagline": "Fast OpenAI edit — up to 16 refs",
+          "modalities": [
+            "i2i",
+            "r2i"
+          ],
+          "tagline": "Fast OpenAI edit \u2014 up to 16 refs",
           "strengths": [
             "Fal openai/gpt-image-2.5/flare/edit. image_urls, max 16.",
             "Quality through max. background auto/transparent/opaque.",
@@ -351,8 +360,11 @@
         {
           "id": "vision:gpt image 2.5 sunburst i2i",
           "label": "GPT Image 2.5 Sunburst (precision / multi-round edit)",
-          "modalities": ["i2i", "r2i"],
-          "tagline": "Precision OpenAI edit — same price as Flare",
+          "modalities": [
+            "i2i",
+            "r2i"
+          ],
+          "tagline": "Precision OpenAI edit \u2014 same price as Flare",
           "strengths": [
             "Fal openai/gpt-image-2.5/sunburst/edit. Up to 16 refs.",
             "Holds the subject across revision rounds."
@@ -370,8 +382,11 @@
         {
           "id": "vision:gpt image 2 i2i",
           "label": "GPT Image 2",
-          "modalities": ["i2i", "r2i"],
-          "tagline": "Previous OpenAI edit — still selectable",
+          "modalities": [
+            "i2i",
+            "r2i"
+          ],
+          "tagline": "Previous OpenAI edit \u2014 still selectable",
           "strengths": [
             "Fal openai/gpt-image-2/edit. Up to 16 refs."
           ],
@@ -414,7 +429,7 @@
           ],
           "tagline": "Strong default for staging / furniture pop-in (licensed)",
           "strengths": [
-            "1–4 images: Image 1 is the source; 2–4 are refs.",
+            "1\u20134 images: Image 1 is the source; 2\u20134 are refs.",
             "Cite <image_1> <image_2> in the instruction.",
             "Licensed data, commercial OK. ~$0.04/image."
           ],
@@ -435,14 +450,14 @@
             "i2i",
             "r2i"
           ],
-          "tagline": "Best for “change only what I asked”",
+          "tagline": "Best for \u201cchange only what I asked\u201d",
           "strengths": [
             "Precise instruction edits. Up to 10 stills.",
             "~$0.01/image.",
             "R2I when you attach extra refs."
           ],
           "weaknesses": [
-            "No mask_url — Add Mask stays hidden.",
+            "No mask_url \u2014 Add Mask stays hidden.",
             "Not a furniture-pop-in default (Fibo Edit 1.5 is)."
           ],
           "use_cases": [
@@ -464,7 +479,7 @@
             "When Pro's first pass isn't enough."
           ],
           "weaknesses": [
-            "Est. ~$0.07 first MP — spendy vs Pro.",
+            "Est. ~$0.07 first MP \u2014 spendy vs Pro.",
             "Overkill for small cleanups."
           ],
           "use_cases": [
@@ -503,7 +518,7 @@
             "Mature Kontext workflow."
           ],
           "weaknesses": [
-            "Strict aspect_ratio enum — mismatches get snapped.",
+            "Strict aspect_ratio enum \u2014 mismatches get snapped.",
             "Single image, not a ref pack."
           ],
           "use_cases": [
@@ -586,8 +601,8 @@
           ],
           "tagline": "Best for editing type and faces",
           "strengths": [
-            "1–3 refs. Faces, type, signage.",
-            "$0.04 @1K · $0.075 @2K."
+            "1\u20133 refs. Faces, type, signage.",
+            "$0.04 @1K \u00b7 $0.075 @2K."
           ],
           "weaknesses": [
             "Not the staging workhorse."
@@ -611,60 +626,45 @@
             "Up to 3 sources."
           ],
           "weaknesses": [
-            "Older Grok edit SKUs still sit in the catalog — prefer this one."
+            "Older Grok edit SKUs still sit in the catalog \u2014 prefer this one."
           ],
           "use_cases": [
             "Grok-stack edits"
           ]
         },
         {
-          "id": "studio:img:mai image 2.5 pro",
-          "label": "MAI-Image-2.5-Pro (edit)",
+          "id": "studio:img:mai image 2.7",
+          "label": "MAI-Image-2.7 (edit)",
           "modalities": [
             "i2i"
           ],
-          "tagline": "Best Microsoft Pro edit",
+          "tagline": "Microsoft image edit (replaces 2.5 and 2.5 Pro)",
           "strengths": [
-            "Token-billed Pro edit on fal.",
-            "Alternate photoreal editor."
+            "Live fal endpoint microsoft/mai-image-2.7/edit.",
+            "Up to 5 stills. 1K or 2K.",
+            "About $0.05 for a typical edit (token-billed)."
           ],
           "weaknesses": [
-            "Est. ~$0.18–$0.27/image.",
-            "Less V2 battle-testing than Flux / Banana."
+            "2.5 and 2.5 Pro no longer have a live fal API.",
+            "Cost varies with token use."
           ],
           "use_cases": [
-            "When Flux/Banana refuse a look"
-          ]
-        },
-        {
-          "id": "studio:img:mai image 2.5",
-          "label": "MAI-Image-2.5 (edit)",
-          "modalities": [
-            "i2i"
-          ],
-          "tagline": "Best lighter Microsoft edit",
-          "strengths": [
-            "Faster/cheaper than MAI Pro.",
-            "Est. ~$0.05–$0.08/image."
-          ],
-          "weaknesses": [
-            "Not the default staging path."
-          ],
-          "use_cases": [
-            "Cheap Microsoft-stack edits"
+            "When Flux or Banana refuse a look"
           ]
         }
       ]
     },
     {
       "id": "r2i",
-      "label": "Reference → Image",
+      "label": "Reference \u2192 Image",
       "blurb": "Edit with extra reference stills (identity, style, product).",
       "models": [
         {
           "id": "vision:gpt image 2.5 flare r2i",
           "label": "GPT Image 2.5 Flare (quality / speed)",
-          "modalities": ["r2i"],
+          "modalities": [
+            "r2i"
+          ],
           "tagline": "Fast OpenAI multi-ref still",
           "strengths": [
             "Same flare/edit endpoint. Up to 16 image_urls.",
@@ -681,7 +681,9 @@
         {
           "id": "vision:gpt image 2.5 sunburst r2i",
           "label": "GPT Image 2.5 Sunburst (precision / multi-round edit)",
-          "modalities": ["r2i"],
+          "modalities": [
+            "r2i"
+          ],
           "tagline": "Precision OpenAI multi-ref still",
           "strengths": [
             "Same sunburst/edit endpoint. Up to 16 refs.",
@@ -698,7 +700,9 @@
         {
           "id": "vision:gpt image 2 r2i",
           "label": "GPT Image 2",
-          "modalities": ["r2i"],
+          "modalities": [
+            "r2i"
+          ],
           "tagline": "Previous OpenAI multi-ref still",
           "strengths": [
             "Fal openai/gpt-image-2/edit. Still in the picker."
@@ -746,7 +750,7 @@
             "When Pro's first pass isn't enough."
           ],
           "weaknesses": [
-            "Est. ~$0.07 first MP — spendy vs Pro.",
+            "Est. ~$0.07 first MP \u2014 spendy vs Pro.",
             "Overkill for small cleanups."
           ],
           "use_cases": [
@@ -825,8 +829,8 @@
           ],
           "tagline": "Best for editing type and faces",
           "strengths": [
-            "1–3 refs. Faces, type, signage.",
-            "$0.04 @1K · $0.075 @2K."
+            "1\u20133 refs. Faces, type, signage.",
+            "$0.04 @1K \u00b7 $0.075 @2K."
           ],
           "weaknesses": [
             "Not the staging workhorse."
@@ -850,7 +854,7 @@
             "Up to 3 sources."
           ],
           "weaknesses": [
-            "Older Grok edit SKUs still sit in the catalog — prefer this one."
+            "Older Grok edit SKUs still sit in the catalog \u2014 prefer this one."
           ],
           "use_cases": [
             "Grok-stack edits"
@@ -865,7 +869,7 @@
           ],
           "tagline": "Best cheap multi-ref instruction edit",
           "strengths": [
-            "Up to 10 stills. Precise “change only what I asked.”",
+            "Up to 10 stills. Precise \u201cchange only what I asked.\u201d",
             "~$0.01/image."
           ],
           "weaknesses": [
@@ -881,7 +885,7 @@
     },
     {
       "id": "t2v",
-      "label": "Text → Video",
+      "label": "Text \u2192 Video",
       "blurb": "Prompt to a clip. Native audio on most flagship models.",
       "models": [
         {
@@ -890,11 +894,11 @@
           "modalities": [
             "t2v"
           ],
-          "tagline": "Best all-round T2V with draft→enhance",
+          "tagline": "Best all-round T2V with draft\u2192enhance",
           "strengths": [
-            "5–20s, native audio.",
+            "5\u201320s, native audio.",
             "Draft then enhance to cut cost.",
-            "BFL on fal — V2 already wired."
+            "BFL on fal \u2014 V2 already wired."
           ],
           "weaknesses": [
             "Not 30s (that's Seedance).",
@@ -913,7 +917,7 @@
           ],
           "tagline": "Best for long single-shot T2V (up to 30s)",
           "strengths": [
-            "Native 4–30s with audio.",
+            "Native 4\u201330s with audio.",
             "480p/720p/1080p.",
             "Strong motion."
           ],
@@ -935,7 +939,7 @@
           "tagline": "Best 30s @ 1080p T2V with native audio",
           "strengths": [
             "Up to 30s @ 1080p, native audio.",
-            "Cost scales with seconds × resolution ($0.05/s 480p, $0.10/s 720p, $0.20/s 1080p).",
+            "Cost scales with seconds \u00d7 resolution ($0.05/s 480p, $0.10/s 720p, $0.20/s 1080p).",
             "Commercial use OK on fal."
           ],
           "weaknesses": [
@@ -955,7 +959,7 @@
           ],
           "tagline": "Best value cinematic T2V (2K, stereo)",
           "strengths": [
-            "5–15s, 2K, native stereo audio.",
+            "5\u201315s, 2K, native stereo audio.",
             "Open-weight partner on fal.",
             "Storyboard default family."
           ],
@@ -976,8 +980,8 @@
           ],
           "tagline": "H3 family, 480P/768P (promo pricing)",
           "strengths": [
-            "5–15s beside H3 (does not replace it).",
-            "Launch promo $0.025/s @480P · $0.04/s @768P until 1 Sep 2026.",
+            "5\u201315s beside H3 (does not replace it).",
+            "Launch promo $0.025/s @480P \u00b7 $0.04/s @768P until 1 Sep 2026.",
             "prompt_expansion_mode default balanced."
           ],
           "weaknesses": [
@@ -997,12 +1001,12 @@
           ],
           "tagline": "Best NL Google T2V on fal v1.1",
           "strengths": [
-            "3–10s (default 8) · 16:9/9:16 · 360p–4k.",
-            "Est. $0.03/s @360p · $0.10/s @720p · $0.15/s @1080p · $0.30/s @4k."
+            "3\u201310s (default 8) \u00b7 16:9/9:16 \u00b7 360p\u20134k.",
+            "Est. $0.03/s @360p \u00b7 $0.10/s @720p \u00b7 $0.15/s @1080p \u00b7 $0.30/s @4k."
           ],
           "weaknesses": [
             "Aspect is 16:9 or 9:16 only.",
-            "v1.1 endpoints only — not the old v1 SKU."
+            "v1.1 endpoints only \u2014 not the old v1 SKU."
           ],
           "use_cases": [
             "Prompt-to-clip",
@@ -1022,7 +1026,7 @@
           ],
           "weaknesses": [
             "~$0.40/s. Max 4/6/8s.",
-            "Don't estimate 15s/60s — helper won't clamp."
+            "Don't estimate 15s/60s \u2014 helper won't clamp."
           ],
           "use_cases": [
             "Campaign heroes",
@@ -1056,11 +1060,11 @@
           ],
           "tagline": "Best cinematic Kling T2V",
           "strengths": [
-            "3–15s, native audio, 16:9/9:16/1:1.",
+            "3\u201315s, native audio, 16:9/9:16/1:1.",
             "Storyboard maps Shots to native multi_prompt (customize or intelligent cuts)."
           ],
           "weaknesses": [
-            "V2 currently prices Standard T2V the same as Pro — treat Pro as the real SKU until that's fixed.",
+            "V2 currently prices Standard T2V the same as Pro \u2014 treat Pro as the real SKU until that's fixed.",
             "Not 30s."
           ],
           "use_cases": [
@@ -1076,8 +1080,8 @@
           ],
           "tagline": "Best cheaper Kling 3 T2V (in theory)",
           "strengths": [
-            "Same 3–15s native-audio family.",
-            "Storyboard multi_prompt like Pro (no @Element tray — T2V schema has no elements)."
+            "Same 3\u201315s native-audio family.",
+            "Storyboard multi_prompt like Pro (no @Element tray \u2014 T2V schema has no elements)."
           ],
           "weaknesses": [
             "Estimate currently matches Pro ($2.52 / 15s). Prefer O3 Standard if you want a real cheaper Kling.",
@@ -1095,7 +1099,7 @@
           ],
           "tagline": "Best Kling O3 T2V",
           "strengths": [
-            "3–15s native audio. ~$0.168/s with audio."
+            "3\u201315s native audio. ~$0.168/s with audio."
           ],
           "weaknesses": [
             "O3 vs 3.0 naming is easy to mix up in the dropdown."
@@ -1113,7 +1117,7 @@
           "tagline": "Best cheap Kling T2V",
           "strengths": [
             "Actually cheaper (~$0.112/s).",
-            "3–15s native audio."
+            "3\u201315s native audio."
           ],
           "weaknesses": [
             "Less polish than O3 Pro / 3.0 Pro."
@@ -1131,7 +1135,7 @@
           "tagline": "Best Grok T2V",
           "strengths": [
             "Strong motion + native audio.",
-            "1–15s."
+            "1\u201315s."
           ],
           "weaknesses": [
             "Not the listing default (H3 / FLUX 3 / Kling)."
@@ -1167,7 +1171,7 @@
           ],
           "tagline": "Best LTX iteration / 4K",
           "strengths": [
-            "6–20s, up to 4K.",
+            "6\u201320s, up to 4K.",
             "Cheaper than Pro."
           ],
           "weaknesses": [
@@ -1186,44 +1190,23 @@
           ],
           "tagline": "Best current Luma T2V",
           "strengths": [
-            "5s or 10s · 540p/720p/1080p.",
+            "5s or 10s \u00b7 540p/720p/1080p.",
             "Est. $0.50 / $1 / $2 for 5s at 540/720/1080; 10s doubles."
           ],
           "weaknesses": [
-            "Ray 2 is hidden; this is the list SKU.",
+            "Ray 2 was removed from fal. This Ray 3.2 row is the live model.",
             "Only two durations."
           ],
           "use_cases": [
             "Cinematic T2V",
             "Short Luma takes"
           ]
-        },
-        {
-          "id": "vision:mirage avatar x t2v",
-          "label": "Mirage Avatar X (script)",
-          "modalities": [
-            "t2v"
-          ],
-          "tagline": "Best talking-head from a script",
-          "strengths": [
-            "Prompt = spoken script (50–1500 chars).",
-            "Talking-head, not B-roll."
-          ],
-          "weaknesses": [
-            "Needs a face/identity path for lock (use R2V).",
-            "Not a world-gen model.",
-            "No duration enum in catalog."
-          ],
-          "use_cases": [
-            "Agent-style addresses",
-            "Listing VO to camera"
-          ]
         }
       ]
     },
     {
       "id": "i2v",
-      "label": "Image → Video",
+      "label": "Image \u2192 Video",
       "blurb": "Animate a start still. Best path for a character you already trust.",
       "models": [
         {
@@ -1232,11 +1215,11 @@
           "modalities": [
             "i2v"
           ],
-          "tagline": "Best still→video with native audio",
+          "tagline": "Best still\u2192video with native audio",
           "strengths": [
             "Animates a still, aspect follows the plate.",
-            "Draft→enhance wired.",
-            "5–20s."
+            "Draft\u2192enhance wired.",
+            "5\u201320s."
           ],
           "weaknesses": [
             "Identity lock is weaker than H3 Omni / Seedance R2V.",
@@ -1260,12 +1243,12 @@
             "Prefer I2V start-frame over R2V for photoreal people."
           ],
           "weaknesses": [
-            "R2V face filter is a different SKU — this I2V path is the safer Seedance route for characters.",
+            "R2V face filter is a different SKU \u2014 this I2V path is the safer Seedance route for characters.",
             "Catalog max_ref_images=4 is leftover metadata."
           ],
           "use_cases": [
             "Long interior moves",
-            "Character still → performance"
+            "Character still \u2192 performance"
           ]
         },
         {
@@ -1274,19 +1257,19 @@
           "modalities": [
             "i2v"
           ],
-          "tagline": "Best 30s @ 1080p still→video with last frame",
+          "tagline": "Best 30s @ 1080p still\u2192video with last frame",
           "strengths": [
             "Start still required; optional last frame.",
             "Up to 30s @ 1080p, native audio.",
-            "Cost scales with seconds × resolution."
+            "Cost scales with seconds \u00d7 resolution."
           ],
           "weaknesses": [
-            "1080p 30s is $6.00 — check Est. cost.",
+            "1080p 30s is $6.00 \u2014 check Est. cost.",
             "Not an identity pack (use R2V for multi-ref)."
           ],
           "use_cases": [
-            "Long still→clip",
-            "First→last without a dedicated bridge SKU"
+            "Long still\u2192clip",
+            "First\u2192last without a dedicated bridge SKU"
           ]
         },
         {
@@ -1298,7 +1281,7 @@
           "tagline": "Best default I2V",
           "strengths": [
             "First-frame still, optional end frame.",
-            "5–15s, 2K-class, stereo audio.",
+            "5\u201315s, 2K-class, stereo audio.",
             "Storyboard-friendly."
           ],
           "weaknesses": [
@@ -1306,8 +1289,8 @@
             "JPEG proxy before upload can soften fine detail."
           ],
           "use_cases": [
-            "Default still→clip",
-            "First→last without a dedicated bridge SKU"
+            "Default still\u2192clip",
+            "First\u2192last without a dedicated bridge SKU"
           ]
         },
         {
@@ -1316,18 +1299,18 @@
           "modalities": [
             "i2v"
           ],
-          "tagline": "H3 I2V sibling — 480P/768P promo",
+          "tagline": "H3 I2V sibling \u2014 480P/768P promo",
           "strengths": [
             "Start still; optional last frame (end_image_url).",
-            "5–15s. Promo $0.025/s @480P · $0.04/s @768P until 1 Sep 2026."
+            "5\u201315s. Promo $0.025/s @480P \u00b7 $0.04/s @768P until 1 Sep 2026."
           ],
           "weaknesses": [
             "Aspect follows the start image.",
             "Does not replace H3 2K."
           ],
           "use_cases": [
-            "Cheaper still→clip",
-            "First→last on H3 Max"
+            "Cheaper still\u2192clip",
+            "First\u2192last on H3 Max"
           ]
         },
         {
@@ -1339,15 +1322,15 @@
           "tagline": "Google I2V with optional last frame",
           "strengths": [
             "image_url required; optional end_image_url.",
-            "3–10s · 360p–4k. Real fal per-second rates."
+            "3\u201310s \u00b7 360p\u20134k. Real fal per-second rates."
           ],
           "weaknesses": [
             "Aspect 16:9 / 9:16 only.",
-            "No fake first/last on the V2V edit SKU — that's a different row."
+            "No fake first/last on the V2V edit SKU \u2014 that's a different row."
           ],
           "use_cases": [
             "Animate a still",
-            "First→last Gemini"
+            "First\u2192last Gemini"
           ]
         },
         {
@@ -1358,7 +1341,7 @@
           ],
           "tagline": "Best cinematic Kling I2V",
           "strengths": [
-            "3–15s, optional end still.",
+            "3\u201315s, optional end still.",
             "Elements tray: frontal + extra stills or a motion clip, cited as @Element1.",
             "Storyboard maps Shots to multi_prompt (customize / intelligent cuts)."
           ],
@@ -1378,7 +1361,7 @@
           ],
           "tagline": "Best cheaper Kling 3 I2V",
           "strengths": [
-            "Same 3–15s family, actually cheaper than Pro on I2V ($1.68 vs $2.10 / 15s).",
+            "Same 3\u201315s family, actually cheaper than Pro on I2V ($1.68 vs $2.10 / 15s).",
             "Same Elements (@ElementN) + Storyboard multi_prompt as Pro."
           ],
           "weaknesses": [
@@ -1396,7 +1379,7 @@
           ],
           "tagline": "Best Kling O3 I2V",
           "strengths": [
-            "Start + optional end. 3–15s."
+            "Start + optional end. 3\u201315s."
           ],
           "weaknesses": [
             "O3 vs 3.0 naming clutter."
@@ -1428,7 +1411,7 @@
           "modalities": [
             "i2v"
           ],
-          "tagline": "Best prestige still→move",
+          "tagline": "Best prestige still\u2192move",
           "strengths": [
             "Cinematic I2V. Keep architecture in the prompt."
           ],
@@ -1462,7 +1445,7 @@
           "modalities": [
             "i2v"
           ],
-          "tagline": "Best Grok still→video",
+          "tagline": "Best Grok still\u2192video",
           "strengths": [
             "Strong motion + native audio from a start still."
           ],
@@ -1479,7 +1462,7 @@
           "modalities": [
             "i2v"
           ],
-          "tagline": "Best LTX still→video",
+          "tagline": "Best LTX still\u2192video",
           "strengths": [
             "Native audio. Optional last frame on Fast sibling."
           ],
@@ -1498,7 +1481,7 @@
           ],
           "tagline": "Best LTX I2V iteration",
           "strengths": [
-            "6–20s, up to 4K, optional last frame."
+            "6\u201320s, up to 4K, optional last frame."
           ],
           "weaknesses": [
             "Softer than Pro."
@@ -1510,7 +1493,7 @@
         },
         {
           "id": "studio:vid:flux 3 first last",
-          "label": "FLUX 3 First→Last",
+          "label": "FLUX 3 First\u2192Last",
           "modalities": [
             "bridge",
             "i2v"
@@ -1518,7 +1501,7 @@
           "tagline": "Best FLUX 3 connect-shot",
           "strengths": [
             "Bridges two stills with native audio.",
-            "Draft→enhance wired."
+            "Draft\u2192enhance wired."
           ],
           "weaknesses": [
             "Needs both frames.",
@@ -1533,7 +1516,7 @@
     },
     {
       "id": "r2v",
-      "label": "Reference → Video",
+      "label": "Reference \u2192 Video",
       "blurb": "Lock subject/style from a pack of stills (and sometimes video/audio).",
       "models": [
         {
@@ -1545,8 +1528,8 @@
           "tagline": "Best character lock (storyboard default)",
           "strengths": [
             "Up to 9 images + 3 videos + 3 audio.",
-            "Storyboard default — photoreal people stay usable.",
-            "Stereo, 5–15s."
+            "Storyboard default \u2014 photoreal people stay usable.",
+            "Stereo, 5\u201315s."
           ],
           "weaknesses": [
             "12 total refs cap.",
@@ -1568,7 +1551,7 @@
           "tagline": "Cheaper Max stack, multi-ref characters/scenes",
           "strengths": [
             "Same Image 1 / Video 1 / Audio 1 citations as H3 Omni.",
-            "5–15s · 480P/768P. Est. $0.08/s output.",
+            "5\u201315s \u00b7 480P/768P. Est. $0.08/s output.",
             "First 4096 ref tokens included."
           ],
           "weaknesses": [
@@ -1588,12 +1571,12 @@
           ],
           "tagline": "Cite <IMAGE_REF_0> / <VIDEO_REF_0>",
           "strengths": [
-            "image_urls + up to 3 reference videos (each ≤3s).",
+            "image_urls + up to 3 reference videos (each \u22643s).",
             "Prompt tags match the fal schema."
           ],
           "weaknesses": [
             "No audio ref field on this schema.",
-            "Reference clips must be short (≤3s)."
+            "Reference clips must be short (\u22643s)."
           ],
           "use_cases": [
             "Identity + motion refs",
@@ -1628,7 +1611,7 @@
           "modalities": [
             "r2v"
           ],
-          "tagline": "Best multimodal ref pack — avoid tight photoreal faces",
+          "tagline": "Best multimodal ref pack \u2014 avoid tight photoreal faces",
           "strengths": [
             "Up to 50 refs (image/video/audio), up to 30s, native audio.",
             "Best motion in-family."
@@ -1669,7 +1652,7 @@
           ],
           "tagline": "Best prestige R2V",
           "strengths": [
-            "1–N reference stills.",
+            "1\u2013N reference stills.",
             "Veo look."
           ],
           "weaknesses": [
@@ -1678,37 +1661,17 @@
           "use_cases": [
             "Short prestige identity clips"
           ]
-        },
-        {
-          "id": "vision:mirage avatar x r2v",
-          "label": "Mirage Avatar X R2V",
-          "modalities": [
-            "r2v"
-          ],
-          "tagline": "Best identity-locked talking head",
-          "strengths": [
-            "Needs a voice/audio ref (optional talking-head still).",
-            "$0.30/s."
-          ],
-          "weaknesses": [
-            "Not B-roll. Script/audio driven.",
-            "No duration enum — quotes will scale to whatever you send."
-          ],
-          "use_cases": [
-            "Avatar from a real VO",
-            "Presenters"
-          ]
         }
       ]
     },
     {
       "id": "bridge",
-      "label": "First → Last",
+      "label": "First \u2192 Last",
       "blurb": "Bridge two stills into one move. Connect shots, room-to-room.",
       "models": [
         {
           "id": "studio:vid:flux 3 first last",
-          "label": "FLUX 3 First→Last",
+          "label": "FLUX 3 First\u2192Last",
           "modalities": [
             "bridge",
             "i2v"
@@ -1716,7 +1679,7 @@
           "tagline": "Best FLUX 3 connect-shot",
           "strengths": [
             "Bridges two stills with native audio.",
-            "Draft→enhance wired."
+            "Draft\u2192enhance wired."
           ],
           "weaknesses": [
             "Needs both frames.",
@@ -1729,7 +1692,7 @@
         },
         {
           "id": "vision:veo 3.1 bridge",
-          "label": "Veo 3.1 First→Last",
+          "label": "Veo 3.1 First\u2192Last",
           "modalities": [
             "bridge"
           ],
@@ -1741,12 +1704,12 @@
             "8s, ~$0.40/s."
           ],
           "use_cases": [
-            "Upstairs → living room heroes"
+            "Upstairs \u2192 living room heroes"
           ]
         },
         {
           "id": "vision:veo 3.1 fast bridge",
-          "label": "Veo 3.1 Fast First→Last",
+          "label": "Veo 3.1 Fast First\u2192Last",
           "modalities": [
             "bridge"
           ],
@@ -1766,33 +1729,16 @@
     },
     {
       "id": "v2v",
-      "label": "Video → Video",
+      "label": "Video \u2192 Video",
       "blurb": "Edit or retake an existing clip. Length usually follows the source.",
       "models": [
         {
-          "id": "studio:vid:id v2v",
-          "label": "ID-V2V (identity restyle / short pin-edit)",
-          "modalities": ["v2v"],
-          "tagline": "Partial pin-edit. For 2–30s multi-pin use Frame Editor (Aleph).",
-          "strengths": [
-            "Fal fal-ai/id-v2v. Source video plus a restyled first frame.",
-            "480p or 720p, at most 241 frames. Est. $0.20/s.",
-            "Relight is a second row: fal-ai/id-v2v/relight."
-          ],
-          "weaknesses": [
-            "Not Aleph. No 4K and no 30s.",
-            "Frame Editor stays Aleph 2.0 only."
-          ],
-          "use_cases": [
-            "Identity restyle of a short clip",
-            "Lighting change via the Relight row"
-          ]
-        },
-        {
           "id": "studio:vid:ray 3.2 v2v",
           "label": "Ray 3.2 V2V",
-          "modalities": ["v2v"],
-          "tagline": "5s or 10s only. For 2–30s multi-pin use Frame Editor (Aleph).",
+          "modalities": [
+            "v2v"
+          ],
+          "tagline": "5s or 10s only. For 2\u201330s multi-pin use Frame Editor.",
           "strengths": [
             "Fal luma/agent/ray/v3.2/video-to-video. Sibling of Ray 3.2 T2V.",
             "Source video, optional start image or indexed keyframes.",
@@ -1814,13 +1760,13 @@
           ],
           "tagline": "Best default clip edit",
           "strengths": [
-            "Motion-preserving V2V. Length matches source (3–15s).",
+            "Motion-preserving V2V. Length matches source (3\u201315s).",
             "V2 default video edit.",
             "Elements tray (@ElementN) plus @ImageN refs (max 4 combined)."
           ],
           "weaknesses": [
             "Won't magically lengthen a clip.",
-            "Helper will quote 60s if you send it — clamp to source length."
+            "Helper will quote 60s if you send it \u2014 clamp to source length."
           ],
           "use_cases": [
             "Wardrobe/bg tweaks on a take",
@@ -1835,7 +1781,7 @@
           ],
           "tagline": "Best quality Kling V2V",
           "strengths": [
-            "Higher quality than Standard. 3–15s source.",
+            "Higher quality than Standard. 3\u201315s source.",
             "Same Elements tray (@ElementN) as Standard."
           ],
           "weaknesses": [
@@ -1853,12 +1799,12 @@
           ],
           "tagline": "NL edit of a real clip, native 4K, listing-grade, spendy",
           "strengths": [
-            "Native 4K out — no upscale pass.",
+            "Native 4K out \u2014 no upscale pass.",
             "@Video1 + optional @ElementN / @ImageN (max 4 combined).",
-            "Source 3–15s mp4/mov, 720–3840px, max 200MB."
+            "Source 3\u201315s mp4/mov, 720\u20133840px, max 200MB."
           ],
           "weaknesses": [
-            "Est. $0.42/s — do not copy Standard $0.126/s.",
+            "Est. $0.42/s \u2014 do not copy Standard $0.126/s.",
             "Length follows the source; not a 30s model."
           ],
           "use_cases": [
@@ -1876,7 +1822,7 @@
           "strengths": [
             "Motion and camera from the source clip (@Video1).",
             "Swap subject/look with @ElementN / @ImageN.",
-            "Native 4K. Duration 3–15s · aspect auto|16:9|9:16|1:1."
+            "Native 4K. Duration 3\u201315s \u00b7 aspect auto|16:9|9:16|1:1."
           ],
           "weaknesses": [
             "Est. $0.42/s.",
@@ -1895,7 +1841,7 @@
           ],
           "tagline": "Best surgical retake",
           "strengths": [
-            "Regenerate a 2–16s segment, lock surrounding motion."
+            "Regenerate a 2\u201316s segment, lock surrounding motion."
           ],
           "weaknesses": [
             "Not a full restyle model."
@@ -1932,10 +1878,10 @@
           "tagline": "Best NL video edit (prompt + source clip)",
           "strengths": [
             "Natural-language video edit. video_url + prompt.",
-            "No first/last frame. Optional 360p–4k."
+            "No first/last frame. Optional 360p\u20134k."
           ],
           "weaknesses": [
-            "No duration/aspect on the API — output follows the source.",
+            "No duration/aspect on the API \u2014 output follows the source.",
             "Not a retake SKU (use LTX 2.3 Retake for local reshoots)."
           ],
           "use_cases": [
@@ -1953,10 +1899,10 @@
           "tagline": "Best native-audio extend",
           "strengths": [
             "Continue a clip with prompt + audio.",
-            "Draft→enhance wired."
+            "Draft\u2192enhance wired."
           ],
           "weaknesses": [
-            "Estimate currently uses the I2V rate ($2.55 / 15s) — real extend is costlier.",
+            "Estimate currently uses the I2V rate ($2.55 / 15s) \u2014 real extend is costlier.",
             "Source clip size/length limits."
           ],
           "use_cases": [
@@ -1974,7 +1920,7 @@
           "tagline": "Best lipsync (clip + dialogue)",
           "strengths": [
             "Source clip + dialogue audio. Est. $8/min.",
-            "Prompt unused — don't fight it."
+            "Prompt unused \u2014 don't fight it."
           ],
           "weaknesses": [
             "Not a generator. Needs a decent face take.",
@@ -2002,10 +1948,10 @@
           "tagline": "Best native-audio extend",
           "strengths": [
             "Continue a clip with prompt + audio.",
-            "Draft→enhance wired."
+            "Draft\u2192enhance wired."
           ],
           "weaknesses": [
-            "Estimate currently uses the I2V rate ($2.55 / 15s) — real extend is costlier.",
+            "Estimate currently uses the I2V rate ($2.55 / 15s) \u2014 real extend is costlier.",
             "Source clip size/length limits."
           ],
           "use_cases": [
@@ -2023,11 +1969,13 @@
         {
           "id": "audio:elevenlabs music v2.5",
           "label": "ElevenLabs Music v2.5",
-          "modalities": ["music"],
-          "tagline": "Current ElevenMusic — richer arrangements",
+          "modalities": [
+            "music"
+          ],
+          "tagline": "Current ElevenMusic \u2014 richer arrangements",
           "strengths": [
             "Fal elevenlabs/music/v2.5. Prompt mode (no composition plan).",
-            "Duration 3s–600s. Instrumental checkbox sets force_instrumental.",
+            "Duration 3s\u2013600s. Instrumental checkbox sets force_instrumental.",
             "Sung tracks append the Lyrics block. Est. $0.60 per billed minute."
           ],
           "weaknesses": [
@@ -2042,8 +1990,10 @@
         {
           "id": "audio:lyria 3.5",
           "label": "Lyria 3.5",
-          "modalities": ["music"],
-          "tagline": "Newest Google music — flat $0.10",
+          "modalities": [
+            "music"
+          ],
+          "tagline": "Newest Google music \u2014 flat $0.10",
           "strengths": [
             "Fal google/lyria-3.5. One prompt: style, then lyrics when sung.",
             "Optional source still as image_url.",
@@ -2084,9 +2034,9 @@
           "modalities": [
             "music"
           ],
-          "tagline": "Earlier ElevenLabs Music — kept below v2.5",
+          "tagline": "Earlier ElevenLabs Music \u2014 kept below v2.5",
           "strengths": [
-            "Duration 3s–3 min.",
+            "Duration 3s\u20133 min.",
             "Instrumental-friendly.",
             "Endpoint fal-ai/elevenlabs/music stays callable."
           ],
@@ -2123,7 +2073,7 @@
           ],
           "tagline": "Best licensed-commercial music claim",
           "strengths": [
-            "Marketed commercial-use text→music.",
+            "Marketed commercial-use text\u2192music.",
             "Duration control."
           ],
           "weaknesses": [
@@ -2166,7 +2116,7 @@
           ],
           "tagline": "Best default SFX",
           "strengths": [
-            "Text→SFX 0.5–22s.",
+            "Text\u2192SFX 0.5\u201322s.",
             "Optional seamless loop.",
             "V2 SFX default."
           ],
@@ -2310,7 +2260,7 @@
             "Listing/product stills to delivery res."
           ],
           "weaknesses": [
-            "ToolNode shows a static catalog cost — it does not re-quote on factor."
+            "ToolNode shows a static catalog cost \u2014 it does not re-quote on factor."
           ],
           "use_cases": [
             "4K stills",
@@ -2362,7 +2312,7 @@
             "Creative/generative upscale (~$0.24)."
           ],
           "weaknesses": [
-            "Can invent detail — don't use on legal photos."
+            "Can invent detail \u2014 don't use on legal photos."
           ],
           "use_cases": [
             "AI stills that need size"
@@ -2428,7 +2378,7 @@
             "upscale",
             "finish"
           ],
-          "tagline": "Best Topaz video finish — quotes are placeholders",
+          "tagline": "Best Topaz video finish \u2014 quotes are placeholders",
           "strengths": [
             "Real Topaz SKUs are in the dropdown (denoise, restore, CG, generative)."
           ],
@@ -2474,7 +2424,7 @@
           "tagline": "Best lipsync (clip + dialogue)",
           "strengths": [
             "Source clip + dialogue audio. Est. $8/min.",
-            "Prompt unused — don't fight it."
+            "Prompt unused \u2014 don't fight it."
           ],
           "weaknesses": [
             "Not a generator. Needs a decent face take.",
@@ -2492,7 +2442,7 @@
             "upscale",
             "finish"
           ],
-          "tagline": "Best Topaz video finish — quotes are placeholders",
+          "tagline": "Best Topaz video finish \u2014 quotes are placeholders",
           "strengths": [
             "Real Topaz SKUs are in the dropdown (denoise, restore, CG, generative)."
           ],
@@ -2618,7 +2568,7 @@
       "modalities": [
         "t2i"
       ],
-      "tagline": "Best for fast stills (0.5K–4K)",
+      "tagline": "Best for fast stills (0.5K\u20134K)",
       "strengths": [
         "Fast Google T2I with resolution control.",
         "Cheap end-frame exploration.",
@@ -2669,7 +2619,7 @@
       ],
       "weaknesses": [
         "Not the photoreal listing king (use Flux / Seedream).",
-        "Newer SKU — watch edge cases."
+        "Newer SKU \u2014 watch edge cases."
       ],
       "use_cases": [
         "For-sale signs",
@@ -2749,13 +2699,13 @@
       ],
       "tagline": "Best for instruction + typography (~$0.01)",
       "strengths": [
-        "Meta Muse T2I — follows the instruction tightly.",
+        "Meta Muse T2I \u2014 follows the instruction tightly.",
         "Strong typography / signage stills.",
-        "~$0.01/image. Aspects 21:9–9:21."
+        "~$0.01/image. Aspects 21:9\u20139:21."
       ],
       "weaknesses": [
         "Not the photoreal default (Flux 2 Pro still is).",
-        "No region mask — that's an edit SKU."
+        "No region mask \u2014 that's an edit SKU."
       ],
       "use_cases": [
         "Type on a still",
@@ -2795,7 +2745,7 @@
       ],
       "tagline": "Strong default for staging / furniture pop-in (licensed)",
       "strengths": [
-        "1–4 images: Image 1 is the source; 2–4 are refs.",
+        "1\u20134 images: Image 1 is the source; 2\u20134 are refs.",
         "Cite <image_1> <image_2> in the instruction.",
         "Licensed data, commercial OK. ~$0.04/image."
       ],
@@ -2816,14 +2766,14 @@
         "i2i",
         "r2i"
       ],
-      "tagline": "Best for “change only what I asked”",
+      "tagline": "Best for \u201cchange only what I asked\u201d",
       "strengths": [
         "Precise instruction edits. Up to 10 stills.",
         "~$0.01/image.",
         "R2I when you attach extra refs."
       ],
       "weaknesses": [
-        "No mask_url — Add Mask stays hidden.",
+        "No mask_url \u2014 Add Mask stays hidden.",
         "Not a furniture-pop-in default (Fibo Edit 1.5 is)."
       ],
       "use_cases": [
@@ -2845,7 +2795,7 @@
         "When Pro's first pass isn't enough."
       ],
       "weaknesses": [
-        "Est. ~$0.07 first MP — spendy vs Pro.",
+        "Est. ~$0.07 first MP \u2014 spendy vs Pro.",
         "Overkill for small cleanups."
       ],
       "use_cases": [
@@ -2884,7 +2834,7 @@
         "Mature Kontext workflow."
       ],
       "weaknesses": [
-        "Strict aspect_ratio enum — mismatches get snapped.",
+        "Strict aspect_ratio enum \u2014 mismatches get snapped.",
         "Single image, not a ref pack."
       ],
       "use_cases": [
@@ -2967,8 +2917,8 @@
       ],
       "tagline": "Best for editing type and faces",
       "strengths": [
-        "1–3 refs. Faces, type, signage.",
-        "$0.04 @1K · $0.075 @2K."
+        "1\u20133 refs. Faces, type, signage.",
+        "$0.04 @1K \u00b7 $0.075 @2K."
       ],
       "weaknesses": [
         "Not the staging workhorse."
@@ -2992,47 +2942,10 @@
         "Up to 3 sources."
       ],
       "weaknesses": [
-        "Older Grok edit SKUs still sit in the catalog — prefer this one."
+        "Older Grok edit SKUs still sit in the catalog \u2014 prefer this one."
       ],
       "use_cases": [
         "Grok-stack edits"
-      ]
-    },
-    {
-      "id": "studio:img:mai image 2.5 pro",
-      "label": "MAI-Image-2.5-Pro (edit)",
-      "modalities": [
-        "i2i"
-      ],
-      "tagline": "Best Microsoft Pro edit",
-      "strengths": [
-        "Token-billed Pro edit on fal.",
-        "Alternate photoreal editor."
-      ],
-      "weaknesses": [
-        "Est. ~$0.18–$0.27/image.",
-        "Less V2 battle-testing than Flux / Banana."
-      ],
-      "use_cases": [
-        "When Flux/Banana refuse a look"
-      ]
-    },
-    {
-      "id": "studio:img:mai image 2.5",
-      "label": "MAI-Image-2.5 (edit)",
-      "modalities": [
-        "i2i"
-      ],
-      "tagline": "Best lighter Microsoft edit",
-      "strengths": [
-        "Faster/cheaper than MAI Pro.",
-        "Est. ~$0.05–$0.08/image."
-      ],
-      "weaknesses": [
-        "Not the default staging path."
-      ],
-      "use_cases": [
-        "Cheap Microsoft-stack edits"
       ]
     },
     {
@@ -3041,11 +2954,11 @@
       "modalities": [
         "t2v"
       ],
-      "tagline": "Best all-round T2V with draft→enhance",
+      "tagline": "Best all-round T2V with draft\u2192enhance",
       "strengths": [
-        "5–20s, native audio.",
+        "5\u201320s, native audio.",
         "Draft then enhance to cut cost.",
-        "BFL on fal — V2 already wired."
+        "BFL on fal \u2014 V2 already wired."
       ],
       "weaknesses": [
         "Not 30s (that's Seedance).",
@@ -3064,7 +2977,7 @@
       ],
       "tagline": "Best for long single-shot T2V (up to 30s)",
       "strengths": [
-        "Native 4–30s with audio.",
+        "Native 4\u201330s with audio.",
         "480p/720p/1080p.",
         "Strong motion."
       ],
@@ -3086,7 +2999,7 @@
       "tagline": "Best 30s @ 1080p T2V with native audio",
       "strengths": [
         "Up to 30s @ 1080p, native audio.",
-        "Cost scales with seconds × resolution ($0.05/s 480p, $0.10/s 720p, $0.20/s 1080p).",
+        "Cost scales with seconds \u00d7 resolution ($0.05/s 480p, $0.10/s 720p, $0.20/s 1080p).",
         "Commercial use OK on fal."
       ],
       "weaknesses": [
@@ -3106,7 +3019,7 @@
       ],
       "tagline": "Best value cinematic T2V (2K, stereo)",
       "strengths": [
-        "5–15s, 2K, native stereo audio.",
+        "5\u201315s, 2K, native stereo audio.",
         "Open-weight partner on fal.",
         "Storyboard default family."
       ],
@@ -3127,8 +3040,8 @@
       ],
       "tagline": "H3 family, 480P/768P (promo pricing)",
       "strengths": [
-        "5–15s beside H3 (does not replace it).",
-        "Launch promo $0.025/s @480P · $0.04/s @768P until 1 Sep 2026.",
+        "5\u201315s beside H3 (does not replace it).",
+        "Launch promo $0.025/s @480P \u00b7 $0.04/s @768P until 1 Sep 2026.",
         "prompt_expansion_mode default balanced."
       ],
       "weaknesses": [
@@ -3148,12 +3061,12 @@
       ],
       "tagline": "Best NL Google T2V on fal v1.1",
       "strengths": [
-        "3–10s (default 8) · 16:9/9:16 · 360p–4k.",
-        "Est. $0.03/s @360p · $0.10/s @720p · $0.15/s @1080p · $0.30/s @4k."
+        "3\u201310s (default 8) \u00b7 16:9/9:16 \u00b7 360p\u20134k.",
+        "Est. $0.03/s @360p \u00b7 $0.10/s @720p \u00b7 $0.15/s @1080p \u00b7 $0.30/s @4k."
       ],
       "weaknesses": [
         "Aspect is 16:9 or 9:16 only.",
-        "v1.1 endpoints only — not the old v1 SKU."
+        "v1.1 endpoints only \u2014 not the old v1 SKU."
       ],
       "use_cases": [
         "Prompt-to-clip",
@@ -3173,7 +3086,7 @@
       ],
       "weaknesses": [
         "~$0.40/s. Max 4/6/8s.",
-        "Don't estimate 15s/60s — helper won't clamp."
+        "Don't estimate 15s/60s \u2014 helper won't clamp."
       ],
       "use_cases": [
         "Campaign heroes",
@@ -3207,11 +3120,11 @@
       ],
       "tagline": "Best cinematic Kling T2V",
       "strengths": [
-        "3–15s, native audio, 16:9/9:16/1:1.",
+        "3\u201315s, native audio, 16:9/9:16/1:1.",
         "Storyboard maps Shots to native multi_prompt (customize or intelligent cuts)."
       ],
       "weaknesses": [
-        "V2 currently prices Standard T2V the same as Pro — treat Pro as the real SKU until that's fixed.",
+        "V2 currently prices Standard T2V the same as Pro \u2014 treat Pro as the real SKU until that's fixed.",
         "Not 30s."
       ],
       "use_cases": [
@@ -3227,8 +3140,8 @@
       ],
       "tagline": "Best cheaper Kling 3 T2V (in theory)",
       "strengths": [
-        "Same 3–15s native-audio family.",
-        "Storyboard multi_prompt like Pro (no @Element tray — T2V schema has no elements)."
+        "Same 3\u201315s native-audio family.",
+        "Storyboard multi_prompt like Pro (no @Element tray \u2014 T2V schema has no elements)."
       ],
       "weaknesses": [
         "Estimate currently matches Pro ($2.52 / 15s). Prefer O3 Standard if you want a real cheaper Kling.",
@@ -3246,7 +3159,7 @@
       ],
       "tagline": "Best Kling O3 T2V",
       "strengths": [
-        "3–15s native audio. ~$0.168/s with audio."
+        "3\u201315s native audio. ~$0.168/s with audio."
       ],
       "weaknesses": [
         "O3 vs 3.0 naming is easy to mix up in the dropdown."
@@ -3264,7 +3177,7 @@
       "tagline": "Best cheap Kling T2V",
       "strengths": [
         "Actually cheaper (~$0.112/s).",
-        "3–15s native audio."
+        "3\u201315s native audio."
       ],
       "weaknesses": [
         "Less polish than O3 Pro / 3.0 Pro."
@@ -3282,7 +3195,7 @@
       "tagline": "Best Grok T2V",
       "strengths": [
         "Strong motion + native audio.",
-        "1–15s."
+        "1\u201315s."
       ],
       "weaknesses": [
         "Not the listing default (H3 / FLUX 3 / Kling)."
@@ -3318,7 +3231,7 @@
       ],
       "tagline": "Best LTX iteration / 4K",
       "strengths": [
-        "6–20s, up to 4K.",
+        "6\u201320s, up to 4K.",
         "Cheaper than Pro."
       ],
       "weaknesses": [
@@ -3337,11 +3250,11 @@
       ],
       "tagline": "Best current Luma T2V",
       "strengths": [
-        "5s or 10s · 540p/720p/1080p.",
+        "5s or 10s \u00b7 540p/720p/1080p.",
         "Est. $0.50 / $1 / $2 for 5s at 540/720/1080; 10s doubles."
       ],
       "weaknesses": [
-        "Ray 2 is hidden; this is the list SKU.",
+        "Ray 2 was removed from fal. This Ray 3.2 row is the live model.",
         "Only two durations."
       ],
       "use_cases": [
@@ -3350,37 +3263,16 @@
       ]
     },
     {
-      "id": "vision:mirage avatar x t2v",
-      "label": "Mirage Avatar X (script)",
-      "modalities": [
-        "t2v"
-      ],
-      "tagline": "Best talking-head from a script",
-      "strengths": [
-        "Prompt = spoken script (50–1500 chars).",
-        "Talking-head, not B-roll."
-      ],
-      "weaknesses": [
-        "Needs a face/identity path for lock (use R2V).",
-        "Not a world-gen model.",
-        "No duration enum in catalog."
-      ],
-      "use_cases": [
-        "Agent-style addresses",
-        "Listing VO to camera"
-      ]
-    },
-    {
       "id": "studio:vid:flux 3 i2v",
       "label": "FLUX 3 I2V",
       "modalities": [
         "i2v"
       ],
-      "tagline": "Best still→video with native audio",
+      "tagline": "Best still\u2192video with native audio",
       "strengths": [
         "Animates a still, aspect follows the plate.",
-        "Draft→enhance wired.",
-        "5–20s."
+        "Draft\u2192enhance wired.",
+        "5\u201320s."
       ],
       "weaknesses": [
         "Identity lock is weaker than H3 Omni / Seedance R2V.",
@@ -3404,12 +3296,12 @@
         "Prefer I2V start-frame over R2V for photoreal people."
       ],
       "weaknesses": [
-        "R2V face filter is a different SKU — this I2V path is the safer Seedance route for characters.",
+        "R2V face filter is a different SKU \u2014 this I2V path is the safer Seedance route for characters.",
         "Catalog max_ref_images=4 is leftover metadata."
       ],
       "use_cases": [
         "Long interior moves",
-        "Character still → performance"
+        "Character still \u2192 performance"
       ]
     },
     {
@@ -3418,19 +3310,19 @@
       "modalities": [
         "i2v"
       ],
-      "tagline": "Best 30s @ 1080p still→video with last frame",
+      "tagline": "Best 30s @ 1080p still\u2192video with last frame",
       "strengths": [
         "Start still required; optional last frame.",
         "Up to 30s @ 1080p, native audio.",
-        "Cost scales with seconds × resolution."
+        "Cost scales with seconds \u00d7 resolution."
       ],
       "weaknesses": [
-        "1080p 30s is $6.00 — check Est. cost.",
+        "1080p 30s is $6.00 \u2014 check Est. cost.",
         "Not an identity pack (use R2V for multi-ref)."
       ],
       "use_cases": [
-        "Long still→clip",
-        "First→last without a dedicated bridge SKU"
+        "Long still\u2192clip",
+        "First\u2192last without a dedicated bridge SKU"
       ]
     },
     {
@@ -3442,7 +3334,7 @@
       "tagline": "Best default I2V",
       "strengths": [
         "First-frame still, optional end frame.",
-        "5–15s, 2K-class, stereo audio.",
+        "5\u201315s, 2K-class, stereo audio.",
         "Storyboard-friendly."
       ],
       "weaknesses": [
@@ -3450,8 +3342,8 @@
         "JPEG proxy before upload can soften fine detail."
       ],
       "use_cases": [
-        "Default still→clip",
-        "First→last without a dedicated bridge SKU"
+        "Default still\u2192clip",
+        "First\u2192last without a dedicated bridge SKU"
       ]
     },
     {
@@ -3460,18 +3352,18 @@
       "modalities": [
         "i2v"
       ],
-      "tagline": "H3 I2V sibling — 480P/768P promo",
+      "tagline": "H3 I2V sibling \u2014 480P/768P promo",
       "strengths": [
         "Start still; optional last frame (end_image_url).",
-        "5–15s. Promo $0.025/s @480P · $0.04/s @768P until 1 Sep 2026."
+        "5\u201315s. Promo $0.025/s @480P \u00b7 $0.04/s @768P until 1 Sep 2026."
       ],
       "weaknesses": [
         "Aspect follows the start image.",
         "Does not replace H3 2K."
       ],
       "use_cases": [
-        "Cheaper still→clip",
-        "First→last on H3 Max"
+        "Cheaper still\u2192clip",
+        "First\u2192last on H3 Max"
       ]
     },
     {
@@ -3483,15 +3375,15 @@
       "tagline": "Google I2V with optional last frame",
       "strengths": [
         "image_url required; optional end_image_url.",
-        "3–10s · 360p–4k. Real fal per-second rates."
+        "3\u201310s \u00b7 360p\u20134k. Real fal per-second rates."
       ],
       "weaknesses": [
         "Aspect 16:9 / 9:16 only.",
-        "No fake first/last on the V2V edit SKU — that's a different row."
+        "No fake first/last on the V2V edit SKU \u2014 that's a different row."
       ],
       "use_cases": [
         "Animate a still",
-        "First→last Gemini"
+        "First\u2192last Gemini"
       ]
     },
     {
@@ -3502,7 +3394,7 @@
       ],
       "tagline": "Best cinematic Kling I2V",
       "strengths": [
-        "3–15s, optional end still.",
+        "3\u201315s, optional end still.",
         "Elements tray: frontal + extra stills or a motion clip, cited as @Element1.",
         "Storyboard maps Shots to multi_prompt (customize / intelligent cuts)."
       ],
@@ -3522,7 +3414,7 @@
       ],
       "tagline": "Best cheaper Kling 3 I2V",
       "strengths": [
-        "Same 3–15s family, actually cheaper than Pro on I2V ($1.68 vs $2.10 / 15s).",
+        "Same 3\u201315s family, actually cheaper than Pro on I2V ($1.68 vs $2.10 / 15s).",
         "Same Elements (@ElementN) + Storyboard multi_prompt as Pro."
       ],
       "weaknesses": [
@@ -3540,7 +3432,7 @@
       ],
       "tagline": "Best Kling O3 I2V",
       "strengths": [
-        "Start + optional end. 3–15s."
+        "Start + optional end. 3\u201315s."
       ],
       "weaknesses": [
         "O3 vs 3.0 naming clutter."
@@ -3572,7 +3464,7 @@
       "modalities": [
         "i2v"
       ],
-      "tagline": "Best prestige still→move",
+      "tagline": "Best prestige still\u2192move",
       "strengths": [
         "Cinematic I2V. Keep architecture in the prompt."
       ],
@@ -3606,7 +3498,7 @@
       "modalities": [
         "i2v"
       ],
-      "tagline": "Best Grok still→video",
+      "tagline": "Best Grok still\u2192video",
       "strengths": [
         "Strong motion + native audio from a start still."
       ],
@@ -3623,7 +3515,7 @@
       "modalities": [
         "i2v"
       ],
-      "tagline": "Best LTX still→video",
+      "tagline": "Best LTX still\u2192video",
       "strengths": [
         "Native audio. Optional last frame on Fast sibling."
       ],
@@ -3642,7 +3534,7 @@
       ],
       "tagline": "Best LTX I2V iteration",
       "strengths": [
-        "6–20s, up to 4K, optional last frame."
+        "6\u201320s, up to 4K, optional last frame."
       ],
       "weaknesses": [
         "Softer than Pro."
@@ -3654,7 +3546,7 @@
     },
     {
       "id": "studio:vid:flux 3 first last",
-      "label": "FLUX 3 First→Last",
+      "label": "FLUX 3 First\u2192Last",
       "modalities": [
         "bridge",
         "i2v"
@@ -3662,7 +3554,7 @@
       "tagline": "Best FLUX 3 connect-shot",
       "strengths": [
         "Bridges two stills with native audio.",
-        "Draft→enhance wired."
+        "Draft\u2192enhance wired."
       ],
       "weaknesses": [
         "Needs both frames.",
@@ -3682,8 +3574,8 @@
       "tagline": "Best character lock (storyboard default)",
       "strengths": [
         "Up to 9 images + 3 videos + 3 audio.",
-        "Storyboard default — photoreal people stay usable.",
-        "Stereo, 5–15s."
+        "Storyboard default \u2014 photoreal people stay usable.",
+        "Stereo, 5\u201315s."
       ],
       "weaknesses": [
         "12 total refs cap.",
@@ -3704,12 +3596,12 @@
       ],
       "tagline": "Cite <IMAGE_REF_0> / <VIDEO_REF_0>",
       "strengths": [
-        "image_urls + up to 3 reference videos (each ≤3s).",
+        "image_urls + up to 3 reference videos (each \u22643s).",
         "Prompt tags match the fal schema."
       ],
       "weaknesses": [
         "No audio ref field on this schema.",
-        "Reference clips must be short (≤3s)."
+        "Reference clips must be short (\u22643s)."
       ],
       "use_cases": [
         "Identity + motion refs",
@@ -3744,7 +3636,7 @@
       "modalities": [
         "r2v"
       ],
-      "tagline": "Best multimodal ref pack — avoid tight photoreal faces",
+      "tagline": "Best multimodal ref pack \u2014 avoid tight photoreal faces",
       "strengths": [
         "Up to 50 refs (image/video/audio), up to 30s, native audio.",
         "Best motion in-family."
@@ -3785,7 +3677,7 @@
       ],
       "tagline": "Best prestige R2V",
       "strengths": [
-        "1–N reference stills.",
+        "1\u2013N reference stills.",
         "Veo look."
       ],
       "weaknesses": [
@@ -3796,28 +3688,8 @@
       ]
     },
     {
-      "id": "vision:mirage avatar x r2v",
-      "label": "Mirage Avatar X R2V",
-      "modalities": [
-        "r2v"
-      ],
-      "tagline": "Best identity-locked talking head",
-      "strengths": [
-        "Needs a voice/audio ref (optional talking-head still).",
-        "$0.30/s."
-      ],
-      "weaknesses": [
-        "Not B-roll. Script/audio driven.",
-        "No duration enum — quotes will scale to whatever you send."
-      ],
-      "use_cases": [
-        "Avatar from a real VO",
-        "Presenters"
-      ]
-    },
-    {
       "id": "vision:veo 3.1 bridge",
-      "label": "Veo 3.1 First→Last",
+      "label": "Veo 3.1 First\u2192Last",
       "modalities": [
         "bridge"
       ],
@@ -3829,12 +3701,12 @@
         "8s, ~$0.40/s."
       ],
       "use_cases": [
-        "Upstairs → living room heroes"
+        "Upstairs \u2192 living room heroes"
       ]
     },
     {
       "id": "vision:veo 3.1 fast bridge",
-      "label": "Veo 3.1 Fast First→Last",
+      "label": "Veo 3.1 Fast First\u2192Last",
       "modalities": [
         "bridge"
       ],
@@ -3858,13 +3730,13 @@
       ],
       "tagline": "Best default clip edit",
       "strengths": [
-        "Motion-preserving V2V. Length matches source (3–15s).",
+        "Motion-preserving V2V. Length matches source (3\u201315s).",
         "V2 default video edit.",
         "Elements tray (@ElementN) plus @ImageN refs (max 4 combined)."
       ],
       "weaknesses": [
         "Won't magically lengthen a clip.",
-        "Helper will quote 60s if you send it — clamp to source length."
+        "Helper will quote 60s if you send it \u2014 clamp to source length."
       ],
       "use_cases": [
         "Wardrobe/bg tweaks on a take",
@@ -3879,7 +3751,7 @@
       ],
       "tagline": "Best quality Kling V2V",
       "strengths": [
-        "Higher quality than Standard. 3–15s source.",
+        "Higher quality than Standard. 3\u201315s source.",
         "Same Elements tray (@ElementN) as Standard."
       ],
       "weaknesses": [
@@ -3897,7 +3769,7 @@
       ],
       "tagline": "Best surgical retake",
       "strengths": [
-        "Regenerate a 2–16s segment, lock surrounding motion."
+        "Regenerate a 2\u201316s segment, lock surrounding motion."
       ],
       "weaknesses": [
         "Not a full restyle model."
@@ -3934,10 +3806,10 @@
       "tagline": "Best NL video edit (prompt + source clip)",
       "strengths": [
         "Natural-language video edit. video_url + prompt.",
-        "No first/last frame. Optional 360p–4k."
+        "No first/last frame. Optional 360p\u20134k."
       ],
       "weaknesses": [
-        "No duration/aspect on the API — output follows the source.",
+        "No duration/aspect on the API \u2014 output follows the source.",
         "Not a retake SKU (use LTX 2.3 Retake for local reshoots)."
       ],
       "use_cases": [
@@ -3955,10 +3827,10 @@
       "tagline": "Best native-audio extend",
       "strengths": [
         "Continue a clip with prompt + audio.",
-        "Draft→enhance wired."
+        "Draft\u2192enhance wired."
       ],
       "weaknesses": [
-        "Estimate currently uses the I2V rate ($2.55 / 15s) — real extend is costlier.",
+        "Estimate currently uses the I2V rate ($2.55 / 15s) \u2014 real extend is costlier.",
         "Source clip size/length limits."
       ],
       "use_cases": [
@@ -3976,7 +3848,7 @@
       "tagline": "Best lipsync (clip + dialogue)",
       "strengths": [
         "Source clip + dialogue audio. Est. $8/min.",
-        "Prompt unused — don't fight it."
+        "Prompt unused \u2014 don't fight it."
       ],
       "weaknesses": [
         "Not a generator. Needs a decent face take.",
@@ -4013,9 +3885,9 @@
       "modalities": [
         "music"
       ],
-      "tagline": "Earlier ElevenLabs Music — kept below v2.5",
+      "tagline": "Earlier ElevenLabs Music \u2014 kept below v2.5",
       "strengths": [
-        "Duration 3s–3 min.",
+        "Duration 3s\u20133 min.",
         "Instrumental-friendly."
       ],
       "weaknesses": [
@@ -4051,7 +3923,7 @@
       ],
       "tagline": "Best licensed-commercial music claim",
       "strengths": [
-        "Marketed commercial-use text→music.",
+        "Marketed commercial-use text\u2192music.",
         "Duration control."
       ],
       "weaknesses": [
@@ -4087,7 +3959,7 @@
       ],
       "tagline": "Best default SFX",
       "strengths": [
-        "Text→SFX 0.5–22s.",
+        "Text\u2192SFX 0.5\u201322s.",
         "Optional seamless loop.",
         "V2 SFX default."
       ],
@@ -4217,7 +4089,7 @@
         "Listing/product stills to delivery res."
       ],
       "weaknesses": [
-        "ToolNode shows a static catalog cost — it does not re-quote on factor."
+        "ToolNode shows a static catalog cost \u2014 it does not re-quote on factor."
       ],
       "use_cases": [
         "4K stills",
@@ -4269,7 +4141,7 @@
         "Creative/generative upscale (~$0.24)."
       ],
       "weaknesses": [
-        "Can invent detail — don't use on legal photos."
+        "Can invent detail \u2014 don't use on legal photos."
       ],
       "use_cases": [
         "AI stills that need size"
@@ -4335,7 +4207,7 @@
         "upscale",
         "finish"
       ],
-      "tagline": "Best Topaz video finish — quotes are placeholders",
+      "tagline": "Best Topaz video finish \u2014 quotes are placeholders",
       "strengths": [
         "Real Topaz SKUs are in the dropdown (denoise, restore, CG, generative)."
       ],
@@ -4362,6 +4234,26 @@
       ],
       "use_cases": [
         "Fallback SR"
+      ]
+    },
+    {
+      "id": "studio:img:mai image 2.7",
+      "label": "MAI-Image-2.7 (edit)",
+      "modalities": [
+        "i2i"
+      ],
+      "tagline": "Microsoft image edit (replaces 2.5 and 2.5 Pro)",
+      "strengths": [
+        "Live fal endpoint microsoft/mai-image-2.7/edit.",
+        "Up to 5 stills. 1K or 2K.",
+        "About $0.05 for a typical edit (token-billed)."
+      ],
+      "weaknesses": [
+        "2.5 and 2.5 Pro no longer have a live fal API.",
+        "Cost varies with token use."
+      ],
+      "use_cases": [
+        "When Flux or Banana refuse a look"
       ]
     }
   ]
