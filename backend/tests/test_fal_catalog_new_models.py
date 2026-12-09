@@ -107,19 +107,20 @@ class NewFalCatalogTests(unittest.TestCase):
         self.assertAlmostEqual(flux3_image_unit_usd("4k", today="2026-10-03"), 0.3035)
         self.assertAlmostEqual(flux3_image_unit_usd("4k", today="2026-10-09"), 0.607)
         spec = T2I_MODELS["flux 3 t2i"]
+        # Live estimate follows today's date. The promo ended 8 Oct 2026.
         self.assertAlmostEqual(
-            estimate_vision_cost(spec, resolution="1k"), 0.024, places=4
+            estimate_vision_cost(spec, resolution="1k"), 0.048, places=4
         )
         self.assertAlmostEqual(
-            estimate_vision_cost(spec, resolution="4k"), 0.3035, places=4
+            estimate_vision_cost(spec, resolution="4k"), 0.607, places=4
         )
         self.assertGreater(
             estimate_vision_cost(spec, resolution="4k"),
             estimate_vision_cost(spec, resolution="1k"),
         )
         edit = IMAGE_EDIT_MODELS["flux 3 edit"]
-        self.assertAlmostEqual(edit.estimate_cost(1, "2k") or 0, 0.050, places=4)
-        self.assertAlmostEqual(edit.estimate_cost(2, "1k") or 0, 0.048, places=4)
+        self.assertAlmostEqual(edit.estimate_cost(1, "2k") or 0, 0.100, places=4)
+        self.assertAlmostEqual(edit.estimate_cost(2, "1k") or 0, 0.096, places=4)
 
     def test_video_costs_scale_with_resolution_and_duration(self):
         lite = T2V_MODELS["grok imagine 1.5 lite t2v"]

@@ -93,6 +93,8 @@ class HistoryEntry:
             "creative_vision",
             "creative-vision",
             "vision",
+            "frame_edit",
+            "frame-edit",
             "aleph_keyframe",
             "aleph-keyframe",
             "aleph",

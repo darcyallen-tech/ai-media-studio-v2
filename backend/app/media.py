@@ -232,7 +232,7 @@ def extract_frame_at(
     """
     Extract a frame at ``seconds`` (clamped to clip length) and save as PNG.
 
-    Used by Aleph keyframe workflow (edit one frame → pin → propagate).
+    Used by the Frame Editor (edit one frame, pin it, propagate).
     """
     import cv2  # lazy import so the UI can still load if OpenCV is missing
 

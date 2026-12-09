@@ -1,7 +1,8 @@
 """
-Local Aleph input prep: downscale to 1080p-class, trim to 2–30s, re-encode if huge.
+Frame Editor clip prep. Does not modify the original.
 
-Does not modify the original. Writes a temp proxy under outputs/_aleph_proxies.
+Writes a temp proxy under outputs/_frame_proxies. Older proxies in
+outputs/_aleph_proxies are left on disk and ignored by the library index.
 """
 
 from __future__ import annotations
@@ -15,13 +16,8 @@ from typing import Any
 
 from app.config import OUTPUT_DIR, ensure_output_dir
 from app.media import is_video_path
-from app.runware_client import ALEPH_MAX_DURATION_S, ALEPH_MIN_DURATION_S
 
-# Same 1080p-class box as V1 Frame Editor
-_MAX_LONG = 1920
-_MAX_SHORT = 1080
-_MAX_UPLOAD_MB = 95.0
-PROXY_DIRNAME = "_aleph_proxies"
+PROXY_DIRNAME = "_frame_proxies"
 
 
 @dataclass
@@ -41,15 +37,31 @@ def _even(n: int) -> int:
     return n - (n % 2)
 
 
-def fit_1080p_dims(width: int, height: int) -> tuple[int, int] | None:
+@dataclass(frozen=True)
+class ClipLimits:
+    """What the selected Frame Editor model will accept."""
+
+    name: str
+    min_s: float
+    max_s: float
+    max_long: int = 1920
+    max_short: int = 1080
+    max_mb: float = 200.0
+    fps_min: float | None = None
+    fps_max: float | None = None
+    target_fps: float | None = None
+    max_frames: int | None = None
+
+
+def fit_box(width: int, height: int, max_long: int, max_short: int) -> tuple[int, int] | None:
     w, h = int(width), int(height)
     if w <= 0 or h <= 0:
         return None
     if h >= w:
-        box_w, box_h = _MAX_SHORT, _MAX_LONG
+        box_w, box_h = max_short, max_long
     else:
-        box_w, box_h = _MAX_LONG, _MAX_SHORT
-    if w <= box_w and h <= box_h and max(w, h) <= _MAX_LONG:
+        box_w, box_h = max_long, max_short
+    if w <= box_w and h <= box_h and max(w, h) <= max_long:
         return None
     scale = min(box_w / w, box_h / h, 1.0)
     if scale >= 0.999:
@@ -58,6 +70,10 @@ def fit_1080p_dims(width: int, height: int) -> tuple[int, int] | None:
     if tw < 2 or th < 2 or (tw >= w and th >= h):
         return None
     return tw, th
+
+
+def fit_1080p_dims(width: int, height: int) -> tuple[int, int] | None:
+    return fit_box(width, height, 1920, 1080)
 
 
 def probe_clip(path: Path) -> dict[str, Any]:
@@ -130,6 +146,7 @@ def _ffmpeg_prep(
     max_s: float,
     scale: bool,
     trim: bool,
+    fps: float | None = None,
 ) -> bool:
     exe = _find_ffmpeg()
     if not exe:
@@ -141,6 +158,8 @@ def _ffmpeg_prep(
     vf: list[str] = []
     if scale:
         vf.append(f"scale={tw}:{th}:flags=lanczos")
+    if fps and fps > 1:
+        vf.append(f"fps={fps:.3f}")
     if vf:
         args += ["-vf", ",".join(vf)]
     args += [
@@ -173,14 +192,16 @@ def _opencv_prep(
     max_s: float,
     scale: bool,
     trim: bool,
+    fps: float | None = None,
 ) -> bool:
     import cv2
 
     cap = cv2.VideoCapture(str(src))
     try:
-        fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0)
-        if fps <= 1:
-            fps = 24.0
+        src_fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0)
+        if src_fps <= 1:
+            src_fps = 24.0
+        fps = float(fps) if fps and fps > 1 else src_fps
         ow = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or tw)
         oh = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or th)
         out_w, out_h = (tw, th) if scale else (_even(ow), _even(oh))
@@ -206,17 +227,19 @@ def _opencv_prep(
         cap.release()
 
 
-def prepare_aleph_source(
+def prepare_frame_source(
     video_path: str | None,
+    limits: ClipLimits,
     *,
     output_dir: str | Path | None = None,
 ) -> PrepResult:
     """
-    Return a path Aleph can ingest. Original is never overwritten.
+    Return a path the selected Frame Editor model can ingest.
 
-    Auto-trims to 30s, downscales above 1080p-class, re-encodes huge files.
-    Fails clearly if the clip is shorter than 2s or still unusable after prep.
+    The original file is never overwritten. Over-long clips are trimmed.
+    Clips shorter than the model minimum are rejected.
     """
+    name = limits.name
     if not video_path:
         return PrepResult(ok=False, status="Attach a Source video for Frame edit.")
     src = Path(video_path)
@@ -226,14 +249,15 @@ def prepare_aleph_source(
     meta = probe_clip(src)
     dur = meta.get("duration")
     w, h = int(meta.get("width") or 0), int(meta.get("height") or 0)
+    fps = float(meta.get("fps") or 0.0)
     size_mb = float(meta.get("size_mb") or 0.0)
     notes: list[str] = []
 
-    if dur is not None and dur + 0.05 < ALEPH_MIN_DURATION_S:
+    if dur is not None and dur + 0.05 < limits.min_s:
         return PrepResult(
             ok=False,
             status=(
-                f"Aleph needs about {ALEPH_MIN_DURATION_S:.0f}–{ALEPH_MAX_DURATION_S:.0f}s "
+                f"{name} needs about {limits.min_s:.0f}–{limits.max_s:.0f}s "
                 f"(yours is {dur:.1f}s). Use a longer clip."
             ),
             duration_s=dur,
@@ -241,39 +265,54 @@ def prepare_aleph_source(
             height=h,
         )
 
-    need_trim = bool(dur is not None and dur > ALEPH_MAX_DURATION_S + 0.25)
-    fitted = fit_1080p_dims(w, h) if w and h else None
+    need_trim = bool(dur is not None and dur > limits.max_s + 0.25)
+    if limits.max_frames and limits.target_fps and dur is not None:
+        frame_cap_s = limits.max_frames / float(limits.target_fps)
+        if dur > frame_cap_s + 0.05:
+            need_trim = True
+    fitted = fit_box(w, h, limits.max_long, limits.max_short) if w and h else None
     need_scale = fitted is not None
     tw, th = fitted if fitted else (w or 1280, h or 720)
-    need_reencode = size_mb > _MAX_UPLOAD_MB
+    need_fps = False
+    out_fps: float | None = None
+    if limits.fps_min is not None and limits.fps_max is not None and limits.target_fps:
+        if fps <= 1 or fps + 0.05 < limits.fps_min or fps - 0.05 > limits.fps_max:
+            need_fps = True
+            out_fps = float(limits.target_fps)
+    need_reencode = size_mb > limits.max_mb
 
-    if not need_trim and not need_scale and not need_reencode:
+    if not need_trim and not need_scale and not need_reencode and not need_fps:
         return PrepResult(
             ok=True,
             path=str(src.resolve()),
-            status="Clip already within Aleph limits.",
+            status=f"Clip already within {name} limits.",
             used_proxy=False,
             duration_s=dur,
             width=w,
             height=h,
         )
 
+    max_s = limits.max_s
+    if limits.max_frames and (out_fps or limits.target_fps):
+        max_s = min(max_s, limits.max_frames / float(out_fps or limits.target_fps))
     if need_trim:
-        notes.append(f"trim to {ALEPH_MAX_DURATION_S:.0f}s")
+        notes.append(f"trim to {max_s:.0f}s")
     if need_scale:
         notes.append(f"downscale {w}×{h} → {tw}×{th}")
+    if need_fps and out_fps:
+        notes.append(f"frame rate → {out_fps:.0f} fps")
     if need_reencode:
         notes.append(f"re-encode {size_mb:.0f} MB")
 
-    tag = f"{tw}x{th}_{int(ALEPH_MAX_DURATION_S) if need_trim else 'full'}"
+    tag = f"{tw}x{th}_{int(max_s) if need_trim else 'full'}_{int(out_fps or 0)}"
     dest = _proxy_path(src, output_dir, tag)
     if dest.is_file() and dest.stat().st_size > 10_000:
         return PrepResult(
             ok=True,
             path=str(dest.resolve()),
-            status=f"Using prepared Aleph proxy ({', '.join(notes)}).",
+            status=f"Using prepared clip ({', '.join(notes)}).",
             used_proxy=True,
-            duration_s=min(dur, ALEPH_MAX_DURATION_S) if dur else None,
+            duration_s=min(dur, max_s) if dur else None,
             width=tw if need_scale else w,
             height=th if need_scale else h,
             notes=notes,
@@ -284,9 +323,10 @@ def prepare_aleph_source(
         dest,
         tw=tw,
         th=th,
-        max_s=ALEPH_MAX_DURATION_S,
+        max_s=max_s,
         scale=need_scale,
         trim=need_trim,
+        fps=out_fps,
     )
     if not wrote:
         wrote = _opencv_prep(
@@ -294,9 +334,10 @@ def prepare_aleph_source(
             dest,
             tw=tw,
             th=th,
-            max_s=ALEPH_MAX_DURATION_S,
+            max_s=max_s,
             scale=need_scale,
             trim=need_trim,
+            fps=out_fps,
         )
     if not wrote:
         try:
@@ -307,10 +348,9 @@ def prepare_aleph_source(
         return PrepResult(
             ok=False,
             status=(
-                "Could not prepare this clip for Aleph "
+                f"Could not prepare this clip for {name} "
                 f"({', '.join(notes) or 'oversize'}). "
-                f"Export a {ALEPH_MIN_DURATION_S:.0f}–{ALEPH_MAX_DURATION_S:.0f}s "
-                "1080p proxy and retry."
+                f"Export a {limits.min_s:.0f}–{limits.max_s:.0f}s proxy and retry."
             ),
             duration_s=dur,
             width=w,
@@ -320,23 +360,23 @@ def prepare_aleph_source(
 
     check = probe_clip(dest)
     cd = check.get("duration")
-    if cd is not None and cd + 0.05 < ALEPH_MIN_DURATION_S:
+    if cd is not None and cd + 0.05 < limits.min_s:
         return PrepResult(
             ok=False,
             status=(
-                f"Prepared clip is only {cd:.1f}s — Aleph needs at least "
-                f"{ALEPH_MIN_DURATION_S:.0f}s."
+                f"Prepared clip is only {cd:.1f}s — {name} needs at least "
+                f"{limits.min_s:.0f}s."
             ),
             duration_s=cd,
             width=int(check.get("width") or 0),
             height=int(check.get("height") or 0),
         )
-    if check["size_mb"] > 200:
+    if check["size_mb"] > limits.max_mb + 5:
         return PrepResult(
             ok=False,
             status=(
-                f"Prepared clip is still {check['size_mb']:.0f} MB — too large for Aleph. "
-                "Export a shorter 1080p proxy (2–30s) and retry."
+                f"Prepared clip is still {check['size_mb']:.0f} MB — too large for {name}. "
+                "Export a shorter proxy and retry."
             ),
             duration_s=cd,
             width=int(check.get("width") or 0),
@@ -346,9 +386,9 @@ def prepare_aleph_source(
     return PrepResult(
         ok=True,
         path=str(dest.resolve()),
-        status=f"Prepared clip for Aleph ({', '.join(notes)}).",
+        status=f"Prepared clip for {name} ({', '.join(notes)}).",
         used_proxy=True,
-        duration_s=cd if cd is not None else (min(dur, ALEPH_MAX_DURATION_S) if dur else None),
+        duration_s=cd if cd is not None else (min(dur, max_s) if dur else None),
         width=int(check.get("width") or tw),
         height=int(check.get("height") or th),
         notes=notes,

@@ -2331,72 +2331,9 @@ function StudioCanvas() {
           assetId = draft.item.id;
         }
         if (nodeData.localPipeline === "comfy-character") {
-          const job = slot === "front" ? "front" : "angle";
-          const res = await fetch("/comfy/character", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              job,
-              asset_id: assetId,
-              slot,
-              prompt: slot === "front" ? prompt : "",
-              source_still: sourceStill,
-              h_angle: nodeData.hAngle,
-              v_angle: nodeData.vAngle,
-              zoom: nodeData.zoom,
-              default_prompts: nodeData.defaultPrompts !== false,
-            }),
-          });
-          const body = (await readJson(res)) as {
-            ok?: boolean;
-            item?: StudioAsset & { cost?: string; workflow?: string };
-            detail?: string;
-            error?: string;
-          };
-          if (res.status === 404) {
-            throw new Error(
-              errorFromBody(
-                body,
-                "POST /comfy/character 404 — Local Comfy client missing, not falling back to fal.",
-              ),
-            );
-          }
-          if (!res.ok || body.ok === false || !body.item) {
-            throw new Error(errorFromBody(body, "Comfy generate failed."));
-          }
-          const path = body.item.identity?.[slot] || body.item.still_path || "";
-          const url = body.item.identity_urls?.[slot] || body.item.url || "";
-          setBuilderSessions((cur) => {
-            const prev = cur[builderId];
-            return {
-              ...cur,
-              [builderId]: {
-                assetId,
-                t2iModel: prev?.t2iModel || "",
-                r2iModel: prev?.r2iModel || "",
-                slots: prev?.slots?.length
-                  ? prev.slots
-                  : [...CORE_SLOTS, ...EXTRA_SLOTS],
-                attachSlotId: prev?.attachSlotId,
-                name: prev?.name || "Character",
-                fields: prev?.fields,
-                wardrobe: prev?.wardrobe,
-                notes: prev?.notes,
-                t2iResolution: prev?.t2iResolution,
-                r2iResolution: prev?.r2iResolution,
-                done: { ...(prev?.done || {}), [slot]: path },
-              },
-            };
-          });
-          upsertSheetAngle(builderId, slot, {
-            slot,
-            path,
-            url: url ? `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}` : "",
-            cost: body.item.cost || "",
-            generating: false,
-            error: null,
-          });
-          return;
+          throw new Error(
+            "Local generation was removed. Open Character Builder and generate this angle again.",
+          );
         }
         const res = await fetch("/assets/sheet/angle", {
           method: "POST",

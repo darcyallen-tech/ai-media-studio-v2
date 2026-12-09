@@ -680,6 +680,20 @@ def resolve_model(
     raw = model_id.strip()
     if not raw:
         return None
+    legacy = {
+        "vision:luma ray 2": "vision:luma ray 3.2",
+        "luma ray 2": "luma ray 3.2",
+        "fal-ai/luma-dream-machine/ray-2": "luma ray 3.2",
+        "studio:img:mai image 2.5 pro": "studio:img:mai image 2.7",
+        "studio:img:mai image 2.5": "studio:img:mai image 2.7",
+        "mai image 2.5 pro": "mai image 2.7",
+        "mai image 2.5": "mai image 2.7",
+        "microsoft/mai-image-2.5/edit": "mai image 2.7",
+        "microsoft/mai-image-2.5-pro/edit": "mai image 2.7",
+        "image · mai-image-2.5 (edit)": "mai image 2.7",
+        "image · mai-image-2.5-pro (edit)": "mai image 2.7",
+    }
+    raw = legacy.get(raw.lower(), raw)
     hit = get_model(raw)
     if hit is not None:
         return hit

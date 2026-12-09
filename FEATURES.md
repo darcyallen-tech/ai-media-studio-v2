@@ -18,13 +18,12 @@ AI Media Studio V2 is a **node canvas** for stills, video, audio, and a clip Fra
 
 | Key | Required for |
 |-----|----------------|
-| **fal** (`FAL_KEY`) | Almost all image, video, audio, and Tools |
+| **fal** (`FAL_KEY`) | Image, video, audio, Tools, and Frame Editor |
 | **xAI** (optional) | Prompt Enhance / Grok text. Grok Imagine models still run through fal. |
-| **Runware** (optional) | **Frame Editor only** (Aleph 2.0). Not a second image/video catalog. |
 
-Without a fal key, Create and Tools stay blocked. Without Runware, Frame Editor stays blocked. The rest of the app still opens.
+Without a fal key, Create, Tools, and Frame Editor stay blocked. The rest of the app still opens.
 
-**Local Comfy character pipeline** (no API keys): Character Builder Front runs Z-Image Turbo T2I at ~2 MP 9:16. Other angles run Qwen R2I Multiangle from the Front still. **Confirm** on a Result node runs SeedVR2 (long-edge cap 3840) and writes `*_4k.png` beside the 2 MP file — later angles still use the 2 MP Front. Workflows live in `workflows/comfy/`. ComfyUI must already be running at Settings COMFY_URL (`http://127.0.0.1:8188`). **16 GB VRAM recommended.** Workflows were built on an RTX 5070 Ti. ACE-Step JSON in that folder is not wired here.
+Character Builder uses the cloud image models only.
 
 ---
 
@@ -88,13 +87,11 @@ Default video model: Kling O3 Standard V2V edit.
 
 | Kind | Models |
 |------|--------|
-| **Music** | MiniMax Music 3 (default), **ACE-Step 1.5 (local Comfy)**, **YuE2 Text-to-Music / Cover / Re-render ABC (local Comfy, $0.00)**, Sonilo v1.1, ElevenLabs Music, Google Lyria 3 Pro, Stable Audio 2.5 |
+| **Music** | MiniMax Music 3 (default), Sonilo v1.1, ElevenLabs Music v2.5, ElevenLabs Music, Google Lyria 3.5, Google Lyria 3 Pro, Stable Audio 2.5 |
 
-**ACE-Step 1.5 (local Comfy).** Settings → COMFY_URL only (default `http://127.0.0.1:8188`). Browser POSTs `/generate` on AMS; AMS talks to Comfy. Health is GET `{COMFY_URL}/system_stats` (JSON `devices`/`system` — AMS `/health` is not Comfy). Queue POST `{COMFY_URL}/prompt` then `/api/prompt`. **405** toasts **405 on http://127.0.0.1:8000/prompt (this app) — set Comfy URL to :8188**. Does not launch Comfy. MiniMax / ElevenLabs stay on fal. Cost **$0.00**. ACE Advanced: seed/randomize, steps 8, CFG 1.0, sampler `er_sde`, scheduler `linear_quadratic`, denoise 1.0. Enhance on ACE returns comma **tags** + `[Section]` **lyrics** (`prompt` == tags); instrumental keeps structure lyrics. Builder prose goes through Enhance.
+Music is cloud-only. A song name still names the saved file.
 
-**YuE2 (local Comfy).** Three Music models, same Settings COMFY_URL, cost **$0.00**, no fal fallback: Text-to-Music, Cover (reference audio + SheetSage2 melody), Re-render from ABC. Text-to-Music style and lyrics are Comfy nodes 113 and 114. Poll up to 20 minutes. Output is WAV (`AIMS_YuE2_`). Weights are CC-BY-NC (personal/testing; not for selling tracks as-is). If Comfy is down, the error is the same class as ACE-Step.
-
-| **SFX** | ElevenLabs Sound Effects V2, Sonilo Text-to-SFX |
+| **SFX** | ElevenLabs Sound Effects V3, Sonilo Text-to-SFX |
 | **Voiceover** | MiniMax Speech 2.8 HD, MiniMax Speech 2.6 HD, Grok TTS, ElevenLabs Eleven v3, ElevenLabs Turbo v2.5 |
 
 Instrumental is a toggle on music models that support it. Voice is a dropdown on TTS models that ship a voice list.
@@ -105,20 +102,21 @@ Instrumental is a toggle on music models that support it. Voice is a dropdown on
 
 Dropdowns hide older siblings. Endpoints stay callable for existing jobs:
 
-Flux 1.1 Pro Ultra, Seedream 4.5, Fibo Edit v1, Kling 2.5 / 2.6, Grok Imagine v1 Edit / Quality Edit, MiniMax Music 2.6, Lyria 2, Luma Ray 2, MiniMax Speech 02 HD.
+Flux 1.1 Pro Ultra, Seedream 4.5, Fibo Edit v1, Kling 2.5 / 2.6, Grok Imagine v1 Edit / Quality Edit, MiniMax Music 2.6, Lyria 2, MiniMax Speech 02 HD.
 
-Still visible: **Flux Kontext Pro**, **LTX 2.3 Retake**, **Fibo Edit 1.5**, **Aleph 2.0**.
+Still visible: **Flux Kontext Pro**, **LTX 2.3 Retake**, **Fibo Edit 1.5**. Luma Ray 2 was removed; use Ray 3.2.
 
 ---
 
-## Frame Editor (Aleph 2.0 / Runware)
+## Frame Editor (fal)
 
-Optional. Needs a **Runware** key. One catalog row: **Aleph 2.0 (Runware)**.
+Needs a **fal** key. Models:
 
-- Drop a source clip (about 2–30 s; longer clips are prepared and trimmed).
-- Pin up to **5** frames, edit a pin (still edit), apply it back, then render.
-- Output length follows the source (2–30 s).
-- Not on fal. Fal video models do not replace this path.
+- **LTX 2.5 Shot Edit** — pins lock to timestamps (up to 10). Clip about 1–10 s.
+- **Happy Wan Edit** and **Happy Wan Prime** — pins are sent as untimed reference stills. The UI says the times are not used.
+- **Kling 4.0 Edit** — pins become first, middle, and last frames in time order. Exact times are not sent. Clip 3–30 s.
+
+Drop a source clip, pin frames, edit a pin, apply it back, then render. Output length follows the source. Longer clips are trimmed to the model limit.
 
 ---
 
@@ -192,7 +190,7 @@ In-app drawer (button next to Settings). Grouped T2I → I2I → I2V → R2V →
 
 - Every Prompt / Tool shows **Est. cost** from `GET /estimate` (duration, audio, draft, image count) **before** you spend.
 - After a job, spend is appended locally: `%LOCALAPPDATA%\AI Media Studio V2\spend.jsonl`.
-- Settings shows this month’s total, count, and split by provider (fal / Runware / xAI). Export CSV is available.
+- Settings shows this month’s total, count, and split by provider (fal / xAI). Export CSV is available.
 - Retention of outputs is a Settings preference (default 90 days).
 
 Estimates are helpers, not invoices. Provider dashboards are the source of truth.
@@ -203,9 +201,9 @@ Estimates are helpers, not invoices. Provider dashboards are the source of truth
 
 - API keys sit in `%LOCALAPPDATA%\AI Media Studio V2\secrets.json` only. The packaged EXE does **not** read a repo `.env`.
 - Settings shows whether a key is set and a last-4 mask — never the full value.
-- Nothing phones home except the APIs you configure (fal, and optionally xAI / Runware). No analytics service in this app.
+- Nothing phones home except the APIs you configure (fal, and optionally xAI). No analytics service in this app.
 - Generated media stays on this PC under LOCALAPPDATA (and wherever you Send to Resolve).
-- The app is free. You are billed by fal / xAI / Runware for usage on those accounts.
+- The app is free. You are billed by fal / xAI for usage on those accounts.
 - Optional donations (PayPal) support development; the app stays free.
 
 ---
@@ -213,6 +211,6 @@ Estimates are helpers, not invoices. Provider dashboards are the source of truth
 ## What this is not
 
 - Not a hosted SaaS. No included credits.
-- Not a second catalog on Runware (Aleph / Frame only).
+- Not a local generation host. Image, video, audio, and Frame Editor run on fal.
 - Not an After Effects or Resolve plugin. Resolve is a handoff, not a host.
 - Catalog will change as you add rows in the app; this file is a snapshot of **2.0.0-rc5**.

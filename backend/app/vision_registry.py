@@ -887,7 +887,7 @@ T2I_MODELS: dict[str, VisionModelSpec] = {
 }
 
 # ---------------------------------------------------------------------------
-# Image → Image (creative still edit — Aleph plate / source still)
+# Image → Image (creative still edit)
 # Endpoints mirror Studio image-edit models via edit_model_key.
 # ---------------------------------------------------------------------------
 
@@ -1374,24 +1374,6 @@ T2V_MODELS: dict[str, VisionModelSpec] = {
         default_duration="6s",
         extra_defaults={"generate_audio": True, "auto_fix": True, "safety_tolerance": "4"},
     ),
-    "luma ray 2": VisionModelSpec(
-        key="luma ray 2",
-        label="Luma Ray 2",
-        mode="text_to_video",
-        endpoint="fal-ai/luma-dream-machine/ray-2",
-        cost_estimate_usd=0.35,
-        cost_per_second=0.06,
-        notes="Strong cinematic T2V alternative. Duration/aspect per Luma API.",
-        duration_choices=("5s", "9s"),
-        default_duration="5s",
-        aspect_choices=("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21"),
-        supports_audio=False,
-        supports_negative=False,
-        resolution_choices=("540p", "720p", "1080p"),
-        default_resolution="720p",
-        extra_defaults={"loop": False},
-        hidden=True,
-    ),
     "minimax h3 t2v": VisionModelSpec(
         key="minimax h3 t2v",
         label="MiniMax H3 · Text→Video",
@@ -1776,27 +1758,6 @@ T2V_MODELS: dict[str, VisionModelSpec] = {
         supports_audio=True,
         supports_negative=False,
         extra_defaults={"generate_audio": True},
-    ),
-    "mirage avatar x t2v": VisionModelSpec(
-        key="mirage avatar x t2v",
-        label="Mirage Avatar X · Text→Video",
-        mode="text_to_video",
-        endpoint="mirage-api/avatar-x/text-to-video",
-        cost_estimate_usd=1.20,
-        cost_per_second=0.30,
-        notes=(
-            "Mirage Avatar X talking-head from a script (prompt = spoken script, 50–1500 chars). "
-            "Stock avatar Jasmine. Est. ~$0.30/s. Duration follows script; cap 60s for estimates."
-        ),
-        duration_choices=("5", "10", "15", "20", "30", "45", "60"),
-        default_duration="15",
-        aspect_choices=(),
-        default_aspect="",
-        resolution_choices=(),
-        default_resolution="",
-        supports_audio=False,
-        supports_negative=False,
-        extra_defaults={"avatar": "Jasmine"},
     ),
 }
 
@@ -2594,30 +2555,6 @@ R2V_MODELS: dict[str, VisionModelSpec] = {
         prompt_citation_style="image_ref",
         image_field="image_urls",
     ),
-    "mirage avatar x r2v": VisionModelSpec(
-        key="mirage avatar x r2v",
-        label="Mirage Avatar X · Reference→Video",
-        mode="reference_to_video",
-        endpoint="mirage-api/avatar-x/reference-to-video",
-        cost_estimate_usd=1.20,
-        cost_per_second=0.30,
-        notes=(
-            "Mirage Avatar X identity lock. Needs a voice/audio ref (and optional "
-            "talking-head video). Est. $0.30/s. Duration follows audio; cap 60s for estimates."
-        ),
-        duration_choices=("5", "10", "15", "20", "30", "45", "60"),
-        default_duration="15",
-        aspect_choices=(),
-        default_aspect="",
-        resolution_choices=(),
-        default_resolution="",
-        supports_audio=False,
-        supports_negative=False,
-        max_refs=1,
-        max_ref_videos=1,
-        max_ref_audios=1,
-        extra_defaults={},
-    ),
     "grok imagine 1.5 reference": VisionModelSpec(
         key="grok imagine 1.5 reference",
         label="Grok Imagine 1.5 · Reference pack",
@@ -3358,6 +3295,14 @@ def find_vision_model(
     if not label_or_key:
         return None
     raw = label_or_key.strip().lower()
+    # Ray 2 no longer has a live fal listing. Saved projects use Ray 3.2.
+    if raw in {
+        "luma ray 2",
+        "vision:luma ray 2",
+        "fal-ai/luma-dream-machine/ray-2",
+        "luma ray 2 t2v",
+    }:
+        raw = "luma ray 3.2"
     registries = (
         [models_for_mode(mode)]
         if mode
@@ -3780,11 +3725,6 @@ def build_vision_arguments(
             pass
     if "sync-lipsync" in spec.endpoint.lower():
         args.pop("prompt", None)
-    if "avatar-x" in spec.endpoint.lower():
-        args["script"] = text
-        args.pop("prompt", None)
-        if len(text) < 50:
-            raise ValueError("Mirage Avatar X script needs at least 50 characters.")
 
     # --- Text → Image (no media uploads) ---
     if spec.mode == "text_to_image":
@@ -4065,18 +4005,6 @@ def build_vision_arguments(
             imgs = [image_url] + imgs
         vids = [u for u in (ref_video_urls or []) if u]
         auds = [u for u in (ref_audio_urls or []) if u]
-        if "avatar-x" in ep:
-            audio = (auds[0] if auds else None)
-            video = (vids[0] if vids else source_video_url)
-            if not audio:
-                raise ValueError(
-                    "Mirage Avatar X reference needs a voice/audio clip "
-                    "(and optional talking-head video)."
-                )
-            args["audio_url"] = audio
-            if video:
-                args["video_url"] = video
-            return args
         if not imgs and not vids:
             raise ValueError(
                 "R2V needs Character 1 / identity refs (or a motion clip)."

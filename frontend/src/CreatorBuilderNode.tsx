@@ -80,14 +80,6 @@ import {
   sizeChoices,
   useSheetEstimate,
   useSheetModels,
-  useComfyStatus,
-  LOCAL_SEEDVR_ID,
-  LOCAL_WORKFLOWS,
-  ANGLE_CAM_PRESETS,
-  comfyCostLine,
-  readCharProvider,
-  writeCharProvider,
-  type CharProvider,
 } from "./sheetUi";
 import type {
   CreatorBuilderNodeData,
@@ -315,24 +307,6 @@ function CharacterForm({
   const [mode, setMode] = useState<"generate" | "upload" | "ref">("generate");
   const [refStill, setRefStill] = useState("");
   const models = useSheetModels();
-  const { ok: comfyOk, ready: comfyReady } = useComfyStatus();
-  const [provider, setProvider] = useState<CharProvider>(
-    () => readCharProvider() || "cloud",
-  );
-  const [providerReady, setProviderReady] = useState(() => readCharProvider() !== null);
-  useEffect(() => {
-    if (providerReady || !comfyReady) return;
-    const next: CharProvider = comfyOk ? "local" : "cloud";
-    setProvider(next);
-    writeCharProvider(next);
-    setProviderReady(true);
-  }, [comfyOk, comfyReady, providerReady]);
-  const localOn = provider === "local";
-  function setCharProvider(next: CharProvider) {
-    if (next === "local" && !comfyOk) return;
-    setProvider(next);
-    writeCharProvider(next);
-  }
   const locked = gender === "Female" ? WARDROBE_F : WARDROBE_M;
   const haveFront = Boolean(data.doneSlots?.front);
   const t2iRow = models.t2i.find((m) => m.id === models.t2iId);
@@ -500,45 +474,6 @@ function CharacterForm({
             : ""
           : data.doneSlots?.front || "";
       const session = sessionPayload(data.sessionAssetId || "", ident, label);
-      if (localOn) {
-        const cam = ANGLE_CAM_PRESETS[slot] || ANGLE_CAM_PRESETS.side;
-        const wf = slot === "front" ? LOCAL_WORKFLOWS.front : LOCAL_WORKFLOWS.angle;
-        spawnAngleResult({
-          builderId,
-          slot,
-          label: SLOT_LABEL[slot] || slot,
-          prompt: slot === "front" ? ident : "",
-          generating: false,
-          error: null,
-          cost: comfyCostLine(wf),
-          focus: true,
-          resolution: "2 MP",
-          resolutionChoices: ["9:16", "2 MP"],
-          aspect: "9:16",
-          quality: "2 MP",
-          qualityChoices: ["2 MP"],
-          t2iModel: "",
-          r2iModel: "",
-          modelId: "",
-          assetId: data.sessionAssetId || "",
-          sourceStill,
-          wardrobe: identityFields.wardrobe,
-          name: label,
-          fields: session.fields,
-          notes: session.notes,
-          t2iResolution: "9:16",
-          r2iResolution: "9:16",
-          localPipeline: "comfy-character",
-          confirmModel: LOCAL_SEEDVR_ID,
-          hAngle: cam.h,
-          vAngle: cam.v,
-          zoom: cam.zoom,
-          defaultPrompts: true,
-        });
-        setError(null);
-        data.onSession?.(session);
-        return;
-      }
       const spawnR2i = extraAngleR2iRow(slot, models.r2i, r2iRow);
       const spawnR2iId = spawnR2i?.id || models.r2iId || models.t2iId;
       const extraSizes = sizeChoices(spawnR2i);
@@ -811,30 +746,6 @@ function CharacterForm({
             </button>
           ))}
         </div>
-        <div className="pills chips builder-modes" role="tablist" aria-label="Mode">
-          <span className="field-label">Mode</span>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={localOn}
-            className={localOn ? "pill modality on" : "pill modality"}
-            disabled={!comfyOk}
-            title={!comfyOk ? "Start ComfyUI" : "Local Comfy — Z-Image → Qwen Multiangle → SeedVR"}
-            onClick={() => setCharProvider("local")}
-          >
-            Local Comfy
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!localOn}
-            className={!localOn ? "pill modality on" : "pill modality"}
-            title="Cloud (fal) billing"
-            onClick={() => setCharProvider("cloud")}
-          >
-            Cloud (fal)
-          </button>
-        </div>
       </div>
       <label className="builder-field">
         <span className="field-label">Name</span>
@@ -1015,16 +926,7 @@ function CharacterForm({
           onChange={(e) => setWardrobe(e.target.value)}
         />
       </label>
-      {localOn ? (
-        <div className="local-engines">
-          <p className="hint">Front engine: Z-Image Turbo (fixed)</p>
-          <p className="hint">Angle engine: Qwen Edit 2511 Multiangle (fixed)</p>
-          <p className="hint">Confirm: SeedVR2 (fixed)</p>
-        </div>
-      ) : (
-        <ModelPickers models={models} />
-      )}
-      {localOn ? null : (
+      <ModelPickers models={models} />
       <div className="params">
         <label className="param">
           <span>Front size</span>
@@ -1092,7 +994,6 @@ function CharacterForm({
           </label>
         ) : null}
       </div>
-      )}
       <div className="prompt-actions">
         <button
           type="button"
@@ -1126,7 +1027,7 @@ function CharacterForm({
           onChange={(e) => setIdentityPrompt(e.target.value)}
         />
       </label>
-      <p className="estimate">{localOn ? "Est. cost: $0.00" : estimate}</p>
+      <p className="estimate">{estimate}</p>
       {mode === "upload" ? (
         <>
           <p className="hint">Drop 1–3 stills into Front / Side / Close-up, then Save.</p>

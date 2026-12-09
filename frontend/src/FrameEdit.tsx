@@ -16,9 +16,9 @@ import {
   type LibraryItem,
 } from "./types";
 
-export const ALEPH_MIN_S = 2;
-export const ALEPH_MAX_S = 30;
-export const ALEPH_MAX_PINS = 5;
+export const FRAME_MIN_S = 1;
+export const FRAME_MAX_S = 30;
+export const FRAME_MAX_PINS = 10;
 
 export type { FramePin };
 
@@ -27,7 +27,11 @@ type Props = {
   pins: FramePin[];
   onPinsChange: (pins: FramePin[]) => void;
   onDuration: (seconds: number) => void;
-  hasRunwareKey: boolean;
+  hasProviderKey: boolean;
+  maxPins?: number;
+  minSeconds?: number;
+  maxSeconds?: number;
+  pinNote?: string;
   onOpenSettings?: () => void;
   onAddSource: () => void;
   onAttachSource?: (item: LibraryItem) => void;
@@ -79,7 +83,11 @@ export default function FrameEdit({
   pins,
   onPinsChange,
   onDuration,
-  hasRunwareKey,
+  hasProviderKey,
+  maxPins = FRAME_MAX_PINS,
+  minSeconds = FRAME_MIN_S,
+  maxSeconds = FRAME_MAX_S,
+  pinNote,
   onOpenSettings,
   onAddSource,
   onAttachSource,
@@ -122,8 +130,8 @@ export default function FrameEdit({
 
   async function pinCurrent() {
     if (!source?.path || pinning) return;
-    if (pins.length >= ALEPH_MAX_PINS) {
-      toast(`Aleph allows at most ${ALEPH_MAX_PINS} pins.`, true);
+    if (pins.length >= maxPins) {
+      toast(`This model allows at most ${maxPins} pins.`, true);
       return;
     }
     const el = videoRef.current;
@@ -230,8 +238,8 @@ export default function FrameEdit({
   }
 
   const outOfRange =
-    duration > 0 && duration + 0.05 < ALEPH_MIN_S;
-  const willTrim = duration > ALEPH_MAX_S + 0.25;
+    duration > 0 && duration + 0.05 < minSeconds;
+  const willTrim = duration > maxSeconds + 0.25;
 
   function allowVideoDrop(event: DragEvent) {
     if (!peekLibraryDrag() && !hasLibraryPayload(event.dataTransfer)) return false;
@@ -260,8 +268,8 @@ export default function FrameEdit({
   return (
     <div className="frame-edit">
       <div className="req-row">
-        <span className="req-badge">Requires Runware</span>
-        {!hasRunwareKey ? (
+        <span className="req-badge">Uses fal</span>
+        {!hasProviderKey ? (
           <button
             type="button"
             className="ghost nodrag"
@@ -271,15 +279,16 @@ export default function FrameEdit({
           </button>
         ) : null}
       </div>
-      {!hasRunwareKey ? (
+      {!hasProviderKey ? (
         <p className="hint warn" role="alert">
-          Runware / Aleph API key is not set. Open Settings and paste your
-          Runware key — Frame generate will not run without it.
+          A fal key is not set. Open Settings and paste your fal key — Frame
+          generate will not run without it.
         </p>
       ) : null}
+      {pinNote ? <p className="hint warn">{pinNote}</p> : null}
 
       {preparing ? (
-        <p className="hint">Preparing clip for Aleph…</p>
+        <p className="hint">Preparing clip…</p>
       ) : null}
       {editingPinId ? (
         <p className="hint pin-edit-banner">
@@ -358,7 +367,7 @@ export default function FrameEdit({
             <button
               type="button"
               className="ghost nodrag"
-              disabled={pinning || pins.length >= ALEPH_MAX_PINS}
+              disabled={pinning || pins.length >= maxPins}
               onClick={() => void pinCurrent()}
             >
               {pinning ? "Pinning…" : `Pin current frame · t=${current.toFixed(2)}s`}
@@ -367,16 +376,16 @@ export default function FrameEdit({
           <JumpThumbs src={src} duration={duration} onJump={seekTo} thumbs={jumps} setThumbs={setJumps} />
           {outOfRange ? (
             <p className="hint warn">
-              Aleph needs at least {ALEPH_MIN_S}s (yours is {duration.toFixed(1)}s).
+              This model needs at least {minSeconds}s (yours is {duration.toFixed(1)}s).
             </p>
           ) : willTrim ? (
             <p className="hint">
-              Clip is {duration.toFixed(1)}s — Aleph will use the first {ALEPH_MAX_S}s.
+              Clip is {duration.toFixed(1)}s — the edit will use the first {maxSeconds}s.
             </p>
           ) : (
             <p className="hint">
-              Output length follows the source ({ALEPH_MIN_S}–{ALEPH_MAX_S}s). Up to{" "}
-              {ALEPH_MAX_PINS} pins. Oversize clips are auto-prepared.
+              Output length follows the source ({minSeconds}–{maxSeconds}s). Up to{" "}
+              {maxPins} pins. Oversize clips are auto-prepared.
             </p>
           )}
         </>

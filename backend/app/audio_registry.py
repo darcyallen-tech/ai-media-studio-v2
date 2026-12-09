@@ -172,78 +172,6 @@ MUSIC_MODELS: dict[str, AudioSpec] = {
         pricing_mode="per_sec",
         extra_defaults={},
     ),
-    "ace step 1.5": AudioSpec(
-        key="ace step 1.5",
-        label="ACE-Step 1.5 (local Comfy)",
-        category="music",
-        endpoint="comfy:ace-step-1.5",
-        cost_estimate_usd=0.0,
-        notes=(
-            "Local ACE-Step 1.5 via Comfy API. Settings COMFY_URL only "
-            "(default http://127.0.0.1:8188). Cost $0.00. This app is not Comfy."
-        ),
-        supports_duration=True,
-        duration_min_s=10.0,
-        duration_max_s=180.0,
-        duration_default_s=30.0,
-        pricing_mode="flat_per_track",
-        extra_defaults={},
-    ),
-    "yue2 text to music": AudioSpec(
-        key="yue2 text to music",
-        label="YuE2 Text-to-Music (local Comfy)",
-        category="music",
-        endpoint="comfy:yue2-t2m",
-        cost_estimate_usd=0.0,
-        notes=(
-            "Local YuE2 text-to-music via Settings COMFY_URL only "
-            "(default http://127.0.0.1:8188). Plans ABC, then renders WAV. "
-            "Cost $0.00. No fal fallback. ~8 GB VRAM peak. "
-            "YuE2 weights are CC-BY-NC (personal/testing; not for selling tracks as-is)."
-        ),
-        supports_duration=True,
-        duration_min_s=10.0,
-        duration_max_s=900.0,
-        duration_default_s=240.0,
-        pricing_mode="flat_per_track",
-        extra_defaults={},
-    ),
-    "yue2 cover": AudioSpec(
-        key="yue2 cover",
-        label="YuE2 Cover (local Comfy)",
-        category="music",
-        endpoint="comfy:yue2-cover",
-        cost_estimate_usd=0.0,
-        notes=(
-            "Local YuE2 cover via Settings COMFY_URL. Reference audio → SheetSage2 "
-            "melody → YuE2. Cost $0.00. No fal fallback. "
-            "CC-BY-NC weights (personal/testing; not for selling tracks as-is)."
-        ),
-        supports_duration=True,
-        duration_min_s=10.0,
-        duration_max_s=900.0,
-        duration_default_s=120.0,
-        pricing_mode="flat_per_track",
-        extra_defaults={},
-    ),
-    "yue2 rerender abc": AudioSpec(
-        key="yue2 rerender abc",
-        label="YuE2 Re-render from ABC (local Comfy)",
-        category="music",
-        endpoint="comfy:yue2-rerender",
-        cost_estimate_usd=0.0,
-        notes=(
-            "Local YuE2 re-render from a pasted ABC score via Settings COMFY_URL. "
-            "No ABC planner. Cost $0.00. No fal fallback. "
-            "CC-BY-NC weights (personal/testing; not for selling tracks as-is)."
-        ),
-        supports_duration=True,
-        duration_min_s=10.0,
-        duration_max_s=900.0,
-        duration_default_s=120.0,
-        pricing_mode="flat_per_track",
-        extra_defaults={},
-    ),
     "minimax music 2.6": AudioSpec(
         key="minimax music 2.6",
         label="MiniMax Music 2.6",
@@ -350,8 +278,7 @@ MUSIC_MODELS: dict[str, AudioSpec] = {
 }
 
 # --- Ambience beds (continuous background, not one-shot SFX) ---
-# ElevenLabs SFX v2 is intentionally omitted here: ~450 char prompt limit and
-# short-SFX focus make it a poor fit for multi-layer beds (use SFX tab instead).
+# ElevenLabs SFX is intentionally omitted here: short one-shots, not ambience beds.
 AMBIENCE_MODELS: dict[str, AudioSpec] = {
     "stable audio 25 ambience": AudioSpec(
         key="stable audio 25 ambience",
@@ -375,16 +302,19 @@ AMBIENCE_MODELS: dict[str, AudioSpec] = {
 
 # --- Text → Sound effects ---
 SFX_MODELS: dict[str, AudioSpec] = {
-    "elevenlabs sfx v2": AudioSpec(
-        key="elevenlabs sfx v2",
-        label="ElevenLabs Sound Effects V2",
+    "elevenlabs sfx v3": AudioSpec(
+        key="elevenlabs sfx v3",
+        label="ElevenLabs Sound Effects V3",
         category="sfx",
-        endpoint="fal-ai/elevenlabs/sound-effects/v2",
+        endpoint="elevenlabs/sound-effects/v3",
         cost_estimate_usd=0.04,
-        notes="Default. Text → SFX (0.5–22s). Optional seamless loop.",
+        notes=(
+            "Default. Text → SFX (0.5–30s). Optional seamless loop. "
+            "$0.002/s on fal. Replaces Sound Effects V2 (retires 1 Feb 2027)."
+        ),
         supports_duration=True,
         duration_min_s=0.5,
-        duration_max_s=22.0,
+        duration_max_s=30.0,
         duration_default_s=5.0,
         cost_per_second=0.002,
         pricing_mode="per_sec",
@@ -418,25 +348,28 @@ SFX_MODELS: dict[str, AudioSpec] = {
 # Prefer audio-track models first (Resolve A1 layering); muxed video models labeled clearly.
 # controlfoley (fal-ai/controlfoley) is omitted — OpenAPI 404 / not stable on fal.
 VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
-    "mirelo sfx v1.5": AudioSpec(
-        key="mirelo sfx v1.5",
-        label="Mirelo SFX V1.5 (audio track · Resolve A1)",
+    "mirelo sfx 2.0": AudioSpec(
+        key="mirelo sfx 2.0",
+        label="Mirelo SFX 2.0 (audio track · Resolve A1)",
         category="video_sfx",
-        endpoint="mirelo-ai/sfx-v1.5/video-to-audio",
-        cost_estimate_usd=0.10,
+        endpoint="mirelo-ai/sfx2.0/video-to-audio",
+        cost_estimate_usd=0.15,
         notes=(
-            "Default. Synced SFX track only (~$0.01/s). Optional text_prompt. "
-            "Best for layering in Resolve (audio file, not muxed video)."
+            "Default. Synced SFX track only. Optional text_prompt. "
+            "List price $0.015/s per sample (intro $0.010/s through 13 Dec 2026). "
+            "The app requests one sample. Speech in the source is kept. "
+            "Replaces SFX V1.5 (retires 15 Dec 2026)."
         ),
         supports_duration=True,
         duration_min_s=1.0,
-        duration_max_s=60.0,
+        duration_max_s=600.0,
         duration_default_s=10.0,
-        cost_per_second=0.01,
+        cost_per_second=0.015,
         extra_defaults={
             "num_samples": 1,
+            "preserve_speech": True,
             "_prompt_field": "text_prompt",
-            "_max_video_seconds": 60.0,
+            "_max_video_seconds": 600.0,
             "_max_file_mb": 200.0,
             "_output_kind": "audio",
         },
@@ -699,14 +632,65 @@ def voice_clone_labels() -> list[str]:
     return [s.label for s in VOICE_CLONE_MODELS.values() if not getattr(s, "hidden", False)]
 
 
+_AUDIO_ALIASES = {
+    "elevenlabs sfx v2": "elevenlabs sfx v3",
+    "audio:elevenlabs sfx v2": "elevenlabs sfx v3",
+    "fal-ai/elevenlabs/sound-effects/v2": "elevenlabs sfx v3",
+    "elevenlabs sound effects v2": "elevenlabs sfx v3",
+    "mirelo sfx v1.5": "mirelo sfx 2.0",
+    "audio:mirelo sfx v1.5": "mirelo sfx 2.0",
+    "mirelo-ai/sfx-v1.5/video-to-audio": "mirelo sfx 2.0",
+    "mirelo sfx v1.5 (audio track · resolve a1)": "mirelo sfx 2.0",
+}
+
+_RETIRED_LOCAL_MUSIC = {
+    "ace step 1.5": "ACE-Step",
+    "audio:ace step 1.5": "ACE-Step",
+    "comfy:ace-step-1.5": "ACE-Step",
+    "ace-step 1.5": "ACE-Step",
+    "ace-step": "ACE-Step",
+    "yue2 text to music": "YuE2",
+    "audio:yue2 text to music": "YuE2",
+    "comfy:yue2-t2m": "YuE2",
+    "yue2 cover": "YuE2 Cover",
+    "audio:yue2 cover": "YuE2 Cover",
+    "comfy:yue2-cover": "YuE2 Cover",
+    "yue2 rerender abc": "YuE2 re-render",
+    "audio:yue2 rerender abc": "YuE2 re-render",
+    "comfy:yue2-rerender": "YuE2 re-render",
+}
+
+
+def retired_local_music_message(model_id: str | None) -> str | None:
+    """Saved projects that still name a removed local music model."""
+    raw = (model_id or "").strip().lower()
+    if raw.startswith("audio:"):
+        raw_key = raw
+    else:
+        raw_key = raw
+    label = _RETIRED_LOCAL_MUSIC.get(raw) or _RETIRED_LOCAL_MUSIC.get(raw_key)
+    if label is None and (raw.startswith("comfy:") or "yue2" in raw or "ace-step" in raw or "ace step" in raw):
+        label = "Local music"
+    if not label:
+        return None
+    return (
+        f"{label} ran on local Comfy, which was removed. "
+        "Pick a cloud music model (ElevenLabs Music v2.5, Lyria 3.5, "
+        "MiniMax Music 3, or Sonilo) and run again. Nothing was sent."
+    )
+
+
 def find_audio(label_or_key: str | None, registry: dict[str, AudioSpec]) -> AudioSpec | None:
     if not label_or_key:
         return None
     raw = label_or_key.strip().lower()
+    if raw.startswith("audio:"):
+        raw = raw[6:].strip()
+    raw = _AUDIO_ALIASES.get(raw, raw)
     if raw in registry:
         return registry[raw]
     for spec in registry.values():
-        if spec.label.lower() == raw or spec.key == raw:
+        if spec.label.lower() == raw or spec.key == raw or spec.endpoint.lower() == raw:
             return spec
     return None
 
@@ -774,8 +758,6 @@ def format_audio_cost(
     from app.pricing import format_job_cost, format_usd_amount
 
     amount = estimate_audio_cost(spec, duration_s=duration_s, text=text)
-    if "comfy:" in (spec.endpoint or ""):
-        return "Cost: $0.00"
     if is_eleven_music_v25(spec):
         seconds = duration_s if duration_s and duration_s > 0 else spec.duration_default_s
         minutes = max(1, math.ceil(float(seconds or 60) / 60.0))

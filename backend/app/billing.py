@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
 from app.errors import FAL_BILLING_URL, FAL_TOPUP_URL, XAI_TOPUP_URL
-from app.secrets_store import effective_fal_key, effective_runware_key, effective_xai_key
+from app.secrets_store import effective_fal_key, effective_xai_key
 
 FAL_BILLING_API = "https://api.fal.ai/v1/account/billing"
-RUNWARE_API_URL = "https://api.runware.ai/v1"
-RUNWARE_BILLING_URL = "https://my.runware.ai/"
 FAL_KEYS_URL = "https://fal.ai/dashboard/keys"
 XAI_KEYS_URL = "https://console.x.ai/team/default/api-keys"
-RUNWARE_KEYS_URL = "https://my.runware.ai/keys"
 
 
 @dataclass(frozen=True)
@@ -186,108 +182,6 @@ def fetch_xai_balance() -> ProviderBalance:
     )
 
 
-def fetch_runware_balance(*, timeout: float = 12.0) -> ProviderBalance:
-    key = (effective_runware_key() or "").strip()
-    if not key:
-        return ProviderBalance(
-            ok=False,
-            label="Runware · no key",
-            detail="Optional — Frame / Aleph only. fal covers Studio generate.",
-            billing_url=RUNWARE_BILLING_URL,
-            topup_url=RUNWARE_BILLING_URL,
-        )
-    task = {
-        "taskType": "accountManagement",
-        "taskUUID": str(uuid.uuid4()),
-        "operation": "getDetails",
-    }
-    headers = {
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-    }
-    try:
-        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-            resp = client.post(RUNWARE_API_URL, headers=headers, json=[task])
-    except Exception as exc:
-        return ProviderBalance(
-            ok=False,
-            label="Runware · check billing",
-            detail=f"Could not reach Runware ({type(exc).__name__}).",
-            billing_url=RUNWARE_BILLING_URL,
-            topup_url=RUNWARE_BILLING_URL,
-        )
-    if resp.status_code in (401, 403):
-        return ProviderBalance(
-            ok=False,
-            label="Runware · check key",
-            detail="Runware key rejected.",
-            billing_url=RUNWARE_BILLING_URL,
-            topup_url=RUNWARE_BILLING_URL,
-        )
-    if resp.status_code >= 400:
-        return ProviderBalance(
-            ok=False,
-            label="Runware · connected",
-            detail=f"Balance API HTTP {resp.status_code}.",
-            billing_url=RUNWARE_BILLING_URL,
-            topup_url=RUNWARE_BILLING_URL,
-        )
-    try:
-        payload = resp.json()
-    except Exception:
-        return ProviderBalance(
-            ok=False,
-            label="Runware · connected",
-            detail="Unexpected balance response.",
-            billing_url=RUNWARE_BILLING_URL,
-            topup_url=RUNWARE_BILLING_URL,
-        )
-    rows: list[Any] = []
-    if isinstance(payload, dict):
-        data = payload.get("data")
-        if isinstance(data, list):
-            rows = data
-        elif isinstance(data, dict):
-            rows = [data]
-    elif isinstance(payload, list):
-        rows = [x for x in payload if isinstance(x, dict)]
-    amount: float | None = None
-    currency = "USD"
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        bal = row.get("balance")
-        if isinstance(bal, dict):
-            currency = str(bal.get("currency") or currency)
-            for name in ("amount", "freeBalance", "balance", "available"):
-                amt = _coerce_amount(bal.get(name))
-                if amt is not None:
-                    amount = amt
-                    break
-        if amount is None:
-            amount = _coerce_amount(row.get("balance"))
-        if amount is not None:
-            break
-    if amount is None:
-        return ProviderBalance(
-            ok=True,
-            label="Runware · connected",
-            detail="Key present. Balance not in API response — check my.runware.ai.",
-            billing_url=RUNWARE_BILLING_URL,
-            topup_url=RUNWARE_BILLING_URL,
-        )
-    money = format_money(float(amount), currency)
-    return ProviderBalance(
-        ok=True,
-        label=f"Runware · {money}",
-        amount=float(amount),
-        currency=currency,
-        detail=f"Balance {money} (Frame / Aleph only)",
-        billing_url=RUNWARE_BILLING_URL,
-        topup_url=RUNWARE_BILLING_URL,
-    )
-
 
 def dashboard_urls() -> dict[str, str]:
     return {
@@ -295,6 +189,4 @@ def dashboard_urls() -> dict[str, str]:
         "fal_billing": FAL_BILLING_URL,
         "xai": XAI_KEYS_URL,
         "xai_billing": XAI_TOPUP_URL,
-        "runware": RUNWARE_KEYS_URL,
-        "runware_billing": RUNWARE_BILLING_URL,
     }
