@@ -1,16 +1,22 @@
 type Props = {
   checked: boolean;
   onChange: (next: boolean) => void;
-  hasXai: boolean;
+  hasFal: boolean;
 };
 
-/** Next to Enhance. Hidden when Enhance is unavailable (no xAI key). Default OFF. */
+/** Next to Enhance. Default OFF. Without a Fal key, say why Enhance cannot run. */
 export default function CreativeEnhanceToggle({
   checked,
   onChange,
-  hasXai,
+  hasFal,
 }: Props) {
-  if (!hasXai) return null;
+  if (!hasFal) {
+    return (
+      <p className="hint warn">
+        Enhance needs a Fal key. Open Settings and paste one from fal.ai. It is billed on that key.
+      </p>
+    );
+  }
   return (
     <div className="creative-enhance" data-testid="creative-enhance">
       <label className="param">

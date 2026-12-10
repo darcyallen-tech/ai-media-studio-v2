@@ -23,6 +23,8 @@ type SettingsBody = {
     edge_style?: string;
     v1_root?: string;
     resolve_inbox?: string;
+    enhance_model?: string;
+    enhance_model_custom?: string;
   };
 };
 
@@ -82,7 +84,11 @@ export default function SettingsPanel({
 }: Props) {
   const [settings, setSettings] = useState<SettingsBody | null>(null);
   const [falDraft, setFalDraft] = useState("");
-  const [xaiDraft, setXaiDraft] = useState("");
+  const [enhanceModels, setEnhanceModels] = useState<
+    { id: string; label: string; cost: string; notes: string; recommended?: boolean }[]
+  >([]);
+  const [enhanceModel, setEnhanceModel] = useState("");
+  const [enhanceCustom, setEnhanceCustom] = useState("");
   const [saving, setSaving] = useState(false);
   const [balances, setBalances] = useState<Record<string, BalanceRow>>({});
   const [balBusy, setBalBusy] = useState(false);
@@ -98,6 +104,8 @@ export default function SettingsPanel({
     if (!res.ok) throw new Error(`Settings ${res.status}`);
     const body = (await res.json()) as SettingsBody;
     setSettings(body);
+    setEnhanceModel(body.preferences?.enhance_model || "");
+    setEnhanceCustom(body.preferences?.enhance_model_custom || "");
     setV1Root(body.preferences?.v1_root || body.paths?.v1_root || "");
     setInboxDraft(
       body.preferences?.resolve_inbox || body.paths?.resolve_inbox || "",
@@ -132,7 +140,6 @@ export default function SettingsPanel({
       };
       setBalances({
         fal: body.fal ?? {},
-        xai: body.xai ?? {},
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Balance refresh failed.";
@@ -151,6 +158,21 @@ export default function SettingsPanel({
     });
     void loadSpend().catch(() => undefined);
     void loadBalances();
+    void fetch("/enhance/models")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (body: {
+          models?: { id: string; label: string; cost: string; notes: string; recommended?: boolean }[];
+          active_id?: string;
+          custom?: string;
+        } | null) => {
+          if (!body) return;
+          setEnhanceModels(body.models ?? []);
+          if (body.custom) setEnhanceCustom(body.custom);
+          if (!body.custom && body.active_id) setEnhanceModel(body.active_id);
+        },
+      )
+      .catch(() => undefined);
   }, [open]);
 
   async function saveKeys() {
@@ -162,14 +184,12 @@ export default function SettingsPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fal_key: falDraft.trim() || null,
-          xai_api_key: xaiDraft.trim() || null,
         }),
       });
       const body = (await res.json()) as SettingsBody & { detail?: string };
       if (!res.ok) throw new Error(body.detail || "Save failed.");
       setSettings(body);
       setFalDraft("");
-      setXaiDraft("");
       toast("Keys saved.");
       void loadBalances();
     } catch (err) {
@@ -192,6 +212,26 @@ export default function SettingsPanel({
       if (!res.ok) throw new Error(body.detail || "Could not open folder.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not open folder.", true);
+    }
+  }
+
+  async function saveEnhance() {
+    try {
+      const res = await fetch("/settings/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enhance_model: enhanceModel,
+          enhance_model_custom: enhanceCustom.trim(),
+        }),
+      });
+      const body = (await res.json()) as { ok?: boolean; detail?: string };
+      if (!res.ok || body.ok === false) {
+        throw new Error(body.detail || "Could not save the Enhance model.");
+      }
+      toast(enhanceCustom.trim() ? "Enhance will use that model id." : "Enhance model saved.");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Save failed.", true);
     }
   }
 
@@ -287,8 +327,8 @@ export default function SettingsPanel({
       <section className="settings-sec">
         <h3>API keys</h3>
         <p className="hint">
-          Stored locally (not committed). Paste a new value to replace. Frame
-          Editor uses the fal key.
+          Stored locally (not committed). Paste a new value to replace.
+          Generation and Enhance both use this Fal key.
         </p>
         <KeyField
           label="fal"
@@ -296,13 +336,6 @@ export default function SettingsPanel({
           value={falDraft}
           onChange={setFalDraft}
           href={dash.fal}
-        />
-        <KeyField
-          label="xAI"
-          mask={keys?.xai?.mask}
-          value={xaiDraft}
-          onChange={setXaiDraft}
-          href={dash.xai}
         />
         <button
           type="button"
@@ -413,9 +446,62 @@ export default function SettingsPanel({
       </section>
 
       <section className="settings-sec">
+        <h3>Enhance model</h3>
+        <p className="hint">
+          Enhance rewrites your prompt through Fal OpenRouter and bills your Fal key.
+          Cost assumes about 1,500 tokens in and 500 out.
+        </p>
+        <label className="field-label" htmlFor="enhance-model">
+          Model
+        </label>
+        <select
+          id="enhance-model"
+          className="model"
+          value={
+            enhanceCustom.trim()
+              ? ""
+              : enhanceModel ||
+                enhanceModels.find((row) => row.recommended)?.id ||
+                enhanceModels[0]?.id ||
+                ""
+          }
+          onChange={(e) => {
+            setEnhanceModel(e.target.value);
+            setEnhanceCustom("");
+          }}
+        >
+          {enhanceModels.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.label} — {row.cost}
+            </option>
+          ))}
+        </select>
+        {enhanceModels.find((row) => row.id === (enhanceCustom.trim() ? "" : enhanceModel))?.notes ? (
+          <p className="hint">
+            {enhanceModels.find((row) => row.id === enhanceModel)?.notes}
+          </p>
+        ) : null}
+        <label className="field-label" htmlFor="enhance-custom">
+          Other OpenRouter model id
+        </label>
+        <input
+          id="enhance-custom"
+          className="model"
+          value={enhanceCustom}
+          placeholder="vendor/model-id"
+          onChange={(e) => setEnhanceCustom(e.target.value)}
+        />
+        <p className="hint">
+          If this box has text, Enhance uses that id instead of the list.
+        </p>
+        <button type="button" className="ghost" onClick={() => void saveEnhance()}>
+          Save Enhance model
+        </button>
+      </section>
+
+      <section className="settings-sec">
         <h3>Balances</h3>
         <BalanceLine name="fal" row={balances.fal} />
-        <BalanceLine name="xAI" row={balances.xai} />
         <button
           type="button"
           className="ghost"

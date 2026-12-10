@@ -280,6 +280,8 @@ class SettingsPrefsIn(BaseModel):
     edge_style: str | None = None
     v1_root: str | None = None
     resolve_inbox: str | None = None
+    enhance_model: str | None = None
+    enhance_model_custom: str | None = None
 
 
 class BuilderApplyIn(BaseModel):
@@ -525,8 +527,8 @@ def health() -> dict[str, Any]:
         "output_dir": str(OUTPUT_DIR),
         "data_root": str(data_root()),
         "keys": {
-            "fal": bool(os.environ.get("FAL_KEY") or os.environ.get("FAL_API_KEY")),
-            "xai": bool(os.environ.get("XAI_API_KEY") or os.environ.get("XAI_KEY")),
+            "fal": bool(effective_fal_key()),
+            "xai": bool(effective_xai_key()),
         },
         "v1_root": str(v1) if v1 else None,
     }
@@ -803,9 +805,30 @@ def draft_enhance_endpoint(body: DraftEnhanceIn) -> dict[str, Any]:
     )
 
 
+@app.get("/enhance/models")
+def enhance_models() -> dict[str, Any]:
+    from app.enhance_models import (
+        ASSUMED_INPUT_TOKENS,
+        ASSUMED_OUTPUT_TOKENS,
+        active_enhance_model,
+        enhance_models_for_ui,
+    )
+
+    model_id, label = active_enhance_model()
+    return {
+        "ok": True,
+        "active_id": model_id,
+        "active_label": label,
+        "assumed_input_tokens": ASSUMED_INPUT_TOKENS,
+        "assumed_output_tokens": ASSUMED_OUTPUT_TOKENS,
+        "models": enhance_models_for_ui(),
+        "custom": str(load_prefs().get("enhance_model_custom") or ""),
+    }
+
+
 @app.post("/enhance")
 def enhance_endpoint(body: EnhanceIn) -> dict[str, Any]:
-    """Rewrite a prompt with xAI. Does not generate media."""
+    """Rewrite a prompt through Fal OpenRouter. Does not generate media."""
     return enhance_prompt_text(
         prompt=body.prompt,
         model_id=body.model_id,
@@ -1955,6 +1978,8 @@ def settings_prefs(body: SettingsPrefsIn) -> dict[str, Any]:
         edge_style=body.edge_style,
         v1_root=body.v1_root,
         resolve_inbox=body.resolve_inbox,
+        enhance_model=body.enhance_model,
+        enhance_model_custom=body.enhance_model_custom,
     )
     purged = {"purged": 0}
     try:

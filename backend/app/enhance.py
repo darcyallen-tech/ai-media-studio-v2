@@ -1,4 +1,4 @@
-"""Prompt enhance — xAI rewrite, model-aware, policy-light (no lectures)."""
+"""Prompt enhance — Fal OpenRouter rewrite, model-aware, policy-light (no lectures)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ import re
 from typing import Any
 
 from app.create_catalog import resolve_model
+from app.enhance_models import active_enhance_model
+from app.openrouter_client import EnhanceConfigError, chat_json, chat_json_vision
 from app.partner_routing import enhance_instructions, evaluate, family_of
-from app.xai_client import XAIConfigError, chat_json, chat_json_vision, still_data_url
+from app.xai_client import still_data_url
 
 log = logging.getLogger("ams.enhance")
 
@@ -231,6 +233,7 @@ def enhance_prompt_text(
         + lyric_line
         + f"User prompt:\n{original}"
     )
+    llm_id, _llm_label = active_enhance_model()
     vision_used = False
     try:
         if readable:
@@ -239,15 +242,19 @@ def enhance_prompt_text(
                     system=system,
                     user_text=user,
                     image_paths=readable,
+                    model=llm_id,
                     temperature=0.35 if not creative_on else 0.7,
                     max_tokens=4000 if creative_on else 2200,
                 )
                 vision_used = True
+            except EnhanceConfigError:
+                raise
             except Exception:
                 log.exception("Enhance vision failed; falling back to text-only")
                 raw = chat_json(
                     system=system,
                     user=user,
+                    model=llm_id,
                     temperature=0.35 if not creative_on else 0.7,
                     max_tokens=4000 if creative_on else 2200,
                 )
@@ -256,10 +263,11 @@ def enhance_prompt_text(
             raw = chat_json(
                 system=system,
                 user=user,
+                model=llm_id,
                 temperature=0.35 if not creative_on else 0.7,
                 max_tokens=4000 if creative_on else 2200,
             )
-    except XAIConfigError as exc:
+    except EnhanceConfigError as exc:
         return {"ok": False, "prompt": original, "original": original, "error": str(exc), "vision": False}
     except Exception as exc:
         return {
@@ -287,6 +295,7 @@ def enhance_prompt_text(
                 "Expand into a production brief with concrete set dressing that "
                 "fits this location (architecture, materials, lighting direction, "
                 "far wall, entrance behind camera if Opposite).",
+                model=llm_id,
                 temperature=0.75,
                 max_tokens=4000,
             )
@@ -347,6 +356,7 @@ def enhance_prompt_text(
         "error": None,
         "vision": vision_used,
         "creative": creative_on,
+        "enhance_model": llm_id,
     }
     if decision.switch:
         out["switch"] = decision.switch.as_dict()

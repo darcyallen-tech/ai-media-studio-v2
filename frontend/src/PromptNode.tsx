@@ -36,7 +36,7 @@ import {
 import { readJson } from "./http";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import {
   durationOptions,
   formatDurationToken,
@@ -175,7 +175,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const [error, setError] = useState<string | null>(null);
   const [switchOffer, setSwitchOffer] = useState<SwitchOffer | null>(null);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [seed, setSeed] = useState("");
   const [musicLyrics, setMusicLyrics] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
@@ -1163,7 +1163,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             canEnhance={canEnhance}
             creativeEnhance={creativeEnhance}
             onCreativeEnhance={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
             switchOffer={switchOffer}
             onSwitch={applySwitch}
             elements={elements}
@@ -1548,7 +1548,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           <CreativeEnhanceToggle
             checked={creativeEnhance}
             onChange={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
           />
           {showMaskUi ? (
             <button
@@ -1785,7 +1785,7 @@ function StoryboardPrompt({
   canEnhance,
   creativeEnhance,
   onCreativeEnhance,
-  hasXai,
+  hasFal,
   switchOffer,
   onSwitch,
   elements,
@@ -1817,7 +1817,7 @@ function StoryboardPrompt({
   canEnhance: boolean;
   creativeEnhance: boolean;
   onCreativeEnhance: (v: boolean) => void;
-  hasXai: boolean;
+  hasFal: boolean;
   switchOffer: SwitchOffer | null;
   onSwitch: (offer: SwitchOffer) => void;
   elements: PromptElement[];
@@ -2057,7 +2057,7 @@ function StoryboardPrompt({
         <CreativeEnhanceToggle
           checked={creativeEnhance}
           onChange={onCreativeEnhance}
-          hasXai={hasXai}
+          hasFal={hasFal}
         />
         <button
           type="button"
