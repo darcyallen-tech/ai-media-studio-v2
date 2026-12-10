@@ -309,7 +309,10 @@ def enhance_prompt_text(
             "ok": False,
             "prompt": original,
             "original": original,
-            "error": "Enhance returned an empty or incomplete reply. Try again.",
+            "error": (
+            f"{llm_id} returned an empty reply. "
+            "Pick another Enhance model in Settings, or try again."
+        ),
             "vision": vision_used,
         }
     from app.sheet import (

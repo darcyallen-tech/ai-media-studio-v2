@@ -1,19 +1,21 @@
 """
 Benchmark Enhance models on your machine.
 
-Reads FAL_KEY from the repo .env (or the environment). Does not print the key.
+Uses the Fal key saved in the app (Settings) first, then FAL_KEY from
+the repo .env or the environment. Does not print the key.
 Runs the same prompts through each curated Enhance model and writes a markdown
 report with latency, token use, estimated cost, and the rewritten prompts.
 
     python backend/scripts/bench_enhance.py
     python backend/scripts/bench_enhance.py --out docs/enhance_bench.md
 
-This spends Fal credit. A full run is 6 prompts times 7 models.
+This spends Fal credit. A full run is 6 prompts times the curated list.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -23,7 +25,14 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from dotenv import load_dotenv  # noqa: E402
 
+# .env fills the environment so it is the fallback. Settings still wins.
 load_dotenv(ROOT / ".env")
+
+from app.secrets_store import effective_fal_key  # noqa: E402
+
+_settings_key = effective_fal_key()
+if _settings_key:
+    os.environ["FAL_KEY"] = _settings_key
 
 from app.enhance_models import (  # noqa: E402
     ENHANCE_MODELS,
@@ -96,6 +105,12 @@ def main() -> int:
         help="Markdown report path",
     )
     args = parser.parse_args()
+    if not effective_fal_key():
+        print(
+            "No Fal key. Save one in the app Settings, or set FAL_KEY in the repo .env.",
+            file=sys.stderr,
+        )
+        return 1
     out_path = Path(args.out)
     lines: list[str] = [
         "# Enhance model benchmark",
