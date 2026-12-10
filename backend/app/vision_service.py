@@ -184,6 +184,7 @@ def run_vision(
     middle_url: str | None = None
     middle_time: Any = None
     source_still_path: Path | None = None
+    source_local: Path | None = None
     build_notes: list[str] = []
     is_omni = bool(getattr(spec, "omni_reference", False))
 
@@ -206,6 +207,21 @@ def run_vision(
                     status="Extend needs a source video clip.",
                     cost_label=format_vision_cost(spec, duration_token=duration),
                 )
+            source_local = vp
+            from app.pricing import probe_video_duration
+
+            src_s = probe_video_duration(vp) or 0.0
+            if src_s > 0:
+                est = estimate_vision_cost(
+                    spec,
+                    duration_token=duration or spec.default_duration,
+                    resolution=resolution,
+                    aspect_ratio=aspect_ratio,
+                    generate_audio=generate_audio,
+                    input_video_duration_s=src_s,
+                    draft=draft,
+                )
+                est_lbl = format_cost_label(est, estimate=True)
             progress(f"Uploading source clip: {vp.name}")
             source_video_url = upload_file(vp, on_progress=progress)
         elif mode in ("image_to_image", "reference_to_image"):
@@ -890,6 +906,20 @@ def run_vision(
                 timestamp=stamp,
             )
         saved = [str(dest.resolve())]
+        want_join = bool((extra or {}).get("join_with_source")) and bool(
+            getattr(spec, "returns_new_segment", False)
+        )
+        if want_join and source_local is not None and source_local.is_file():
+            joined = dest.with_name(dest.stem + "-joined.mp4")
+            try:
+                from app.video_prep import concat_source_and_segment
+
+                progress("Joining the new segment onto the source clip…")
+                concat_source_and_segment(source_local, dest, joined)
+                saved = [str(joined.resolve()), str(dest.resolve())]
+                build_notes.append("Joined the new segment onto the source clip.")
+            except Exception as exc:
+                build_notes.append(f"Could not join with the source clip: {exc}")
 
     resolved = saved[0]
     n = len(saved)

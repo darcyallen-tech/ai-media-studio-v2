@@ -60,6 +60,8 @@ class ModelEntry:
     hidden: bool = False
     first_last: bool = False
     supports_draft: bool = False
+    supports_join_source: bool = False
+    default_generate_audio: bool = True
     supports_elements: bool = False
     max_elements: int = 0
     element_allows_video: bool = False
@@ -363,6 +365,8 @@ def _entry_from_vision(spec: Any) -> ModelEntry:
         hidden=bool(getattr(spec, "hidden", False)),
         first_last=first_last,
         supports_draft=supports_draft,
+        supports_join_source=bool(getattr(spec, "returns_new_segment", False)),
+        default_generate_audio=bool(getattr(spec, "default_generate_audio", True)),
         supports_mask=supports_mask,
         supports_region_boxes=bool(getattr(spec, "supports_region_boxes", False)),
         **_kling_ui_flags(spec),
@@ -774,7 +778,7 @@ _DEFAULT_HINTS: dict[str, tuple[str, ...]] = {
     "v2v": ("kling v4 edit", "Kling 4.0 · Edit Video"),
     "r2v": ("flux 3.1 r2v", "FLUX 3.1 · Reference"),
     "bridge": ("kling v4 bridge", "Kling 4.0 · First→Last"),
-    "extend": ("happy wan us prime extend", "Happy Wan US Prime · Extend"),
+    "extend": ("grok imagine extend", "Grok Imagine · Extend"),
 }
 
 

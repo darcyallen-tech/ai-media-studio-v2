@@ -34,6 +34,8 @@ export type ModelRow = {
   supports_end_frame?: boolean;
   first_last?: boolean;
   supports_draft?: boolean;
+  supports_join_source?: boolean;
+  default_generate_audio?: boolean;
   supports_elements?: boolean;
   max_elements?: number;
   element_allows_video?: boolean;

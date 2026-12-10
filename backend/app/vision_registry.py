@@ -56,6 +56,19 @@ class VisionModelSpec:
     # Kling edit: bill output + max(input, output), at least 2× output.
     # Unknown input length is treated as equal to the output.
     bill_input_like_output: bool = False
+    # Extend models whose file is only the new seconds. The UI can stitch it
+    # onto the source clip.
+    returns_new_segment: bool = False
+    # Extra dollars per second of the source clip (Happy Wan, Grok extend).
+    input_cost_per_second: float | None = None
+    input_cost_per_second_by_resolution: dict[str, float] = field(default_factory=dict)
+    # When fal quotes a lower rate with audio off, or a higher rate with audio on
+    # and the stored per-second price is the audio-off default.
+    cost_per_second_audio_off: float | None = None
+    cost_per_second_audio_off_by_resolution: dict[str, float] = field(default_factory=dict)
+    cost_per_second_audio_on_by_resolution: dict[str, float] = field(default_factory=dict)
+    # Checkbox starts on unless this is false (PixVerse audio defaults off).
+    default_generate_audio: bool = True
     # FLUX 3 draft workflow
     draft_endpoint: str | None = None
     enhance_endpoint: str | None = None
@@ -2818,6 +2831,7 @@ V2V_MODELS: dict[str, VisionModelSpec] = {
         label="FLUX 3 · Extend (V2V)",
         mode="video_to_video",
         endpoint="blackforestlabs/flux-3/extend-video",
+        hidden=True,
         cost_estimate_usd=3.28,  # 8s × $0.41 @720p
         cost_per_second=0.41,
         cost_per_second_by_resolution={"720p": 0.41, "1080p": 0.53},
@@ -3184,11 +3198,12 @@ EXTEND_MODELS: dict[str, VisionModelSpec] = {
         enhance_endpoint="blackforestlabs/flux-3/draft-enhance",
         cost_per_second_draft=0.06,
         notes=(
-            "FLUX 3 extend (BFL on fal) — continue an existing clip with a prompt. "
-            "Source video under 50 MB / 15s. 5–20s or auto · 720p/1080p · optional audio. "
-            "Draft first → Enhance to full. "
-            "Est. $0.41/s @720p · $0.53/s @1080p (extend, not I2V) · draft ~$0.06/s."
+            "Continues a clip from its last frames. Source under 50 MB and 15s. "
+            "5–20s or auto, 720p or 1080p. $0.41/s at 720p, $0.53/s at 1080p. "
+            "The file is the new footage. Join with source stitches it onto the clip. "
+            "Draft first, then Enhance, if you want the cheaper pass."
         ),
+        returns_new_segment=True,
         duration_choices=("auto",) + tuple(str(i) for i in range(5, 21)),
         default_duration="8",
         aspect_choices=(
@@ -3217,9 +3232,11 @@ EXTEND_MODELS: dict[str, VisionModelSpec] = {
             "2k": 0.32,
         },
         notes=(
-            "Best for continuing an H3 Max clip. Adds 1–15s to a source up to 60s. "
-            "$0.05/s @480p, $0.08/s @768p, $0.16/s @1080p, $0.32/s @2K, "
-            "billed on new seconds only."
+            "Best for continuing an H3 Max clip. Adds 1–15s to a source up to 60s "
+            "and returns the full clip (source plus the new seconds). "
+            "$0.05/s at 480p, $0.08/s at 768p, $0.16/s at 1080p, $0.32/s at 2K, "
+            "on the new seconds. The first 4,096 reference tokens are included; "
+            "extra source tokens are $0.02 per 1,000."
         ),
         duration_choices=tuple(str(i) for i in range(1, 16)),
         default_duration="5",
@@ -3252,9 +3269,9 @@ EXTEND_MODELS: dict[str, VisionModelSpec] = {
             "2k": 0.16,
         },
         notes=(
-            "Best for a cheaper H3 Max continuation. Adds 1–15s to a source up to 60s. "
-            "$0.025/s @480p, $0.04/s @768p, $0.08/s @1080p, $0.16/s @2K, "
-            "billed on new seconds only."
+            "Best for a cheaper H3 Max continuation. Adds 1–15s and returns the full clip. "
+            "$0.025/s at 480p, $0.04/s at 768p, $0.08/s at 1080p, $0.16/s at 2K. "
+            "The source clip itself is not billed."
         ),
         duration_choices=tuple(str(i) for i in range(1, 16)),
         default_duration="5",
@@ -3651,6 +3668,13 @@ def estimate_vision_cost(
     secs, _dur_tok = vision_duration_eff(spec, duration_token)
     default_secs = duration_seconds(spec.default_duration) or 8.0
     ep_early = (spec.endpoint or "").lower()
+    if "ltx-2.3-quality/extend-video" in ep_early:
+        from app.fal.models import ltx23_extend_cost_usd
+
+        return round(
+            max(0.01, ltx23_extend_cost_usd(secs, resolution or spec.default_resolution)),
+            4,
+        )
     if "ltx-2.3-quality/outpaint" in ep_early:
         from app.fal.models import ltx23_outpaint_cost_usd
 
@@ -3697,6 +3721,20 @@ def estimate_vision_cost(
     if rate is None and spec.cost_per_second is not None and float(spec.cost_per_second) > 0:
         rate = float(spec.cost_per_second)
 
+    res_for_rate = (resolution or spec.default_resolution or "").strip().lower()
+    if generate_audio is True:
+        on_table = getattr(spec, "cost_per_second_audio_on_by_resolution", None) or {}
+        on = _price_from_table(on_table, res_for_rate, spec.default_resolution)
+        if on is not None and on > 0:
+            rate = on
+    elif generate_audio is False:
+        off_table = getattr(spec, "cost_per_second_audio_off_by_resolution", None) or {}
+        off = _price_from_table(off_table, res_for_rate, spec.default_resolution)
+        if off is None and spec.cost_per_second_audio_off is not None:
+            off = float(spec.cost_per_second_audio_off)
+        if off is not None and off > 0:
+            rate = off
+
     if rate is not None and rate > 0:
         # Full job total — never return the bare $/s figure
         billed = secs
@@ -3732,12 +3770,26 @@ def estimate_vision_cost(
         elif "512" in res:
             base *= 0.75
 
-    # No invented audio multiplier unless fal quotes a separate audio rate.
-    _ = generate_audio
     if "grok-imagine-video/v1.5/lite/image-to-video" in ep:
         base += 0.01
 
+    in_rate = _extend_input_rate(spec, resolution)
+    if in_rate and float(input_video_duration_s or 0.0) > 0:
+        base += in_rate * float(input_video_duration_s)
+
     return round(max(0.05, base), 3)
+
+
+def _extend_input_rate(spec: VisionModelSpec, resolution: str | None) -> float | None:
+    """Dollars per second of the source clip, when fal bills the input."""
+    table = getattr(spec, "input_cost_per_second_by_resolution", None) or {}
+    found = _price_from_table(table, resolution, spec.default_resolution)
+    if found is not None:
+        return found
+    flat = getattr(spec, "input_cost_per_second", None)
+    if flat is not None and float(flat) > 0:
+        return float(flat)
+    return None
 
 
 def format_vision_cost(
@@ -3786,6 +3838,15 @@ def format_vision_cost(
         unit = f"{dur_txt}s draft"
     if is_seedance_25_spec(spec) and has_video_refs:
         unit = f"{dur_txt}s · video-ref ×0.6"
+    in_rate = _extend_input_rate(spec, resolution)
+    if in_rate:
+        src = float(input_video_duration_s or 0.0)
+        if src > 0:
+            src_txt = f"{src:.0f}" if abs(src - round(src)) < 1e-6 else f"{src:.1f}"
+            unit = f"{dur_txt}s new + {src_txt}s source"
+        else:
+            shown = f"{in_rate:.4f}".rstrip("0").rstrip(".")
+            unit = f"{dur_txt}s · source ${shown}/s"
     return format_job_cost(amt, unit=unit, model=spec.label)
 
 
@@ -4330,6 +4391,15 @@ def build_vision_arguments(
             auds = [u for u in (ref_audio_urls or []) if u][:3]
             if auds:
                 args["reference_audio_urls"] = auds
+        elif "ltx-2.3-quality/extend-video" in ep:
+            from app.fal.models import ltx23_extend_num_frames
+
+            args.pop("duration", None)
+            args.pop("aspect_ratio", None)
+            args["num_frames"] = ltx23_extend_num_frames(
+                duration_seconds(duration or spec.default_duration)
+            )
+            args["resolution"] = "auto"
         if "sync-lipsync" in ep:
             auds = [u for u in (ref_audio_urls or []) if u]
             if not auds:
@@ -4439,6 +4509,10 @@ def build_vision_arguments(
 
     if getattr(spec, "omit_aspect_ratio", False):
         args.pop("aspect_ratio", None)
+    if "pixverse" in ep and "extend" in ep:
+        if "generate_audio" in args:
+            args["generate_audio_switch"] = bool(args.pop("generate_audio"))
+        args.pop("aspect_ratio", None)
     if "happy-wan" in ep:
         if "generate_audio" in args:
             args["audio"] = bool(args.pop("generate_audio"))
@@ -4465,6 +4539,21 @@ def build_vision_arguments(
     return args
 
 
+_EXTEND_ORDER = (
+    "grok imagine extend",
+    "veo 3.1 extend",
+    "veo 3.1 fast extend",
+    "gemini omni 1.2 extend",
+    "h3 max extend",
+    "h3 max turbo extend",
+    "happy wan prime extend",
+    "happy wan us prime extend",
+    "flux 3 extend",
+    "pixverse v6 extend",
+    "ltx 2.3 extend",
+)
+
+
 def _install_phase2_catalog() -> None:
     from app.catalog_additions import install_vision_models
 
@@ -4479,6 +4568,11 @@ def _install_phase2_catalog() -> None:
         BRIDGE_MODELS,
         EXTEND_MODELS,
     )
+    ordered = {key: EXTEND_MODELS[key] for key in _EXTEND_ORDER if key in EXTEND_MODELS}
+    for key, spec in list(EXTEND_MODELS.items()):
+        ordered.setdefault(key, spec)
+    EXTEND_MODELS.clear()
+    EXTEND_MODELS.update(ordered)
 
 
 _install_phase2_catalog()
