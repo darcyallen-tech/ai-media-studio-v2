@@ -476,9 +476,24 @@ export default function SettingsPanel({
             </option>
           ))}
         </select>
-        {enhanceModels.find((row) => row.id === (enhanceCustom.trim() ? "" : enhanceModel))?.notes ? (
+        {!enhanceCustom.trim() &&
+        enhanceModels.find(
+          (row) =>
+            row.id ===
+            (enhanceModel ||
+              enhanceModels.find((item) => item.recommended)?.id ||
+              ""),
+        )?.notes ? (
           <p className="hint">
-            {enhanceModels.find((row) => row.id === enhanceModel)?.notes}
+            {
+              enhanceModels.find(
+                (row) =>
+                  row.id ===
+                  (enhanceModel ||
+                    enhanceModels.find((item) => item.recommended)?.id ||
+                    ""),
+              )?.notes
+            }
           </p>
         ) : null}
         <label className="field-label" htmlFor="enhance-custom">
