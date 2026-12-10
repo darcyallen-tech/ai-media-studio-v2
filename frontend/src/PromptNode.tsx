@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import FalBrowser from "./FalBrowser";
 import FrameEdit from "./FrameEdit";
 import NodeClose from "./NodeClose";
 import PromptErrorBoundary from "./PromptErrorBoundary";
@@ -35,7 +36,7 @@ import {
 import { readJson } from "./http";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import {
   durationOptions,
   formatDurationToken,
@@ -152,6 +153,11 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const [models, setModels] = useState<ModelRow[]>([]);
   const [modelId, setModelId] = useState("");
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [catalogView, setCatalogView] = useState<"curated" | "all">("curated");
+  const restoreModelRef = useRef<{ id: string; mode: string; modality: string } | null>(null);
+  const [replacements, setReplacements] = useState<
+    { from_id: string; from_label: string; from_endpoint: string; to_id: string; to_label: string; to_endpoint: string }[]
+  >([]);
   const [prompt, setPrompt] = useState("");
   const incomingToken = data.incomingPromptToken ?? 0;
   const skipModalityReset = useRef(false);
@@ -169,12 +175,13 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const [error, setError] = useState<string | null>(null);
   const [switchOffer, setSwitchOffer] = useState<SwitchOffer | null>(null);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [seed, setSeed] = useState("");
   const [musicLyrics, setMusicLyrics] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [numImages, setNumImages] = useState(1);
   const [draft, setDraft] = useState(false);
+  const [joinSource, setJoinSource] = useState(false);
   const [elements, setElements] = useState<PromptElement[]>([]);
   const [intelligentCuts, setIntelligentCuts] = useState(false);
   const [phase, setPhase] = useState<"idle" | "preparing" | "generating">("idle");
@@ -196,7 +203,11 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const resolutions = resolutionOptions(selectedModel);
   const showAudio = Boolean(selectedModel?.supports_audio);
   const voices = selectedModel?.voices ?? [];
-  const promptRequired = modality !== "i2v";
+  const promptRequired =
+    modality !== "i2v" &&
+    !/upsample|remove-background|\/relight|\/upscale|\/hdr|alpha-gen|\/compositing|\/reframe/.test(
+      selectedModel?.endpoint || "",
+    );
   const isAudio = mode === "audio";
   const isFrame = mode === "frame";
   const isStoryboard = mode === "storyboard";
@@ -382,7 +393,14 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       if (d.mode) setMode(d.mode);
       if (d.modality) setModality(d.modality);
       if (d.prompt != null) setPrompt(d.prompt);
-      if (d.modelId) setModelId(d.modelId);
+      if (d.modelId) {
+        restoreModelRef.current = {
+          id: d.modelId,
+          mode: d.mode || mode,
+          modality: d.modality || modality,
+        };
+        setModelId(d.modelId);
+      }
       if (d.duration != null) setDuration(d.duration);
       if (d.aspect != null) setAspect(d.aspect);
       if (d.resolution != null) setResolution(d.resolution);
@@ -497,8 +515,9 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         if (!res.ok) throw new Error(`Models ${res.status}`);
         return res.json();
       })
-      .then((body: { models?: ModelRow[]; default_id?: string }) => {
+      .then((body: { models?: ModelRow[]; default_id?: string; replacements?: { from_id: string; from_label: string; from_endpoint: string; to_id: string; to_label: string; to_endpoint: string }[] }) => {
         const rows = Array.isArray(body.models) ? body.models : [];
+        setReplacements(Array.isArray(body.replacements) ? body.replacements : []);
         if (mode === "frame" && rows.length === 0) {
           setModels([FRAME_FALLBACK_MODEL]);
           setModelId(FRAME_FALLBACK_MODEL.id);
@@ -506,9 +525,15 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           return;
         }
         setModels(rows);
-        setModelId(
-          pickPreferredModel(rows, lock?.preferModel, body.default_id),
-        );
+        const restore = restoreModelRef.current;
+        if (restore && restore.mode === mode && restore.modality === modality) {
+          restoreModelRef.current = null;
+          setModelId(restore.id);
+        } else {
+          setModelId(
+            pickPreferredModel(rows, lock?.preferModel, body.default_id),
+          );
+        }
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -540,8 +565,34 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       const next =
         models.find((row) => row.id === "fal:ltx-2.5-shot-edit") || models[0];
       if (next?.id) setModelId(next.id);
+      return;
     }
-  }, [modelId, models]);
+    const saved = modelId.toLowerCase();
+    const rep = replacements.find((row) => {
+      const froms = [row.from_id, row.from_label, row.from_endpoint].map((item) =>
+        item.toLowerCase(),
+      );
+      return froms.includes(saved);
+    });
+    const target = rep
+      ? models.find((row) => row.id === rep.to_id) ||
+        models.find((row) => row.endpoint === rep.to_endpoint)
+      : undefined;
+    if (target) {
+      setModelId(target.id);
+      setModelsError(
+        `${rep?.from_label || "That model"} was replaced by ${target.label}. This project is on the new model.`,
+      );
+      return;
+    }
+    const fallback = models[0];
+    if (fallback) {
+      setModelId(fallback.id);
+      setModelsError(
+        "The saved model is no longer in this list. Pick a current one.",
+      );
+    }
+  }, [modelId, models, replacements]);
 
   useEffect(() => {
     if (!selectedModel) {
@@ -566,10 +617,15 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
     setResolution(
       resDef && resOpts.includes(resDef) ? resDef : resOpts[0] || "",
     );
-    setAudioOn(selectedModel.supports_audio ? true : null);
+    setAudioOn(
+      selectedModel.supports_audio
+        ? selectedModel.default_generate_audio !== false
+        : null,
+    );
     setVoice(selectedModel.default_voice || selectedModel.voices?.[0] || "");
     setInstrumental(true);
     setDraft(false);
+    setJoinSource(false);
     if (!selectedModel?.supports_elements) setElements([]);
     if (!selectedModel?.supports_multi_prompt) setIntelligentCuts(false);
     const maxN = Math.max(
@@ -796,6 +852,9 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             ? serializeElements(hubCharactersToElements(storyAssets))
             : [];
       if (trayEls.length) extra.elements = trayEls;
+      if (selectedModel?.supports_join_source && joinSource) {
+        extra.join_with_source = true;
+      }
       if (isStoryboard && klingMp) {
         extra.multi_prompt = shotMultiPromptEntries(
           storyShots,
@@ -1113,7 +1172,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             canEnhance={canEnhance}
             creativeEnhance={creativeEnhance}
             onCreativeEnhance={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
             switchOffer={switchOffer}
             onSwitch={applySwitch}
             elements={elements}
@@ -1150,6 +1209,33 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         <label className="field-label" htmlFor="model">
           Model
         </label>
+        {!isFrame && !isStoryboard ? (
+          <div className="pills">
+            <button
+              type="button"
+              className={catalogView === "curated" ? "pill modality on nodrag" : "pill modality nodrag"}
+              onClick={() => setCatalogView("curated")}
+            >
+              Curated
+            </button>
+            <button
+              type="button"
+              className={catalogView === "all" ? "pill modality on nodrag" : "pill modality nodrag"}
+              onClick={() => setCatalogView("all")}
+            >
+              All Fal
+            </button>
+          </div>
+        ) : null}
+        {catalogView === "all" && !isFrame && !isStoryboard ? (
+          <FalBrowser
+            prompt={prompt}
+            sourcePath={data.source?.path}
+            sourceKind={data.source ? itemMediaKind(data.source) : undefined}
+            onGenerated={(body) => data.onGenerated(body)}
+          />
+        ) : null}
+        {catalogView === "curated" || isFrame || isStoryboard ? (
         <select
           id="model"
           className="model nodrag"
@@ -1172,8 +1258,15 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             ))
           )}
         </select>
-        {modelsError ? <p className="hint warn">{modelsError}</p> : null}
-        {selectedModel?.notes ? (
+        ) : null}
+        {catalogView === "curated" || isFrame || isStoryboard ? (
+          modelsError ? <p className="hint warn">{modelsError}</p> : null
+        ) : (
+          <p className="hint">
+            Generate below still uses the curated model. Use “Run this Fal model” for the one you picked here.
+          </p>
+        )}
+        {selectedModel?.notes && (catalogView === "curated" || isFrame || isStoryboard) ? (
           <p className="hint">{selectedModel.notes}</p>
         ) : null}
 
@@ -1226,7 +1319,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           </PromptErrorBoundary>
         ) : null}
 
-        {!isFrame && (durs.length > 0 || aspects.length > 0 || resolutions.length > 0 || showAudio || voices.length > 0 || Boolean(selectedModel?.supports_draft) || isAudio && modality === "music") ? (
+        {!isFrame && (durs.length > 0 || aspects.length > 0 || resolutions.length > 0 || showAudio || voices.length > 0 || Boolean(selectedModel?.supports_draft) || Boolean(selectedModel?.supports_join_source) || isAudio && modality === "music") ? (
           <div className="params">
             {durs.length > 0 ? (
               <label className="param">
@@ -1332,6 +1425,16 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                   onChange={(e) => setDraft(e.target.checked)}
                 />
                 Draft
+              </label>
+            ) : null}
+            {selectedModel?.supports_join_source ? (
+              <label className="param check">
+                <input
+                  type="checkbox"
+                  checked={joinSource}
+                  onChange={(e) => setJoinSource(e.target.checked)}
+                />
+                Join with source
               </label>
             ) : null}
           </div>
@@ -1464,7 +1567,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           <CreativeEnhanceToggle
             checked={creativeEnhance}
             onChange={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
           />
           {showMaskUi ? (
             <button
@@ -1701,7 +1804,7 @@ function StoryboardPrompt({
   canEnhance,
   creativeEnhance,
   onCreativeEnhance,
-  hasXai,
+  hasFal,
   switchOffer,
   onSwitch,
   elements,
@@ -1733,7 +1836,7 @@ function StoryboardPrompt({
   canEnhance: boolean;
   creativeEnhance: boolean;
   onCreativeEnhance: (v: boolean) => void;
-  hasXai: boolean;
+  hasFal: boolean;
   switchOffer: SwitchOffer | null;
   onSwitch: (offer: SwitchOffer) => void;
   elements: PromptElement[];
@@ -1973,7 +2076,7 @@ function StoryboardPrompt({
         <CreativeEnhanceToggle
           checked={creativeEnhance}
           onChange={onCreativeEnhance}
-          hasXai={hasXai}
+          hasFal={hasFal}
         />
         <button
           type="button"

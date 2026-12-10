@@ -60,6 +60,8 @@ class ModelEntry:
     hidden: bool = False
     first_last: bool = False
     supports_draft: bool = False
+    supports_join_source: bool = False
+    default_generate_audio: bool = True
     supports_elements: bool = False
     max_elements: int = 0
     element_allows_video: bool = False
@@ -363,6 +365,8 @@ def _entry_from_vision(spec: Any) -> ModelEntry:
         hidden=bool(getattr(spec, "hidden", False)),
         first_last=first_last,
         supports_draft=supports_draft,
+        supports_join_source=bool(getattr(spec, "returns_new_segment", False)),
+        default_generate_audio=bool(getattr(spec, "default_generate_audio", True)),
         supports_mask=supports_mask,
         supports_region_boxes=bool(getattr(spec, "supports_region_boxes", False)),
         **_kling_ui_flags(spec),
@@ -429,7 +433,9 @@ def _entry_from_image_edit(spec: Any, *, extra_modalities: tuple[str, ...] = ())
         default_aspect=str(getattr(spec, "default_aspect_ratio", "") or ""),
         default_resolution=str(getattr(spec, "default_resolution", "") or ""),
         supports_audio=False,
-        supports_strength="flux-3/edit-image" not in endpoint,
+        supports_strength=(
+            "flux-3/edit-image" not in endpoint and "flux-3.1" not in endpoint
+        ),
         native_stereo_audio=False,
         hidden=bool(getattr(spec, "hidden", False)),
         first_last=False,
@@ -662,6 +668,36 @@ def list_slots(model_id: str) -> dict[str, tuple[str, ...]]:
     return {"required": entry.required_slots, "optional": entry.optional_slots}
 
 
+def _with_successor(entry: ModelEntry) -> ModelEntry:
+    """If this row's endpoint was replaced, return the current model instead."""
+    from dataclasses import replace
+
+    from app.catalog_policy import successor_endpoint
+
+    succ = successor_endpoint(entry.endpoint)
+    if not succ:
+        return entry
+    matches = [
+        other
+        for other in all_models()
+        if (other.endpoint or "") == succ and not successor_endpoint(other.endpoint)
+    ]
+    if not matches:
+        return entry
+
+    def _rank(other: ModelEntry) -> tuple[int, int]:
+        overlap = len(set(other.modalities) & set(entry.modalities))
+        visible = 0 if other.hidden else 1
+        return (overlap, visible)
+
+    matches.sort(key=_rank, reverse=True)
+    chosen = matches[0]
+    note = f"{entry.label} was replaced by {chosen.label}."
+    if note in (chosen.notes or ""):
+        return chosen
+    return replace(chosen, notes=f"{note} {chosen.notes}".strip())
+
+
 def resolve_model(
     model_id: str | None,
     *,
@@ -696,7 +732,7 @@ def resolve_model(
     raw = legacy.get(raw.lower(), raw)
     hit = get_model(raw)
     if hit is not None:
-        return hit
+        return _with_successor(hit)
 
     want_mod = normalize_modality(modality) if modality else None
     surf = (surface or "").strip().lower() or None
@@ -710,6 +746,7 @@ def resolve_model(
             raw_l == e.id.lower()
             or raw_l == e.source_key.lower()
             or raw_l == e.label.lower()
+            or raw_l == (e.endpoint or "").lower()
             or raw_l in aliases
         ):
             candidates.append(e)
@@ -727,21 +764,21 @@ def resolve_model(
         return (s_mod, s_surf, s_mode)
 
     candidates.sort(key=_score, reverse=True)
-    return candidates[0]
+    return _with_successor(candidates[0])
 
 
 # Preferred default model hints (matched against id / key / label)
 _DEFAULT_HINTS: dict[str, tuple[str, ...]] = {
-    "i2i": ("flux 2 pro", "Image · Flux 2 Pro (edit)"),
-    "t2i": ("flux 2 pro t2i", "Flux 2 Pro (T2I)"),
-    "r2i": ("flux 2 pro", "Image · Flux 2 Pro (edit)"),
-    "region": ("seedream 5 pro", "Image · Seedream 5 Pro (edit)"),
-    "i2v": ("kling o3 standard i2v", "Kling O3 Standard", "seedance 2.5 i2v"),
-    "t2v": ("veo 3.1 fast", "Veo 3.1 Fast", "seedance 2.5 t2v"),
-    "v2v": ("kling o3 standard edit", "Kling O3 Standard – V2V"),
-    "r2v": ("minimax h3", "Omni"),
-    "bridge": ("kling o3 pro bridge", "Kling O3 Pro · First→Last"),
-    "extend": ("flux 3 extend", "FLUX 3 · Extend"),
+    "i2i": ("flux 3.1 edit", "Image · FLUX 3.1 Edit"),
+    "t2i": ("flux 3.1 t2i", "FLUX 3.1 · Text→Image"),
+    "r2i": ("flux 3.1 edit", "Image · FLUX 3.1 Edit"),
+    "region": ("seedream 5.5", "Image · Seedream 5.5"),
+    "i2v": ("kling v4 i2v", "Kling 4.0 · Image→Video", "seedance 2.5 i2v"),
+    "t2v": ("kling v4 t2v", "Kling 4.0 · Text→Video", "veo 3.1 fast"),
+    "v2v": ("kling v4 edit", "Kling 4.0 · Edit Video"),
+    "r2v": ("flux 3.1 r2v", "FLUX 3.1 · Reference"),
+    "bridge": ("kling v4 bridge", "Kling 4.0 · First→Last"),
+    "extend": ("grok imagine extend", "Grok Imagine · Extend"),
 }
 
 
@@ -758,8 +795,10 @@ def list_models_for_ui(mode: str | None, modality: str | None) -> list[ModelEntr
     rows.sort(key=lambda e: (0 if (e.backend == "vision") == prefer_vision else 1))
     seen: set[str] = set()
     out: list[ModelEntry] = []
+    from app.catalog_policy import is_superseded
+
     for e in rows:
-        if e.hidden:
+        if e.hidden or is_superseded(e.endpoint):
             continue
         key = (e.endpoint or "").strip().lower()
         if key and key in seen:
@@ -770,14 +809,60 @@ def list_models_for_ui(mode: str | None, modality: str | None) -> list[ModelEntr
     return out
 
 
+def replacement_rows() -> list[dict[str, str]]:
+    """Old catalog ids that should open on a newer model."""
+    from app.catalog_policy import successor_endpoint
+
+    catalog = all_models()
+    current = [
+        entry
+        for entry in catalog
+        if not successor_endpoint(entry.endpoint) and not entry.hidden
+    ]
+    rows: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for entry in catalog:
+        succ = successor_endpoint(entry.endpoint)
+        if not succ:
+            continue
+        same = [
+            other
+            for other in current
+            if other.endpoint == succ and set(other.modalities) & set(entry.modalities)
+        ]
+        chosen = same[0] if same else next(
+            (other for other in current if other.endpoint == succ),
+            None,
+        )
+        if chosen is None:
+            continue
+        key = (entry.id, chosen.id)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(
+            {
+                "from_id": entry.id,
+                "from_label": entry.label,
+                "from_endpoint": entry.endpoint,
+                "to_id": chosen.id,
+                "to_label": chosen.label,
+                "to_endpoint": chosen.endpoint,
+            }
+        )
+    return rows
+
+
 def default_model_for(mode: str | None, modality: str | None) -> ModelEntry | None:
     """First sensible model from the filtered UI list."""
     rows = list_models_for_ui(mode, modality)
     if not rows:
         return None
     hints = _DEFAULT_HINTS.get(normalize_modality(modality) if modality else "", ())
-    for e in rows:
-        blob = f"{e.id} {e.source_key} {e.label}".lower()
-        if any(h.lower() in blob for h in hints):
-            return e
+    for hint in hints:
+        needle = hint.lower()
+        for e in rows:
+            blob = f"{e.id} {e.source_key} {e.label}".lower()
+            if needle in blob:
+                return e
     return rows[0]

@@ -7,7 +7,7 @@ import NodeClose from "./NodeClose";
 import { openLightbox } from "./lightbox";
 import { sendToResolve, toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import {
   defaultSheetRefSlots,
   modelCostLabel,
@@ -176,7 +176,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
   const [enhancingPrompt, setEnhancingPrompt] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
 
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [angleChips, setAngleChips] = useState<SheetAngleChip[]>([]);
   const [pickedSlots, setPickedSlots] = useState<string[]>([]);
   const [songName, setSongName] = useState(data.songName || "");
@@ -405,6 +405,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
         ]
       : [
           { id: "upscale", label: "Upscale" },
+          { id: "cleanup", label: "Remove background" },
           { id: "restore", label: "Restore" },
           { id: "deblur", label: "Deblur" },
         ];
@@ -1120,7 +1121,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
                   <CreativeEnhanceToggle
                     checked={creativeEnhance}
                     onChange={setCreativeEnhance}
-                    hasXai={hasXai}
+                    hasFal={hasFal}
                   />
                 </>
               ) : null}

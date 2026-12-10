@@ -6,7 +6,7 @@ import { spawnAngleResult } from "./angleSpawn";
 import { readJson as readJsonSafe } from "./http";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import { importOsFiles, isOsFileDrag } from "./osImport";
 import {
   CORE_SLOTS,
@@ -301,7 +301,7 @@ function CharacterForm({
   const [identityPrompt, setIdentityPrompt] = useState("");
   const [enhancing, setEnhancing] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [mode, setMode] = useState<"generate" | "upload" | "ref">("generate");
@@ -1014,7 +1014,7 @@ function CharacterForm({
         <CreativeEnhanceToggle
           checked={creativeEnhance}
           onChange={setCreativeEnhance}
-          hasXai={hasXai}
+          hasFal={hasFal}
         />
       </div>
       <label className="builder-field">
@@ -1208,7 +1208,7 @@ function CostumeForm({
   const [outfitPrompt, setOutfitPrompt] = useState("");
   const [enhancing, setEnhancing] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const models = useSheetModels();
@@ -1646,7 +1646,7 @@ function CostumeForm({
         <CreativeEnhanceToggle
           checked={creativeEnhance}
           onChange={setCreativeEnhance}
-          hasXai={hasXai}
+          hasFal={hasFal}
         />
       </div>
       <label className="builder-field">
@@ -2233,7 +2233,7 @@ function SceneForm({
   const [notes, setNotes] = useState("");
   const [photoreal, setPhotoreal] = useState(true);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [scenePrompt, setScenePrompt] = useState("");
   const [enhancing, setEnhancing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -2705,7 +2705,7 @@ function SceneForm({
         <CreativeEnhanceToggle
           checked={creativeEnhance}
           onChange={setCreativeEnhance}
-          hasXai={hasXai}
+          hasFal={hasFal}
         />
       </div>
       <label className="builder-field">
@@ -2822,7 +2822,7 @@ function PropForm({
   const [propPrompt, setPropPrompt] = useState("");
   const [enhancing, setEnhancing] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const models = useSheetModels();
@@ -3154,7 +3154,7 @@ function PropForm({
         <CreativeEnhanceToggle
           checked={creativeEnhance}
           onChange={setCreativeEnhance}
-          hasXai={hasXai}
+          hasFal={hasFal}
         />
       </div>
       <label className="builder-field">

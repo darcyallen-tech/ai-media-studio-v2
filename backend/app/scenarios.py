@@ -62,14 +62,11 @@ APP_SCENARIO_ORDER: tuple[str, ...] = (
     BLANK_CANVAS_KEY,
     "furniture_popin",
     "furniture_swap",
+    "object_remove",
+    "mirror_remove",
+    "sky_mood",
     "day_to_night",
     "twilight_exterior",
-    "sky_mood",
-    "lot_to_home",
-    "dehaze",
-    "landscaper",
-    "amenity_on",
-    "season_change",
 )
 
 # Back-compat alias used by Image workspace code
@@ -183,6 +180,29 @@ SCENARIOS: dict[str, ScenarioSpec] = {
         allow_video_ref=True,
         notes="Listing-ready blue-hour exteriors; twilight V2V handoff supported.",
     ),
+    "object_remove": ScenarioSpec(
+        key="object_remove",
+        label="Object remove",
+        description=(
+            "Take out clutter, furniture, or a named object. "
+            "The room, windows, and camera stay put."
+        ),
+        enabled=True,
+        tags=("interior", "cleanup", "declutter"),
+        default_model_hint=DEFAULT_IMAGE_MODEL,
+        show_simple_builder=True,
+        notes="Declutter a listing photo. Name the object in the prompt.",
+    ),
+    "mirror_remove": ScenarioSpec(
+        key="mirror_remove",
+        label="Mirror remove",
+        description="Remove mirrors and the photographer in them. The rest of the room stays.",
+        enabled=True,
+        tags=("interior", "cleanup", "mirror"),
+        default_model_hint=DEFAULT_IMAGE_MODEL,
+        show_simple_builder=True,
+        notes="Photographer and mirror reflections only.",
+    ),
     "sky_mood": ScenarioSpec(
         key="sky_mood",
         label="Sky + Mood",
@@ -206,7 +226,7 @@ SCENARIOS: dict[str, ScenarioSpec] = {
             "Image tab → Generate Image → Send to Video for lot walkthrough clips. "
             "Lot ground plane, neighbors, and camera stay anchored."
         ),
-        enabled=True,
+        enabled=False,
         tags=("exterior", "development"),
         default_model_hint=DEFAULT_IMAGE_MODEL,
         show_simple_builder=True,
@@ -221,7 +241,7 @@ SCENARIOS: dict[str, ScenarioSpec] = {
             "Image tab → Generate Image → optional Send to Video. "
             "Also under Tools → Dehaze for a one-click utility."
         ),
-        enabled=True,
+        enabled=False,
         tags=("exterior", "cleanup"),
         default_model_hint=DEFAULT_IMAGE_MODEL,
         show_simple_builder=True,
@@ -238,7 +258,7 @@ SCENARIOS: dict[str, ScenarioSpec] = {
             "Then Send to Video → upload source clip → Generate Video (camera-matched). "
             "Architecture and hardscape stay locked; only landscaping changes."
         ),
-        enabled=True,
+        enabled=False,
         tags=("exterior", "landscaping", "staging"),
         default_model_hint=DEFAULT_IMAGE_MODEL,
         show_simple_builder=True,
@@ -254,7 +274,7 @@ SCENARIOS: dict[str, ScenarioSpec] = {
             "Only the amenity changes — structure, camera, and the rest stay locked. "
             "Also under Tools → Amenity On."
         ),
-        enabled=True,
+        enabled=False,
         tags=("interior", "exterior", "amenity", "lifestyle"),
         default_model_hint=DEFAULT_IMAGE_MODEL,
         show_simple_builder=True,
@@ -270,7 +290,7 @@ SCENARIOS: dict[str, ScenarioSpec] = {
             "House, hardscape layout, windows, and camera stay locked. "
             "Also under Tools → Season / Curb."
         ),
-        enabled=True,
+        enabled=False,
         tags=("exterior", "season", "landscaping", "curb-appeal"),
         default_model_hint=DEFAULT_IMAGE_MODEL,
         show_simple_builder=True,
