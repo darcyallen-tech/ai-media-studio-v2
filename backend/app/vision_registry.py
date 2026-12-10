@@ -50,6 +50,12 @@ class VisionModelSpec:
     cost_per_second: float | None = None
     # e.g. {"720p": 0.17, "1080p": 0.29} — overrides flat cost_per_second by res
     cost_per_second_by_resolution: dict[str, float] = field(default_factory=dict)
+    # Still models: exact USD per image by resolution or size preset. Skips the
+    # generic 2K/4K multipliers when set.
+    still_cost_by_resolution: dict[str, float] = field(default_factory=dict)
+    # Kling edit: bill output + max(input, output), at least 2× output.
+    # Unknown input length is treated as equal to the output.
+    bill_input_like_output: bool = False
     # FLUX 3 draft workflow
     draft_endpoint: str | None = None
     enhance_endpoint: str | None = None
@@ -3421,8 +3427,19 @@ _SEEDANCE_25_FRAMES: dict[tuple[str, str], tuple[int, int]] = {
     ("720p", "3:4"): (834, 1112),
     ("720p", "9:16"): (720, 1280),
 }
+# Full Seedance 2.5, fal price line 10 Dec 2026. 480p and 720p share a token rate.
 SEEDANCE_25_TOKEN_USD_PER_1K = 0.0214
-SEEDANCE_25_VIDEO_REF_MULTIPLIER = 0.6
+SEEDANCE_25_TOKEN_1080 = 0.0234
+SEEDANCE_25_TOKEN_4K = 0.0094
+# With any video reference the whole request uses these rates instead.
+SEEDANCE_25_VIDEO_REF_TOKEN = 0.0128
+SEEDANCE_25_VIDEO_REF_TOKEN_1080 = 0.0140
+SEEDANCE_25_VIDEO_REF_TOKEN_4K = 0.0058
+# Flash is a lower token rate. Video inputs multiply that rate by 0.614.
+SEEDANCE_25_FLASH_TOKEN_USD_PER_1K = 0.014
+SEEDANCE_25_FLASH_VIDEO_REF_MULTIPLIER = 0.614
+# Published "roughly per second" for tiers we do not have a frame table for.
+SEEDANCE_25_ROUGH_PER_S = {"1080p": 1.164, "4k": 1.840, "2160p": 1.840}
 
 
 def is_seedance_25_endpoint(endpoint: str | None) -> bool:
@@ -3438,6 +3455,27 @@ def is_seedance_25_spec(spec: VisionModelSpec | None) -> bool:
     return "2.5" in (spec.key or "").lower() and "seedance" in (spec.key or "").lower()
 
 
+def _seedance_token_usd_per_1k(
+    endpoint: str | None,
+    resolution: str,
+    *,
+    has_video_refs: bool,
+) -> float:
+    """Fal's per-1,000-token rate. Flash is cheaper. Video refs use their own rate."""
+    flash = "flash" in (endpoint or "").lower()
+    res = (resolution or "720p").strip().lower()
+    if flash:
+        rate = SEEDANCE_25_FLASH_TOKEN_USD_PER_1K
+        if has_video_refs:
+            rate *= SEEDANCE_25_FLASH_VIDEO_REF_MULTIPLIER
+        return rate
+    if res in ("4k", "2160p"):
+        return SEEDANCE_25_VIDEO_REF_TOKEN_4K if has_video_refs else SEEDANCE_25_TOKEN_4K
+    if res == "1080p":
+        return SEEDANCE_25_VIDEO_REF_TOKEN_1080 if has_video_refs else SEEDANCE_25_TOKEN_1080
+    return SEEDANCE_25_VIDEO_REF_TOKEN if has_video_refs else SEEDANCE_25_TOKEN_USD_PER_1K
+
+
 def estimate_seedance_25_cost(
     *,
     duration_s: float,
@@ -3445,16 +3483,31 @@ def estimate_seedance_25_cost(
     aspect_ratio: str | None = "16:9",
     has_video_refs: bool = False,
     input_video_duration_s: float = 0.0,
+    endpoint: str | None = None,
 ) -> float:
     """
-    Seedance 2.5 fal token formula (authoritative).
+    Seedance 2.5 fal token formula.
 
     tokens = (height * width * (input_video_duration + output_duration) * 24) / 1024
-    cost = tokens / 1000 * $0.0214  (same rate at 480p and 720p)
-    If any video references: cost × 0.6 (input + output seconds both count).
+    480p and 720p use the frame table. 1080p and 4K use fal's published
+    per-second figures (they follow duration; aspect is folded into "roughly").
+    Flash is $0.014 / 1k tokens (about $0.3024/s at 720p 16:9).
+    Video references bill input and output seconds at the video-ref rate.
     Image and audio references are not billed.
     """
     res = (resolution or "720p").strip().lower()
+    out_dur = max(0.5, float(duration_s or 5.0))
+    in_dur = max(0.0, float(input_video_duration_s or 0.0)) if has_video_refs else 0.0
+    rate = _seedance_token_usd_per_1k(endpoint, res, has_video_refs=has_video_refs)
+    if res in ("1080p", "4k", "2160p"):
+        # Fal publishes a per-second figure here, not a frame size.
+        # Video refs use the ratio of the two published token rates.
+        per_s = SEEDANCE_25_ROUGH_PER_S.get(res, SEEDANCE_25_ROUGH_PER_S["1080p"])
+        if has_video_refs:
+            plain = _seedance_token_usd_per_1k(endpoint, res, has_video_refs=False)
+            if plain:
+                per_s *= rate / plain
+        return round(max(0.05, per_s * (out_dur + in_dur)), 3)
     if res not in ("480p", "720p"):
         res = "720p"
     ar = (aspect_ratio or "16:9").strip().lower()
@@ -3462,14 +3515,8 @@ def estimate_seedance_25_cost(
         ar = "16:9"
     wh = _SEEDANCE_25_FRAMES.get((res, ar)) or _SEEDANCE_25_FRAMES[(res, "16:9")]
     w, h = wh
-    out_dur = max(0.5, float(duration_s or 5.0))
-    in_dur = 0.0
-    if has_video_refs:
-        in_dur = max(0.0, float(input_video_duration_s or 0.0))
     tokens = (h * w * (in_dur + out_dur) * 24.0) / 1024.0
-    cost = (tokens / 1000.0) * SEEDANCE_25_TOKEN_USD_PER_1K
-    if has_video_refs:
-        cost *= SEEDANCE_25_VIDEO_REF_MULTIPLIER
+    cost = (tokens / 1000.0) * rate
     return round(max(0.05, cost), 3)
 
 
@@ -3483,6 +3530,39 @@ def clamp_vision_num_images(spec: VisionModelSpec, n: int | None) -> int:
     if is_still_mode(spec.mode):
         return min(want, VISION_BATCH_MAX)
     return 1
+
+
+# Kling reference-to-video, when the request includes video (fal, 10 Dec 2026).
+# Billable seconds are input + output, at least 2× the output.
+_KLING_VIDEO_REF_RATES: dict[str, dict[str, float]] = {
+    "kling/v4/reference-to-video": {"720p": 0.094, "1080p": 0.141, "4k": 0.329},
+    "kling/v4/flash/reference-to-video": {"720p": 0.063},
+}
+
+_RES_ALIASES = {
+    "2160p": "4k",
+    "4k": "2160p",
+    "4320p": "8k",
+    "8k": "4320p",
+    "uhd": "4k",
+}
+
+
+def _price_from_table(table: dict, *candidates: str | None) -> float | None:
+    """Case-insensitive lookup. 4k and 2160p match each other."""
+    if not table:
+        return None
+    amap = {str(k).strip().lower(): float(v) for k, v in table.items()}
+    for raw in candidates:
+        key = (raw or "").strip().lower()
+        if not key or key in ("auto", "default", "—", "none"):
+            continue
+        if key in amap:
+            return amap[key]
+        alt = _RES_ALIASES.get(key)
+        if alt and alt in amap:
+            return amap[alt]
+    return None
 
 
 def estimate_vision_cost(
@@ -3509,6 +3589,17 @@ def estimate_vision_cost(
     if is_still_mode(spec.mode):
         ep_still = (spec.endpoint or "").lower()
         n = clamp_vision_num_images(spec, num_images)
+        still_table = getattr(spec, "still_cost_by_resolution", None) or {}
+        if still_table:
+            unit = _price_from_table(
+                still_table,
+                resolution,
+                aspect_ratio,
+                spec.default_resolution,
+                spec.default_aspect,
+            )
+            if unit is not None:
+                return round(max(0.01, unit * n), 4)
         res = (resolution or spec.default_resolution or "").lower()
         if "qwen-image-3" in ep_still:
             unit = 0.075 if res in ("2k", "2048") else 0.04
@@ -3588,24 +3679,34 @@ def estimate_vision_cost(
             aspect_ratio=aspect_ratio or spec.default_aspect or "16:9",
             has_video_refs=bool(has_video_refs),
             input_video_duration_s=float(input_video_duration_s or 0.0),
+            endpoint=spec.endpoint,
         )
 
     by_res = getattr(spec, "cost_per_second_by_resolution", None) or {}
     rate: float | None = None
+    if by_res and has_video_refs:
+        ref_table = _KLING_VIDEO_REF_RATES.get((spec.endpoint or "").lower())
+        if ref_table:
+            by_res = ref_table
     if by_res:
         res_key = (resolution or spec.default_resolution or "720p").strip().lower()
         if not res_key or res_key in ("auto", "default"):
             res_key = (spec.default_resolution or "720p").strip().lower()
-        # Match keys case-insensitively
-        amap = {str(k).lower(): float(v) for k, v in by_res.items()}
-        rate = amap.get(res_key) or amap.get("720p") or next(iter(amap.values()), None)
+        rate = _price_from_table(by_res, res_key, spec.default_resolution, "720p")
 
     if rate is None and spec.cost_per_second is not None and float(spec.cost_per_second) > 0:
         rate = float(spec.cost_per_second)
 
     if rate is not None and rate > 0:
         # Full job total — never return the bare $/s figure
-        base = float(rate) * secs
+        billed = secs
+        ref_billed = bool(has_video_refs) and (spec.endpoint or "").lower() in _KLING_VIDEO_REF_RATES
+        if getattr(spec, "bill_input_like_output", False) or ref_billed:
+            in_s = float(input_video_duration_s or 0.0)
+            if in_s <= 0:
+                in_s = secs
+            billed = max(secs + max(in_s, secs), 2.0 * secs)
+        base = float(rate) * billed
     else:
         # Flat estimate assumed for default_duration; scale linearly with selected length
         flat = float(spec.cost_estimate_usd or 0.0)

@@ -641,7 +641,11 @@ VOICEOVER_MODELS: dict[str, AudioSpec] = {
         category="voiceover",
         endpoint="alibaba/qwen-audio-3.1-tts/flash",
         cost_estimate_usd=0.01,
-        notes="Faster Qwen Audio 3.1. Same four voices and Auto language as Plus.",
+        notes=(
+            "Faster Qwen Audio 3.1. Same four voices and Auto language as Plus. "
+            "Fal bills this one by tokens ($0.23 per million input, $1.87 per million output), "
+            "not by the character, so the label stays a flat planning figure."
+        ),
         pricing_mode="per_char",
         supports_voice=True,
         default_voice="longanhuan_v3.1",
@@ -817,7 +821,17 @@ def estimate_audio_cost(
         return max(0.01, round(duration_s * spec.cost_per_second, 4))
     if spec.category == "voiceover" and text:
         chars = max(1, len(text.strip()))
-        if "turbo" in spec.key:
+        endpoint = (spec.endpoint or "").lower()
+        if "qwen-audio-3.1-tts/flash" in endpoint:
+            # Token-metered. A per-character guess would not match fal's bill.
+            return spec.cost_estimate_usd
+        if "eleven-v4-turbo" in endpoint:
+            per_char = 0.00004  # $0.04 / 1k characters
+        elif endpoint.endswith("eleven-v4") or "/eleven-v4" in endpoint:
+            per_char = 0.00008  # $0.08 / 1k characters
+        elif "qwen-audio-3.1-tts/plus" in endpoint:
+            per_char = 0.00003  # $0.03 / 1k input characters
+        elif "turbo" in spec.key:
             per_char = 0.00005  # ~$0.05 / 1k
         elif "grok" in spec.key or "xai" in spec.endpoint:
             per_char = 0.000015  # $0.015 / 1k (fal xai/tts/v1)

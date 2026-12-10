@@ -1,10 +1,12 @@
 """
 Phase 2 curated models. Specs follow live fal OpenAPI (api.fal.ai/v1/models
-?expand=openapi-3.0), checked December 2026. Costs are planning estimates.
+?expand=openapi-3.0), checked December 2026. Dollar figures are the price
+lines on fal.ai/models/<id> the same day (the pricing API needs a key).
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 FLUX31_IMAGE_ASPECTS = (
@@ -103,6 +105,204 @@ SEEDANCE_FLASH_DUR = (
 )
 SEEDANCE_FLASH_ASPECTS = ("auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
 
+# Published fal rates, 10 Dec 2026. Applied onto the specs below so a duration
+# or resolution change moves the estimate. cost_estimate_usd is the default
+# job (used only if a per-second rate is missing).
+_LIVE_COST: dict[str, dict[str, Any]] = {
+    "blackforestlabs/flux-3.1/text-to-image": {
+        "cost_estimate_usd": 0.03,
+        "still_cost_by_resolution": {"1k": 0.03, "2k": 0.06, "4k": 0.28},
+    },
+    "blackforestlabs/flux-3.1/fast/text-to-image": {
+        "cost_estimate_usd": 0.015,
+        "still_cost_by_resolution": {"1k": 0.015, "2k": 0.04, "4k": 0.11},
+    },
+    "bria/fibo-2/generate": {
+        "cost_estimate_usd": 0.04,
+        "still_cost_by_resolution": {"1k": 0.04, "2k": 0.06},
+    },
+    "bytedance/seedream/v5.5/text-to-image": {
+        "cost_estimate_usd": 0.0525,
+        "still_cost_by_resolution": {
+            "auto_1k": 0.03,
+            "auto_1.5k": 0.03,
+            "auto_2k": 0.0525,
+        },
+    },
+    "blackforestlabs/flux-3.1/text-to-video": {
+        "cost_estimate_usd": 0.96,
+        "cost_per_second": 0.12,
+        "cost_per_second_by_resolution": {
+            "720p": 0.12, "1080p": 0.22, "1440p": 0.28, "2160p": 0.41, "4k": 0.41,
+        },
+    },
+    "blackforestlabs/flux-3.1/image-to-video": {
+        "cost_estimate_usd": 0.96,
+        "cost_per_second": 0.12,
+        "cost_per_second_by_resolution": {
+            "720p": 0.12, "1080p": 0.22, "1440p": 0.28, "2160p": 0.41, "4k": 0.41,
+        },
+    },
+    "blackforestlabs/flux-3.1/reference-to-video": {
+        "cost_estimate_usd": 1.04,
+        "cost_per_second": 0.13,
+        "cost_per_second_by_resolution": {
+            "720p": 0.13, "1080p": 0.23, "1440p": 0.30, "2160p": 0.44, "4k": 0.44,
+        },
+    },
+    "kling/v4/text-to-video": {
+        "cost_estimate_usd": 1.175,
+        "cost_per_second": 0.235,
+        "cost_per_second_by_resolution": {"720p": 0.157, "1080p": 0.235, "4k": 0.549},
+    },
+    "kling/v4/image-to-video": {
+        "cost_estimate_usd": 1.175,
+        "cost_per_second": 0.235,
+        "cost_per_second_by_resolution": {"720p": 0.157, "1080p": 0.235, "4k": 0.549},
+    },
+    "kling/v4/reference-to-video": {
+        "cost_estimate_usd": 1.175,
+        "cost_per_second": 0.235,
+        "cost_per_second_by_resolution": {"720p": 0.157, "1080p": 0.235, "4k": 0.549},
+    },
+    "kling/v4/flash/text-to-video": {
+        "cost_estimate_usd": 0.47,
+        "cost_per_second": 0.094,
+        "cost_per_second_by_resolution": {"720p": 0.094},
+    },
+    "kling/v4/flash/image-to-video": {
+        "cost_estimate_usd": 0.47,
+        "cost_per_second": 0.094,
+        "cost_per_second_by_resolution": {"720p": 0.094},
+    },
+    "kling/v4/flash/reference-to-video": {
+        "cost_estimate_usd": 0.47,
+        "cost_per_second": 0.094,
+        "cost_per_second_by_resolution": {"720p": 0.094},
+    },
+    "kling/v4/video-to-video/edit": {
+        "cost_estimate_usd": 1.41,
+        "cost_per_second": 0.141,
+        "cost_per_second_by_resolution": {"720p": 0.094, "1080p": 0.141, "4k": 0.329},
+        "bill_input_like_output": True,
+    },
+    "kling/v4/flash/video-to-video": {
+        "cost_estimate_usd": 0.63,
+        "cost_per_second": 0.063,
+        "cost_per_second_by_resolution": {"720p": 0.063},
+        "bill_input_like_output": True,
+    },
+    "google/gemini-omni-flash/v1.2/text-to-video": {
+        "cost_estimate_usd": 0.655,
+        "cost_per_second": 0.0819,
+        "cost_per_second_by_resolution": {
+            "360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457,
+        },
+    },
+    "google/gemini-omni-flash/v1.2/image-to-video": {
+        "cost_estimate_usd": 0.655,
+        "cost_per_second": 0.0819,
+        "cost_per_second_by_resolution": {
+            "360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457,
+        },
+    },
+    "google/gemini-omni-flash/v1.2/reference-to-video": {
+        "cost_estimate_usd": 0.655,
+        "cost_per_second": 0.0819,
+        "cost_per_second_by_resolution": {
+            "360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457,
+        },
+    },
+    "google/gemini-omni-flash/v1.2/edit": {
+        "cost_estimate_usd": 0.41,
+        "cost_per_second": 0.0819,
+        "cost_per_second_by_resolution": {
+            "360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457,
+        },
+    },
+    "google/gemini-omni-flash/v1.2/extend": {
+        "cost_estimate_usd": 0.655,
+        "cost_per_second": 0.0819,
+        "cost_per_second_by_resolution": {
+            "360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457,
+        },
+    },
+    "google/gemini-omni-flash/v1.2/upscale": {
+        "cost_estimate_usd": 0.205,
+        "cost_per_second": 0.041,
+        "cost_per_second_by_resolution": {
+            "720p": 0.041, "1080p": 0.041, "4k": 0.1638,
+        },
+    },
+    "alibaba/happy-wan/us/prime/text-to-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+    },
+    "alibaba/happy-wan/us/prime/image-to-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+    },
+    "alibaba/happy-wan/us/prime/reference-to-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+    },
+    "alibaba/happy-wan/us/prime/extend-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+    },
+    "minimax/h3-max/camera-controls": {
+        "cost_estimate_usd": 0.40,
+        "cost_per_second": 0.08,
+        "cost_per_second_by_resolution": {"480p": 0.05, "768p": 0.08, "1080p": 0.16},
+    },
+    "minimax/h3-max/relight": {
+        "cost_estimate_usd": 0.40,
+        "cost_per_second": 0.08,
+        "cost_per_second_by_resolution": {
+            "480p": 0.05, "768p": 0.08, "1080p": 0.16, "2k": 0.32,
+        },
+    },
+    "minimax/h3-max/reframe-video": {
+        "cost_estimate_usd": 0.40,
+        "cost_per_second": 0.08,
+        "cost_per_second_by_resolution": {"480p": 0.05, "768p": 0.08, "1080p": 0.16},
+    },
+    "lightricks/ltx-2.5/reframe": {
+        "cost_estimate_usd": 1.00,
+        "cost_per_second": 0.20,
+        "cost_per_second_by_resolution": {"720p": 0.10, "1080p": 0.20},
+    },
+    "lightricks/ltx-2.5/upscale": {
+        "cost_estimate_usd": 0.40,
+        "cost_per_second": 0.08,
+        "cost_per_second_by_resolution": {"1080p": 0.08, "4k": 0.30, "8k": 1.20},
+    },
+    "lightricks/ltx-2.5/hdr": {
+        "cost_estimate_usd": 1.00,
+        "cost_per_second": 0.20,
+        "default_resolution": "1080p",
+        "cost_per_second_by_resolution": {"1080p": 0.20, "1440p": 0.40, "2160p": 0.80},
+    },
+    "lightricks/ltx-2.5/compositing": {
+        "cost_estimate_usd": 2.00,
+        "cost_per_second": 0.40,
+        "default_resolution": "1080p",
+        "cost_per_second_by_resolution": {
+            "720p": 0.20, "1080p": 0.40, "1440p": 0.80, "2160p": 1.60,
+        },
+    },
+    "lightricks/ltx-2.5/alpha-gen": {
+        "cost_estimate_usd": 0.50,
+        "cost_per_second": 0.10,
+        "default_resolution": "1080p",
+        "cost_per_second_by_resolution": {"1080p": 0.10, "1440p": 0.25, "2160p": 1.00},
+    },
+}
+
 
 def install_vision_models(
     t2i: dict[str, Any],
@@ -118,6 +318,9 @@ def install_vision_models(
     from app.vision_registry import VisionModelSpec
 
     def put(bucket: dict[str, Any], spec: Any) -> None:
+        live = _LIVE_COST.get(spec.endpoint)
+        if live:
+            spec = replace(spec, **live)
         bucket.setdefault(spec.key, spec)
 
     def still(**kwargs: Any) -> Any:
@@ -1102,11 +1305,13 @@ def install_image_edits(models: dict[str, Any]) -> None:
             default_resolution="1k",
             max_resolution="4k",
             default_output_format="jpeg",
-            cost_per_image=0.05,
+            cost_per_image=0.03,
+            resolution_cost_mult={"1K": 1.0, "2K": 2.0, "4K": 0.28 / 0.03},
             extra_defaults={"safety_tolerance": 2, "output_format": "jpeg"},
             notes=(
                 "Best for editing a still on current Flux. prompt + image_urls. "
-                "aspect auto or a ratio; resolution 1k/2k/4k."
+                "aspect auto or a ratio; resolution 1k/2k/4k. "
+                "$0.03 at 1K, $0.06 at 2K, $0.28 at 4K."
             ),
         )
     )
@@ -1127,9 +1332,10 @@ def install_image_edits(models: dict[str, Any]) -> None:
             default_resolution="1k",
             max_resolution="4k",
             default_output_format="jpeg",
-            cost_per_image=0.03,
+            cost_per_image=0.015,
+            resolution_cost_mult={"1K": 1.0, "2K": 0.04 / 0.015, "4K": 0.11 / 0.015},
             extra_defaults={"safety_tolerance": 2, "output_format": "jpeg"},
-            notes="Faster FLUX 3.1 edit. Same fields as FLUX 3.1 Edit.",
+            notes="Faster FLUX 3.1 edit. $0.015 at 1K, $0.04 at 2K, $0.11 at 4K.",
         )
     )
     put(
@@ -1262,7 +1468,13 @@ def install_image_edits(models: dict[str, Any]) -> None:
             default_resolution="auto_2K",
             max_resolution="auto_2K",
             default_output_format="png",
-            cost_per_image=0.07,
+            # Output tier plus $0.012 for the one source image fal always bills.
+            cost_per_image=0.0645,
+            resolution_cost_mult={
+                "AUTO_1K": 0.042 / 0.0645,
+                "AUTO_1.5K": 0.042 / 0.0645,
+                "AUTO_2K": 1.0,
+            },
             extra_defaults={"enable_safety_checker": True},
             notes=(
                 "Current Seedream edit. Up to 10 reference stills. "
@@ -1367,8 +1579,12 @@ def install_image_edits(models: dict[str, Any]) -> None:
             allowed_resolutions=("2K", "4K", "8K"),
             default_resolution="2K",
             max_resolution="8K",
-            cost_per_image=0.08,
-            notes="Kling Image 4.0. 1–10 reference stills. Resolution 2K, 4K, or 8K.",
+            cost_per_image=0.063,
+            resolution_cost_mult={"2K": 1.0, "4K": 0.094 / 0.063, "8K": 0.157 / 0.063},
+            notes=(
+                "Kling Image 4.0. 1–10 reference stills. "
+                "$0.063 at 2K, $0.094 at 4K, $0.157 at 8K, plus $0.003 per reference."
+            ),
         )
     )
     put(
