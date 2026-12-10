@@ -14,7 +14,12 @@ from app.enhance_models import (  # noqa: E402
     active_enhance_model,
     recommended_model,
 )
-from app.openrouter_client import CHAT_URL, EnhanceConfigError, auth_headers  # noqa: E402
+from app.openrouter_client import (  # noqa: E402
+    CHAT_URL,
+    EnhanceConfigError,
+    _message_text,
+    auth_headers,
+)
 
 
 class EnhanceOpenRouterTests(unittest.TestCase):
@@ -32,19 +37,22 @@ class EnhanceOpenRouterTests(unittest.TestCase):
         self.assertEqual(spec.id, RECOMMENDED_ENHANCE_MODEL)
         self.assertTrue(spec.recommended)
         self.assertTrue(spec.vision)
-        # 1500 in * $0.10/M + 500 out * $0.50/M
-        self.assertAlmostEqual(spec.estimate_usd(), 0.0004, places=6)
+        self.assertIn("0.00006", spec.cost_label())
         ids = {row.id for row in ENHANCE_MODELS}
         for required in (
             "google/gemini-3.8-flash",
             "google/gemini-3.1-flash-lite",
-            "openai/gpt-5-mini",
             "anthropic/claude-haiku-5.5",
             "x-ai/grok-4.3",
             "deepseek/deepseek-v4-flash",
-            "qwen/qwen3.7-flash",
         ):
             self.assertIn(required, ids)
+        self.assertNotIn("qwen/qwen3.7-flash", ids)
+        self.assertNotIn("openai/gpt-5-mini", ids)
+        deepseek = next(row for row in ENHANCE_MODELS if row.id.startswith("deepseek/"))
+        self.assertIn("Light rewrites", deepseek.notes)
+        grok = next(row for row in ENHANCE_MODELS if row.id.startswith("x-ai/"))
+        self.assertIn("Light rewrites", grok.notes)
 
     def test_missing_fal_key_message(self):
         from app.openrouter_client import _fal_key
@@ -86,6 +94,32 @@ class EnhanceOpenRouterTests(unittest.TestCase):
             prefs.load_prefs = original  # type: ignore[method-assign]
         self.assertEqual(model_id, "vendor/other-model")
         self.assertEqual(label, "vendor/other-model")
+
+    def test_removed_model_falls_back_to_haiku(self):
+        from app import prefs
+
+        original = prefs.load_prefs
+
+        def fake_prefs():
+            data = original()
+            data["enhance_model"] = "qwen/qwen3.7-flash"
+            data["enhance_model_custom"] = ""
+            return data
+
+        prefs.load_prefs = fake_prefs  # type: ignore[method-assign]
+        try:
+            model_id, _label = active_enhance_model()
+        finally:
+            prefs.load_prefs = original  # type: ignore[method-assign]
+        self.assertEqual(model_id, RECOMMENDED_ENHANCE_MODEL)
+
+    def test_empty_reply_text_is_blank(self):
+        self.assertEqual(_message_text({"content": ""}), "")
+        self.assertEqual(_message_text({"content": None, "reasoning": "thinking"}), "")
+        self.assertEqual(
+            _message_text({"content": [{"type": "text", "text": "  hello  "}]}),
+            "hello",
+        )
 
 
 if __name__ == "__main__":

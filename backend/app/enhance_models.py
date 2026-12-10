@@ -1,22 +1,21 @@
 """
 Curated OpenRouter models for Enhance.
 
-Prices are OpenRouter's published per-token rates, checked 10 Dec 2026
-(https://openrouter.ai/api/v1/models). A typical Enhance call is about
-1,500 input tokens and 500 output tokens. The dollar figure is that
-assumption, not a quote.
+The Settings cost line is the range measured on Darcy's PC (10 Dec 2026):
+about 300 input tokens and 100–600 output tokens per call. Published
+per-token rates are still stored so the benchmark can price a real call.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-# ~1–2k tokens per call. Split used for the Settings cost line.
-ASSUMED_INPUT_TOKENS = 1500
-ASSUMED_OUTPUT_TOKENS = 500
+# Measured on the six-prompt bench, not the earlier 1,500/500 guess.
+ASSUMED_INPUT_TOKENS = 300
+ASSUMED_OUTPUT_TOKENS = 350
 
-# Provisional default: vision-capable, strong at short rewrites, and cheaper
-# than Gemini Flash Lite or GPT-5 mini. Confirm with bench_enhance.py.
+# Bench winner: rich rewrites, keeps edit prompts as edit instructions,
+# about 1.1–2.2s and $0.00006–$0.00009.
 RECOMMENDED_ENHANCE_MODEL = "anthropic/claude-haiku-5.5"
 
 
@@ -29,6 +28,8 @@ class EnhanceModel:
     output_per_million: float
     vision: bool
     notes: str
+    # What Settings shows. From the bench, not a fresh formula.
+    measured_cost: str
     recommended: bool = False
 
     def estimate_usd(
@@ -43,10 +44,7 @@ class EnhanceModel:
         ) / 1_000_000
 
     def cost_label(self) -> str:
-        amount = self.estimate_usd()
-        if amount < 0.01:
-            return f"about ${amount:.4f} per Enhance"
-        return f"about ${amount:.3f} per Enhance"
+        return self.measured_cost
 
 
 ENHANCE_MODELS: tuple[EnhanceModel, ...] = (
@@ -57,15 +55,11 @@ ENHANCE_MODELS: tuple[EnhanceModel, ...] = (
         output_per_million=0.50,
         vision=True,
         recommended=True,
-        notes="Recommended. Sees stills. Strong at short rewrites, and cheaper than Gemini Flash Lite.",
-    ),
-    EnhanceModel(
-        id="qwen/qwen3.7-flash",
-        label="Qwen 3.7 Flash",
-        input_per_million=0.03,
-        output_per_million=0.13,
-        vision=True,
-        notes="Cheapest in this list. Sees stills. Confirm quality with the benchmark script.",
+        measured_cost="about $0.00006–$0.00009 per Enhance",
+        notes=(
+            "Recommended. Best of the bench: about 1–2 seconds, rich prompts, "
+            "and it keeps an edit request as edit instructions. Sees stills."
+        ),
     ),
     EnhanceModel(
         id="deepseek/deepseek-v4-flash",
@@ -73,7 +67,11 @@ ENHANCE_MODELS: tuple[EnhanceModel, ...] = (
         input_per_million=0.09,
         output_per_million=0.18,
         vision=False,
-        notes="Text only. A still attached to Enhance is described in words, not shown to the model.",
+        measured_cost="about $0.0001–$0.0002 per Enhance",
+        notes=(
+            "Light rewrites. Often leaves the prompt almost as written. "
+            "Text only, and some calls spend 400–800 output tokens on reasoning."
+        ),
     ),
     EnhanceModel(
         id="google/gemini-3.1-flash-lite",
@@ -81,15 +79,11 @@ ENHANCE_MODELS: tuple[EnhanceModel, ...] = (
         input_per_million=0.25,
         output_per_million=1.50,
         vision=True,
-        notes="Cheap Gemini Flash. Sees stills, video, and audio.",
-    ),
-    EnhanceModel(
-        id="openai/gpt-5-mini",
-        label="GPT-5 mini",
-        input_per_million=0.25,
-        output_per_million=2.00,
-        vision=True,
-        notes="OpenAI's small GPT-5. Sees stills.",
+        measured_cost="about $0.0001 per Enhance",
+        notes=(
+            "Budget option. Fast, but it turned sky-swap and declutter prompts "
+            "into full scene descriptions instead of edit instructions."
+        ),
     ),
     EnhanceModel(
         id="google/gemini-3.8-flash",
@@ -97,7 +91,8 @@ ENHANCE_MODELS: tuple[EnhanceModel, ...] = (
         input_per_million=0.825,
         output_per_million=4.125,
         vision=True,
-        notes="Current full Gemini Flash. Sees stills. Costs more than Flash Lite.",
+        measured_cost="about $0.0013–$0.0024 per Enhance",
+        notes="Premium. Good rewrites, about 5–7 seconds. Sees stills.",
     ),
     EnhanceModel(
         id="x-ai/grok-4.3",
@@ -105,9 +100,10 @@ ENHANCE_MODELS: tuple[EnhanceModel, ...] = (
         input_per_million=1.25,
         output_per_million=2.50,
         vision=True,
+        measured_cost="about $0.0016 per Enhance",
         notes=(
-            "Cheapest Grok on OpenRouter as of 10 Dec 2026. "
-            "There is no separate Grok Fast id in the live catalog."
+            "Light rewrites. On the bench it often returned the prompt almost unchanged. "
+            "About 4–18 seconds. Sees stills."
         ),
     ),
 )

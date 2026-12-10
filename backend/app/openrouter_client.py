@@ -118,13 +118,15 @@ def complete_chat(
         raise RuntimeError("Enhance returned a response that was not JSON.") from exc
     choices = payload.get("choices") if isinstance(payload, dict) else None
     if not isinstance(choices, list) or not choices:
-        raise RuntimeError("Enhance returned no reply.")
+        raise RuntimeError(
+            f"{model} returned no reply. Pick another Enhance model in Settings, or try again."
+        )
     message = choices[0].get("message") if isinstance(choices[0], dict) else None
-    content = ""
-    if isinstance(message, dict):
-        content = str(message.get("content") or "").strip()
+    content = _message_text(message)
     if not content:
-        raise RuntimeError("Enhance returned an empty reply.")
+        raise RuntimeError(
+            f"{model} returned an empty reply. Pick another Enhance model in Settings, or try again."
+        )
     usage = payload.get("usage") if isinstance(payload, dict) else None
     prompt_tokens = None
     completion_tokens = None
@@ -197,6 +199,26 @@ def chat_json_vision(
         max_tokens=max_tokens,
     )
     return result.text
+
+
+def _message_text(message: Any) -> str:
+    """Assistant text. A list of content parts is joined. Empty means no prompt."""
+    if not isinstance(message, dict):
+        return ""
+    content = message.get("content")
+    if isinstance(content, list):
+        bits: list[str] = []
+        for part in content:
+            if isinstance(part, str) and part.strip():
+                bits.append(part.strip())
+            elif isinstance(part, dict):
+                text = part.get("text") or part.get("content")
+                if isinstance(text, str) and text.strip():
+                    bits.append(text.strip())
+        return "\n".join(bits).strip()
+    if isinstance(content, str):
+        return content.strip()
+    return ""
 
 
 def _as_int(value: Any) -> int | None:
