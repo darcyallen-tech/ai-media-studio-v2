@@ -78,12 +78,30 @@ UPSCALERS: dict[str, ToolSpec] = {
             "face_enhancement": True,
         },
     ),
+    "nano banana 3 upsample": ToolSpec(
+        key="nano banana 3 upsample",
+        label="Nano Banana 3 Upsample",
+        category="upscale",
+        endpoint="google/nano-banana-3/upsample",
+        cost_estimate_usd=0.08,
+        notes="Enlarge a still to 2K, 4K, or 8K. Pick the size in the factor menu.",
+        extra_defaults={"output_format": "png", "resolution": "2K"},
+    ),
 }
 
 # --- Video upscalers (V2V — not image-only endpoints) ---
 # Cost estimates assume a short RE clip (~5–10s @30fps). UI can refine.
 # Topaz families are explicit so denoise vs general vs generative is obvious.
 VIDEO_UPSCALERS: dict[str, ToolSpec] = {
+    "ltx 2.5 video": ToolSpec(
+        key="ltx 2.5 video",
+        label="LTX 2.5 Video Upscale",
+        category="upscale",
+        endpoint="lightricks/ltx-2.5/upscale",
+        cost_estimate_usd=0.40,
+        notes="Upscale a listing clip to 1080p, 4K, or 8K.",
+        extra_defaults={"resolution": "1080p"},
+    ),
     "seedvr video": ToolSpec(
         key="seedvr video",
         label="SeedVR2 Video Upscale",
@@ -381,14 +399,33 @@ VIDEO_UPSCALE_TARGETS: list[str] = [
 # Cleanup uses prompt-based edit (no mask required).
 # Note: dedicated mask-based erasers (e.g. Bria Eraser) need a mask UI — not practical here.
 CLEANUP_MODELS: dict[str, ToolSpec] = {
+    "recraft remove background": ToolSpec(
+        key="recraft remove background",
+        label="Recraft Remove Background",
+        category="cleanup",
+        endpoint="recraft/remove-background",
+        cost_estimate_usd=0.01,
+        notes="Cuts the subject off the background. One still, no prompt. Output is PNG.",
+        extra_defaults={"output_format": "png"},
+    ),
+    "nano banana 3 clean": ToolSpec(
+        key="nano banana 3 clean",
+        label="Nano Banana 3 (prompt remove)",
+        category="cleanup",
+        endpoint="google/nano-banana-3/edit",
+        cost_estimate_usd=0.08,
+        notes="Prompt-based clutter removal. Use Object remove in the prompt builder for a written brief.",
+        extra_defaults={"num_images": 1, "resolution": "1K", "output_format": "png"},
+    ),
     "nano banana 2 clean": ToolSpec(
         key="nano banana 2 clean",
         label="Nano Banana 2 (prompt remove)",
         category="cleanup",
         endpoint="fal-ai/nano-banana-2/edit",
         cost_estimate_usd=0.08,
-        notes="Default. Prompt-based clutter/object removal via image edit.",
+        notes="Older prompt removal. Saved jobs open on Nano Banana 3.",
         extra_defaults={"num_images": 1, "resolution": "1K", "output_format": "png"},
+        hidden=True,
     ),
     "nano banana pro clean": ToolSpec(
         key="nano banana pro clean",
@@ -398,6 +435,7 @@ CLEANUP_MODELS: dict[str, ToolSpec] = {
         cost_estimate_usd=0.15,
         notes="Higher-adherence prompt removal for tricky clutter.",
         extra_defaults={"num_images": 1, "resolution": "1K", "output_format": "png"},
+        hidden=True,
     ),
     "flux 2 pro clean": ToolSpec(
         key="flux 2 pro clean",
@@ -407,6 +445,7 @@ CLEANUP_MODELS: dict[str, ToolSpec] = {
         cost_estimate_usd=0.03,
         notes="Flux 2 Pro edit for cleanup / background tidy — lower cost.",
         extra_defaults={"image_size": "auto", "output_format": "png"},
+        hidden=True,
     ),
 }
 
@@ -414,11 +453,11 @@ CLEANUP_MODELS: dict[str, ToolSpec] = {
 VIDEO_CLEANUP_MODELS: dict[str, ToolSpec] = {
     "kling o3 standard clean": ToolSpec(
         key="kling o3 standard clean",
-        label="Kling O3 Standard (V2V remove)",
+        label="Kling 4.0 (remove from clip)",
         category="cleanup",
-        endpoint="fal-ai/kling-video/o3/standard/video-to-video/edit",
-        cost_estimate_usd=0.63,
-        notes="Default video. Motion-preserving remove people/cars/clutter (3–15s).",
+        endpoint="kling/v4/video-to-video/edit",
+        cost_estimate_usd=0.70,
+        notes="Motion-preserving remove on Kling 4.0. Source clip 3–30s.",
         extra_defaults={"keep_audio": True},
     ),
     "kling o3 pro clean": ToolSpec(
@@ -429,6 +468,7 @@ VIDEO_CLEANUP_MODELS: dict[str, ToolSpec] = {
         cost_estimate_usd=0.84,
         notes="Higher-quality V2V object removal; length matches source.",
         extra_defaults={"keep_audio": True},
+        hidden=True,
     ),
     "seedance v2v clean": ToolSpec(
         key="seedance v2v clean",
@@ -608,11 +648,11 @@ SEASON_MODELS: dict[str, ToolSpec] = {
 }
 
 SKY_MODELS: dict[str, ToolSpec] = {
-    "nano banana 2 sky": ToolSpec(
-        key="nano banana 2 sky",
-        label="Nano Banana 2 Sky Replace",
+    "nano banana 3 sky": ToolSpec(
+        key="nano banana 3 sky",
+        label="Nano Banana 3 Sky Replace",
         category="sky",
-        endpoint="fal-ai/nano-banana-2/edit",
+        endpoint="google/nano-banana-3/edit",
         cost_estimate_usd=0.08,
         notes="Default. Replace sky via natural-language edit; preserves architecture.",
         extra_defaults={"num_images": 1, "resolution": "1K", "output_format": "png"},
@@ -625,6 +665,7 @@ SKY_MODELS: dict[str, ToolSpec] = {
         cost_estimate_usd=0.15,
         notes="Higher-quality sky swap when lighting match matters.",
         extra_defaults={"num_images": 1, "resolution": "1K", "output_format": "png"},
+        hidden=True,
     ),
     "flux 2 pro sky": ToolSpec(
         key="flux 2 pro sky",
@@ -634,6 +675,7 @@ SKY_MODELS: dict[str, ToolSpec] = {
         cost_estimate_usd=0.03,
         notes="Flux 2 Pro sky pass — fast / economical.",
         extra_defaults={"image_size": "auto", "output_format": "png"},
+        hidden=True,
     ),
 }
 
@@ -642,10 +684,10 @@ SKY_MODELS: dict[str, ToolSpec] = {
 VIDEO_SKY_MODELS: dict[str, ToolSpec] = {
     "kling o3 standard sky": ToolSpec(
         key="kling o3 standard sky",
-        label="Kling O3 Standard (V2V sky)",
+        label="Kling 4.0 (sky on a clip)",
         category="sky",
-        endpoint="fal-ai/kling-video/o3/standard/video-to-video/edit",
-        cost_estimate_usd=0.63,  # ~5s × $0.126
+        endpoint="kling/v4/video-to-video/edit",
+        cost_estimate_usd=0.70,  # planning estimate for a short clip
         cost_per_second=0.126,
         notes=(
             "Recommended for camera-locked exterior sky/weather. "
@@ -664,6 +706,7 @@ VIDEO_SKY_MODELS: dict[str, ToolSpec] = {
         notes="Higher-quality V2V sky/weather. Est. ~$0.17/s.",
         extra_defaults={"keep_audio": True},
         supports_ref=True,
+        hidden=True,
     ),
     "kling o1 standard sky": ToolSpec(
         key="kling o1 standard sky",
@@ -739,9 +782,9 @@ RELIGHT_MODELS: dict[str, ToolSpec] = {
         key="nano banana 2 relight",
         label="Nano Banana 2 Relight",
         category="relight",
-        endpoint="fal-ai/nano-banana-2/edit",
+        endpoint="google/nano-banana-3/edit",
         cost_estimate_usd=0.08,
-        notes="Relight interiors/exteriors while keeping geometry.",
+        notes="Relight interiors and exteriors while keeping the room.",
         extra_defaults={"num_images": 1, "resolution": "1K", "output_format": "png"},
     ),
     "flux 2 pro relight": ToolSpec(
@@ -752,6 +795,7 @@ RELIGHT_MODELS: dict[str, ToolSpec] = {
         cost_estimate_usd=0.03,
         notes="Flux 2 Pro lighting adjustment.",
         extra_defaults={"image_size": "auto", "output_format": "png"},
+        hidden=True,
     ),
 }
 
@@ -1192,6 +1236,18 @@ REASPECT_IMAGE_MODELS: dict[str, ToolSpec] = {
 }
 
 REASPECT_VIDEO_MODELS: dict[str, ToolSpec] = {
+    "ltx 2.5 reframe": ToolSpec(
+        key="ltx 2.5 reframe",
+        label="LTX 2.5 Reframe",
+        category="reaspect",
+        endpoint="lightricks/ltx-2.5/reframe",
+        cost_estimate_usd=0.40,
+        notes=(
+            "Current LTX reframe for turning a horizontal listing clip vertical. "
+            "Aspects: 16:9, 9:16, 1:1, 4:5, 5:4."
+        ),
+        extra_defaults={"resolution": "1080p", "aspect_ratio": "9:16"},
+    ),
     "ltx reframe": ToolSpec(
         key="ltx reframe",
         label="LTX 2.3 Reframe",

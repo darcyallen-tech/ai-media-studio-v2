@@ -175,6 +175,10 @@ T2I_NANO_ASPECT_CHOICES: tuple[str, ...] = (
     "3:4",
     "2:3",
     "9:16",
+    "4:1",
+    "1:4",
+    "8:1",
+    "1:8",
 )
 
 T2I_NANO2_RES_CHOICES: tuple[str, ...] = ("0.5K", "1K", "2K", "4K")
@@ -211,6 +215,8 @@ _T2I_ASPECT_TO_IMAGE_SIZE: dict[str, str] = {
     "auto_2k": "auto_2K",
     "auto_4k": "auto_4K",
     "auto_1k": "auto_1K",
+    "auto 1.5k": "auto_1.5K",
+    "auto_1.5k": "auto_1.5K",
 }
 
 
@@ -3706,9 +3712,25 @@ def build_vision_arguments(
     """Map UI fields → fal payload for the selected Vision model."""
     args: dict[str, Any] = dict(spec.extra_defaults)
     text = (prompt or "").strip()
+    ep_early = spec.endpoint.lower()
+    prompt_optional = any(
+        token in ep_early
+        for token in (
+            "/relight",
+            "/reframe",
+            "/upscale",
+            "/hdr",
+            "/alpha-gen",
+            "/compositing",
+            "remove-background",
+            "/upsample",
+        )
+    )
+    # Upscale / relight / reframe / HDR do not require a prompt on fal.
     if (
         not text
-        and "sync-lipsync" not in spec.endpoint.lower()
+        and not prompt_optional
+        and "sync-lipsync" not in ep_early
         and not getattr(spec, "supports_multi_prompt", False)
     ):
         raise ValueError(
@@ -3763,6 +3785,8 @@ def build_vision_arguments(
                         picked = str(a)
                         break
                 args["resolution"] = picked or (spec.default_resolution or "1K")
+            if "svg-layering" in ep:
+                args.pop("num_images", None)
         elif "seedream" in ep or "bytedance" in ep:
             # Seedream T2I: image_size preset or auto_2K / auto_4K
             args["image_size"] = size
@@ -3774,7 +3798,7 @@ def build_vision_arguments(
             args["aspect_ratio"] = colon_ar
         elif "flux-pro/v1.1-ultra" in ep or "flux-pro/v1.1" in ep:
             args["aspect_ratio"] = colon_ar
-        elif "fibo-gen-1.5" in ep or "fibo/generate" in ep:
+        elif "fibo-gen-1.5" in ep or "fibo/generate" in ep or "fibo-2/generate" in ep:
             ar = colon_ar if colon_ar and colon_ar not in ("auto",) else "1:1"
             if ar not in (spec.aspect_choices or ()):
                 ar = spec.default_aspect or "1:1"
@@ -3809,7 +3833,7 @@ def build_vision_arguments(
             q_allowed = {str(a).lower(): str(a) for a in (spec.resolution_choices or GPT_IMAGE_QUALITY)}
             q_raw = (res or spec.default_resolution or "high").strip().lower()
             args["quality"] = q_allowed.get(q_raw) or spec.default_resolution or "high"
-        elif "blackforestlabs/flux-3/text-to-image" in ep:
+        elif "blackforestlabs/flux-3" in ep and "text-to-image" in ep:
             allowed_ar = {str(a).lower(): str(a) for a in (spec.aspect_choices or ())}
             raw_ar = (aspect_ratio or spec.default_aspect or "auto").strip()
             args["aspect_ratio"] = allowed_ar.get(raw_ar.lower(), spec.default_aspect or "auto")
@@ -3921,7 +3945,11 @@ def build_vision_arguments(
         omit_ar = (
             bool(getattr(spec, "omit_aspect_ratio", False))
             or endpoint_omits_aspect_ratio(ep)
-            or ("image-to-video" in ep and "first-last" not in ep)
+            or (
+                "image-to-video" in ep
+                and "first-last" not in ep
+                and "flux-3.1" not in ep
+            )
         )
         if omit_ar:
             args.pop("aspect_ratio", None)
@@ -3961,10 +3989,36 @@ def build_vision_arguments(
             args["resolution"] = picked or str(res)
         else:
             args["resolution"] = str(res)
-    elif "kling-video" in ep:
-        args.pop("resolution", None)
-        if aspect and aspect not in ("", "auto", "—"):
-            args["aspect_ratio"] = aspect
+    elif "kling-video" in ep or (
+        "kling/v4" in ep and "image-to-video" in ep and "reference" not in ep
+    ):
+        # Older Kling I2V has no resolution field. Kling 4.0 I2V does, and
+        # neither accepts aspect_ratio (the still sets the frame).
+        if "kling/v4" in ep:
+            res = resolution or spec.default_resolution or "1080p"
+            if res and spec.resolution_choices:
+                picked = None
+                for a in spec.resolution_choices:
+                    if str(a).lower() == str(res).lower():
+                        picked = str(a)
+                        break
+                args["resolution"] = picked or str(res)
+        else:
+            args.pop("resolution", None)
+        args.pop("aspect_ratio", None)
+    elif "happy-wan" in ep:
+        res = resolution or spec.default_resolution or "1080p"
+        if res and spec.resolution_choices:
+            picked = None
+            for a in spec.resolution_choices:
+                if str(a).lower() == str(res).lower():
+                    picked = str(a)
+                    break
+            args["resolution"] = picked or str(res)
+        if getattr(spec, "omit_aspect_ratio", False):
+            args.pop("aspect_ratio", None)
+        elif aspect and aspect not in ("", "—"):
+            args["aspect_ratio"] = "adaptive" if aspect.strip().lower() == "auto" else aspect
     else:
         # Veo / Luma / Gemini / reference
         if aspect and aspect not in ("", "—"):
@@ -4104,6 +4158,10 @@ def build_vision_arguments(
                         text.rstrip(".")
                         + f". Use {', '.join(tags)} as reference(s)."
                     )
+            elif style == "at" and "@image1" not in low:
+                tags = " ".join(f"@Image{i + 1}" for i in range(min(len(imgs), 8)))
+                if tags:
+                    args["prompt"] = text.rstrip(".") + f" {tags}"
             elif style == "plain" and "image 1" not in low:
                 args["prompt"] = (
                     text.rstrip(".")
@@ -4140,6 +4198,16 @@ def build_vision_arguments(
             args["reference_image_urls"] = refs
             args.pop("duration", None)
             args.pop("aspect_ratio", None)
+        elif "minimax/h3-max/relight" in ep:
+            refs = [u for u in (ref_urls or []) if u]
+            if image_url and image_url not in refs:
+                refs = [image_url] + refs
+            if not refs:
+                raise ValueError("H3 Max Relight needs a reference still for the light.")
+            args["reference_image_url"] = refs[0]
+            args.pop("duration", None)
+            if not text:
+                args.pop("prompt", None)
         elif "ltx-2.3-quality/outpaint" in ep:
             from app.fal.models import _ltx_outpaint_frames
 
@@ -4268,6 +4336,19 @@ def build_vision_arguments(
     # Seedance R2V: strict allowlist (no negative_prompt), duration str, res 480p/720p
     from app.aspect_omit import sanitize_seedance_r2v_arguments
 
+    if getattr(spec, "omit_aspect_ratio", False):
+        args.pop("aspect_ratio", None)
+    if "happy-wan" in ep:
+        if "generate_audio" in args:
+            args["audio"] = bool(args.pop("generate_audio"))
+        elif spec.supports_audio and "audio" not in args:
+            args["audio"] = True
+        if str(args.get("duration") or "").lower() in ("", "auto", "none"):
+            args.pop("duration", None)
+        if str(args.get("aspect_ratio") or "").lower() == "auto":
+            args["aspect_ratio"] = "adaptive"
+    if not str(args.get("prompt") or "").strip():
+        args.pop("prompt", None)
     args = sanitize_seedance_r2v_arguments(args, endpoint=spec.endpoint)
     from app.fal.models import apply_h3_max_middle_frame, apply_wan30_payload
 
@@ -4281,3 +4362,22 @@ def build_vision_arguments(
         middle_frame_time=middle_frame_time,
     )
     return args
+
+
+def _install_phase2_catalog() -> None:
+    from app.catalog_additions import install_vision_models
+
+    install_vision_models(
+        T2I_MODELS,
+        I2I_MODELS,
+        R2I_MODELS,
+        T2V_MODELS,
+        I2V_MODELS,
+        R2V_MODELS,
+        V2V_MODELS,
+        BRIDGE_MODELS,
+        EXTEND_MODELS,
+    )
+
+
+_install_phase2_catalog()

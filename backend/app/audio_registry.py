@@ -112,6 +112,14 @@ GROK_VOICES: list[str] = [
     "Sal",
 ]
 
+# Qwen Audio 3.1 voice ids from the live fal enum (Dec 2026).
+QWEN_VOICES: list[str] = [
+    "longanhuan_v3.1",
+    "longanlingxin_v3.1",
+    "longanfengyue_v3.1",
+    "xunanchuan_v3.1",
+]
+
 # Back-compat alias used by older UI
 TTS_VOICES = ELEVENLABS_VOICES
 
@@ -578,6 +586,68 @@ VOICEOVER_MODELS: dict[str, AudioSpec] = {
             "speed": 1.0,
         },
     ),
+    "elevenlabs v4": AudioSpec(
+        key="elevenlabs v4",
+        label="ElevenLabs Eleven v4",
+        category="voiceover",
+        endpoint="elevenlabs/tts/eleven-v4",
+        cost_estimate_usd=0.05,
+        notes=(
+            "Current ElevenLabs voice. Stock voices, including Rachel. "
+            "Tags such as [laughs] still work. Stability and similarity are sent; "
+            "this model has no speed or style field."
+        ),
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="Rachel",
+        voice_provider="elevenlabs",
+        extra_defaults={"stability": 0.5, "similarity_boost": 0.75},
+    ),
+    "elevenlabs v4 turbo": AudioSpec(
+        key="elevenlabs v4 turbo",
+        label="ElevenLabs Eleven v4 Turbo",
+        category="voiceover",
+        endpoint="elevenlabs/tts/eleven-v4-turbo",
+        cost_estimate_usd=0.03,
+        notes=(
+            "Faster Eleven v4 for listing reads. Same voices as Eleven v4. "
+            "No speed or style field on this endpoint."
+        ),
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="Rachel",
+        voice_provider="elevenlabs",
+        extra_defaults={"stability": 0.5, "similarity_boost": 0.75},
+    ),
+    "qwen tts 3.1": AudioSpec(
+        key="qwen tts 3.1",
+        label="Qwen TTS 3.1",
+        category="voiceover",
+        endpoint="alibaba/qwen-audio-3.1-tts/plus",
+        cost_estimate_usd=0.02,
+        notes=(
+            "Qwen Audio 3.1 Plus. Language defaults to Auto. "
+            "Delivery notes are sent as the instruction field, not spoken aloud."
+        ),
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="longanhuan_v3.1",
+        voice_provider="qwen",
+        extra_defaults={"language": "Auto"},
+    ),
+    "qwen tts 3.1 flash": AudioSpec(
+        key="qwen tts 3.1 flash",
+        label="Qwen TTS 3.1 Flash",
+        category="voiceover",
+        endpoint="alibaba/qwen-audio-3.1-tts/flash",
+        cost_estimate_usd=0.01,
+        notes="Faster Qwen Audio 3.1. Same four voices and Auto language as Plus.",
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="longanhuan_v3.1",
+        voice_provider="qwen",
+        extra_defaults={"language": "Auto"},
+    ),
 }
 
 # --- Voice clone ---
@@ -687,12 +757,25 @@ def find_audio(label_or_key: str | None, registry: dict[str, AudioSpec]) -> Audi
     if raw.startswith("audio:"):
         raw = raw[6:].strip()
     raw = _AUDIO_ALIASES.get(raw, raw)
+    found: AudioSpec | None = None
     if raw in registry:
-        return registry[raw]
+        found = registry[raw]
+    else:
+        for spec in registry.values():
+            if spec.label.lower() == raw or spec.key == raw or spec.endpoint.lower() == raw:
+                found = spec
+                break
+    if found is None:
+        return None
+    from app.catalog_policy import successor_endpoint
+
+    nxt = successor_endpoint(found.endpoint)
+    if not nxt:
+        return found
     for spec in registry.values():
-        if spec.label.lower() == raw or spec.key == raw or spec.endpoint.lower() == raw:
+        if spec.endpoint.lower() == nxt.lower():
             return spec
-    return None
+    return found
 
 
 def is_flat_per_track(spec: AudioSpec) -> bool:
@@ -1352,6 +1435,26 @@ def build_voiceover_args(
             args.pop(k, None)
         return args
 
+    if spec.voice_provider == "qwen" or "qwen-audio" in spec.endpoint:
+        spoken_voice = (voice or spec.default_voice or QWEN_VOICES[0]).strip()
+        if spoken_voice not in QWEN_VOICES:
+            spoken_voice = spec.default_voice or QWEN_VOICES[0]
+        args["text"] = body
+        args["voice"] = spoken_voice
+        args["language"] = "Auto"
+        if notes:
+            args["instruction"] = notes
+        for key in (
+            "voice_setting",
+            "stability",
+            "similarity_boost",
+            "speed",
+            "style",
+            "output_format",
+        ):
+            args.pop(key, None)
+        return args
+
     if spec.voice_provider == "grok" or "xai/tts" in spec.endpoint:
         # Grok: wrap spoken text with control tags derived from notes/speed.
         # Never inject delivery-notes prose into the payload.
@@ -1376,10 +1479,15 @@ def build_voiceover_args(
     if spec.supports_voice:
         args["voice"] = (voice or spec.default_voice or "Rachel").strip() or "Rachel"
     el = _infer_elevenlabs_knobs(tone_key, notes)
-    args["speed"] = rate
     args["stability"] = el["stability"]
-    args["style"] = el["style"]
     args["similarity_boost"] = el["similarity_boost"]
+    # Eleven v4 has stability and similarity, not speed or style.
+    if "eleven-v4" in (spec.endpoint or ""):
+        args.pop("speed", None)
+        args.pop("style", None)
+    else:
+        args["speed"] = rate
+        args["style"] = el["style"]
     return args
 
 
@@ -1404,6 +1512,8 @@ def default_voices_for_model(spec: AudioSpec | None) -> list[str]:
         return ELEVENLABS_VOICES
     if spec.voice_provider == "minimax" or "minimax" in spec.endpoint:
         return MINIMAX_VOICES
+    if spec.voice_provider == "qwen" or "qwen-audio" in spec.endpoint:
+        return QWEN_VOICES
     if spec.voice_provider == "grok" or "xai/tts" in spec.endpoint:
         return GROK_VOICES
     return ELEVENLABS_VOICES

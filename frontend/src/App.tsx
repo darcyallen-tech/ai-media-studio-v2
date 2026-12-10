@@ -146,12 +146,13 @@ type StudioNode =
   | Node<CreatorBuilderNodeData, "creator-builder">
   | Node<SheetAngleNodeData, "sheet-angle">
   | Node<ToolNodeData, "upscale">
+  | Node<ToolNodeData, "cleanup">
   | Node<ToolNodeData, "denoise">
   | Node<ToolNodeData, "restore">
   | Node<ToolNodeData, "deblur">
   | Node<ToolNodeData, "interpolate">;
 
-const TOOL_TYPES = ["upscale", "denoise", "restore", "deblur", "interpolate"] as const;
+const TOOL_TYPES = ["upscale", "cleanup", "denoise", "restore", "deblur", "interpolate"] as const;
 
 const nodeTypes: NodeTypes = {
   prompt: PromptNode,
@@ -173,6 +174,7 @@ const nodeTypes: NodeTypes = {
   "creator-builder": CreatorBuilderNode,
   "sheet-angle": SheetAngleNode,
   upscale: ToolNode,
+  cleanup: ToolNode,
   denoise: ToolNode,
   restore: ToolNode,
   deblur: ToolNode,
@@ -1326,6 +1328,7 @@ function StudioCanvas() {
       const id = `${kind}-${Date.now().toString(36)}`;
       const titles: Record<ToolKind, string> = {
         upscale: "Upscale",
+        cleanup: "Remove background",
         denoise: "Denoise",
         restore: "Restore",
         deblur: "Deblur",
@@ -3687,6 +3690,8 @@ function StudioCanvas() {
               title:
                 kind === "upscale"
                   ? "Upscale"
+                  : kind === "cleanup"
+                    ? "Remove background"
                   : kind === "denoise"
                     ? "Denoise"
                     : kind === "restore"

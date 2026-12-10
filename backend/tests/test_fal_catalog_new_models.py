@@ -53,8 +53,8 @@ def row_for(endpoint: str, modality: str):
 class NewFalCatalogTests(unittest.TestCase):
     def test_each_endpoint_is_only_in_its_lane(self):
         expected = {
-            "blackforestlabs/flux-3/text-to-image": ["t2i"],
-            "blackforestlabs/flux-3/edit-image": ["i2i", "r2i"],
+            "blackforestlabs/flux-3.1/text-to-image": ["t2i"],
+            "blackforestlabs/flux-3.1/edit-image": ["i2i", "r2i"],
             "minimax/h3-max/recast": ["v2v"],
             "minimax/h3-max/extend-video": ["extend"],
             "minimax/h3-max-turbo/extend-video": ["extend"],
@@ -67,8 +67,8 @@ class NewFalCatalogTests(unittest.TestCase):
 
     def test_best_for_notes_and_promo_date(self):
         notes = {
-            "blackforestlabs/flux-3/text-to-image": "t2i",
-            "blackforestlabs/flux-3/edit-image": "i2i",
+            "blackforestlabs/flux-3.1/text-to-image": "t2i",
+            "blackforestlabs/flux-3.1/edit-image": "i2i",
             "minimax/h3-max/recast": "v2v",
             "minimax/h3-max/extend-video": "extend",
             "minimax/h3-max-turbo/extend-video": "extend",
@@ -79,11 +79,9 @@ class NewFalCatalogTests(unittest.TestCase):
         for endpoint, modality in notes.items():
             text = row_for(endpoint, modality).notes
             self.assertIn("Best for", text, endpoint)
-        for endpoint in (
-            "blackforestlabs/flux-3/text-to-image",
-            "blackforestlabs/flux-3/edit-image",
-        ):
-            self.assertIn("Oct 8", row_for(endpoint, "t2i" if "text-to-image" in endpoint else "i2i").notes)
+        self.assertIn("Oct 8", T2I_MODELS["flux 3 t2i"].notes)
+        self.assertEqual(lanes_for("blackforestlabs/flux-3/text-to-image"), [])
+        self.assertEqual(lanes_for("blackforestlabs/flux-3/edit-image"), [])
 
     def test_no_flux3_outpaint_and_reframe_stays(self):
         blob = []
@@ -204,7 +202,7 @@ class NewFalCatalogTests(unittest.TestCase):
         self.assertNotIn("strength", edit_args)
         self.assertNotIn("image_size", edit_args)
         self.assertNotIn("num_images", edit_args)
-        self.assertFalse(row_for("blackforestlabs/flux-3/edit-image", "i2i").supports_strength)
+        self.assertFalse(row_for("blackforestlabs/flux-3.1/edit-image", "i2i").supports_strength)
 
         recast, _ = build_video_edit_arguments(
             VIDEO_MODELS["h3 max recast"],
