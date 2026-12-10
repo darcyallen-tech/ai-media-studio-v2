@@ -1586,6 +1586,17 @@ def estimate_video_upscale_cost(
             rate = 0.01
         return max(0.05, rate * dur)
 
+    if "ltx-2.5/upscale" in ep:
+        # Fal: per second of the source, by the output resolution chosen.
+        label = (target_label or res or "1080p").lower()
+        if "8k" in label or "4320" in label:
+            rate = 1.20
+        elif "4k" in label or "2160" in label:
+            rate = 0.30
+        else:
+            rate = 0.08
+        return max(0.05, rate * dur)
+
     if "video-upscaler" in ep or "realesrgan" in key:
         # $0.0008 / MP; assume 720p source × scale
         sc = float(scale or 2.0)
