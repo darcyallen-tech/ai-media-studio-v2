@@ -3466,7 +3466,7 @@ def build_edit_arguments(
             print(f"[generate] mask_url={args['mask_url']}", flush=True)
         elif mask_url and n_imgs > 1:
             notes.append("Fibo Edit 1.5: mask ignored when more than one reference is sent.")
-    elif "fibo-edit" in ep:
+    elif "fibo-2/edit" in ep or "fibo-edit" in ep:
         instr = (prompt or "").strip()
         args.pop("prompt", None)
         if instr:
@@ -3485,7 +3485,7 @@ def build_edit_arguments(
             args["mask_url"] = str(mask_url)
             notes.append("Fibo Edit: optional mask attached.")
             print(f"[generate] mask_url={args['mask_url']}", flush=True)
-    elif "blackforestlabs/flux-3/edit-image" in ep:
+    elif "flux-3/edit-image" in ep or "flux-3.1/edit-image" in ep or "flux-3.1/fast/edit-image" in ep:
         # Schema: prompt, image_urls, aspect_ratio (auto ok), resolution, safety, format.
         args.pop("strength", None)
         args.pop("num_images", None)
@@ -3509,6 +3509,26 @@ def build_edit_arguments(
         res = spec.clamp_resolution(str(res_in) if res_in else None)
         if res:
             args["resolution"] = res
+    elif any(
+        token in ep
+        for token in (
+            "nano-banana-3/upsample",
+            "nano-banana-3/segment",
+            "nano-banana-3/layer-decomposition",
+            "nano-banana-3/dense-perception",
+            "remove-background",
+        )
+    ):
+        args.pop("strength", None)
+        args.pop("num_images", None)
+        args.pop("negative_prompt", None)
+        args.pop("image_size", None)
+        if not str(args.get("prompt") or "").strip():
+            args.pop("prompt", None)
+        if "dense-perception" in ep:
+            args.setdefault("task", spec.extra_defaults.get("task") or "metric_depth")
+        if "layer-decomposition" in ep:
+            args.setdefault("num_layers", spec.extra_defaults.get("num_layers") or 4)
 
     return args, notes
 
@@ -4352,3 +4372,12 @@ def catalog_for_enhance() -> dict[str, dict]:
             "notes": spec.notes,
         }
     return out
+
+
+def _install_phase2_edits() -> None:
+    from app.catalog_additions import install_image_edits
+
+    install_image_edits(IMAGE_EDIT_MODELS)
+
+
+_install_phase2_edits()

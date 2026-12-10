@@ -15,7 +15,7 @@ import {
 
 export type ToolFlowNode = Node<
   ToolNodeData,
-  "upscale" | "denoise" | "restore" | "deblur" | "interpolate"
+  "upscale" | "cleanup" | "denoise" | "restore" | "deblur" | "interpolate"
 >;
 
 export default function ToolNode({ data }: NodeProps<ToolFlowNode>) {

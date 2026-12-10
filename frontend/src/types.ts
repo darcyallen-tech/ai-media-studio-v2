@@ -336,6 +336,7 @@ export function mergeDirectorBlock(existing: string, block: string) {
 
 export type ToolKind =
   | "upscale"
+  | "cleanup"
   | "denoise"
   | "restore"
   | "deblur"

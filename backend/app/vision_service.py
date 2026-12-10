@@ -744,6 +744,9 @@ def run_vision(
             )
             if is_still_mode(mode):
                 all_image_urls = _collect_image_urls(last_result)
+            elif "video-to-image" in (endpoint_for_run or ""):
+                all_image_urls = _collect_image_urls(last_result)
+                video_url = None
             else:
                 video_url = extract_video_url(last_result)
             exact = extract_cost_usd_from_response(last_result)
@@ -796,7 +799,11 @@ def run_vision(
         cost_lbl = format_cost_label(cost_usd, estimate=is_est)
     metrics = format_render_metrics(render_s, cost_usd, cost_is_estimate=is_est)
 
-    still_job = is_still_mode(mode) or is_still_mode(spec.mode)
+    still_job = (
+        is_still_mode(mode)
+        or is_still_mode(spec.mode)
+        or "video-to-image" in (endpoint_for_run or "")
+    )
     if still_job:
         if not all_image_urls:
             return VisionResult(

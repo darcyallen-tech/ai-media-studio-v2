@@ -32,6 +32,8 @@ data/library/*
 !data/library/.gitkeep
 data/assets/*
 !data/assets/.gitkeep
+data/fal_models_cache.json
+data/fal_schema_cache.json
 
 # Local env / secrets — never commit real keys
 .env

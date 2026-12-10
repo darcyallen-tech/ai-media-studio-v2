@@ -23,11 +23,13 @@ from app.pricing import (
     format_render_metrics,
 )
 from app.tools_registry import (
+    CLEANUP_MODELS,
     IMAGE_DEBLUR_MODELS,
     INTERPOLATE_FACTOR_CHOICES,
     RESTORE_IMAGE_NO_REF,
     RESTORE_VIDEO_MODELS,
     UPSCALERS,
+    VIDEO_CLEANUP_MODELS,
     VIDEO_DEBLUR_MODELS,
     VIDEO_DENOISE_MODELS,
     VIDEO_INTERPOLATE_MODELS,
@@ -70,8 +72,11 @@ class ToolResult:
 def _registries(category: str, kind: str) -> dict[str, ToolSpec]:
     cat = (category or "").strip().lower()
     media = (kind or "").strip().lower()
-    if cat == "upscale":
-        src = UPSCALERS if media != "video" else VIDEO_UPSCALERS
+    if cat in ("upscale", "cleanup"):
+        if cat == "cleanup":
+            src = CLEANUP_MODELS if media != "video" else VIDEO_CLEANUP_MODELS
+        else:
+            src = UPSCALERS if media != "video" else VIDEO_UPSCALERS
         return {
             k: v for k, v in src.items()
             if not v.hidden and k != "topaz video"
@@ -103,7 +108,10 @@ def list_tools(category: str, kind: str) -> list[dict[str, Any]]:
         supports_factor = False
         if category == "upscale":
             supports_factor = True
-            if media == "video":
+            if "nano-banana-3/upsample" in spec.endpoint:
+                factor_choices = ["2K", "4K", "8K"]
+                default_factor = "2K"
+            elif media == "video":
                 factor_choices = ["720p", "1080p", "1440p", "2160p", "2×"]
                 default_factor = "1080p"
             else:
@@ -346,7 +354,39 @@ def generate_tool(
     dur = float(duration_s or 5.0)
     cat = (category or "").strip().lower()
 
+    if cat == "cleanup" and media == "image":
+        args = dict(spec.extra_defaults)
+        if "nano-banana-3/edit" in spec.endpoint:
+            text = (prompt or "").strip() or "Remove clutter and distracting objects. Keep the room, windows, and architecture."
+            args["prompt"] = text
+            args["image_urls"] = ["pending"]
+        return _run_image(
+            spec=spec,
+            image_path=source_path,
+            arguments=args,
+            output_dir=output_dir,
+            prompt_for_name="remove-background",
+            kind="cleanup",
+            est_usd=spec.cost_estimate_usd,
+            est_label=format_tool_cost(spec, mode="image"),
+        )
+
     if cat == "upscale" and media == "image":
+        if "nano-banana-3/upsample" in spec.endpoint:
+            res = str(factor or "2K")
+            if res not in ("2K", "4K", "8K"):
+                res = "2K"
+            args = {"image_urls": ["pending"], "resolution": res, "output_format": "png"}
+            return _run_image(
+                spec=spec,
+                image_path=source_path,
+                arguments=args,
+                output_dir=output_dir,
+                prompt_for_name=f"upsample-{res}",
+                kind="upscale",
+                est_usd=spec.cost_estimate_usd,
+                est_label=format_tool_cost(spec, mode="image"),
+            )
         try:
             scale = float(factor or 2)
         except (TypeError, ValueError):
@@ -364,6 +404,20 @@ def generate_tool(
         )
 
     if cat == "upscale" and media == "video":
+        if "ltx-2.5/upscale" in spec.endpoint:
+            raw = str(factor or "1080p").lower()
+            res = "8k" if "8k" in raw else "4k" if ("4k" in raw or "2160" in raw) else "1080p"
+            args = {"resolution": res}
+            return _run_video(
+                spec=spec,
+                video_path=source_path,
+                arguments=args,
+                output_dir=output_dir,
+                prompt_for_name=f"ltx-upscale-{res}",
+                kind="upscale",
+                est_usd=spec.cost_estimate_usd,
+                est_label=format_tool_cost(spec, mode="video"),
+            )
         target = factor or "1080p"
         try:
             scale = float(target)

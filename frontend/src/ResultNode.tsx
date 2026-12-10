@@ -405,6 +405,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
         ]
       : [
           { id: "upscale", label: "Upscale" },
+          { id: "cleanup", label: "Remove background" },
           { id: "restore", label: "Restore" },
           { id: "deblur", label: "Deblur" },
         ];

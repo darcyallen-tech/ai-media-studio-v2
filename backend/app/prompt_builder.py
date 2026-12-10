@@ -14,18 +14,7 @@ from app.scenarios import (
 )
 from app.scene_builder import POPIN_INTENT, PRESERVATION_BLOCK, SWAP_INTENT
 
-EXTRA_IMAGE_SCENARIOS: list[tuple[str, str, str]] = [
-    (
-        "mirror_remove",
-        "Mirror remove",
-        "Remove mirrors and their reflections; keep the room otherwise identical.",
-    ),
-    (
-        "object_remove",
-        "Object remove",
-        "Remove a named object; keep architecture, lighting, and everything else.",
-    ),
-]
+EXTRA_IMAGE_SCENARIOS: list[tuple[str, str, str]] = []
 
 BUILDER_ROOMS = [
     "Living Room",
