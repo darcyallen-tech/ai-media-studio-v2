@@ -181,6 +181,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const [negativePrompt, setNegativePrompt] = useState("");
   const [numImages, setNumImages] = useState(1);
   const [draft, setDraft] = useState(false);
+  const [joinSource, setJoinSource] = useState(false);
   const [elements, setElements] = useState<PromptElement[]>([]);
   const [intelligentCuts, setIntelligentCuts] = useState(false);
   const [phase, setPhase] = useState<"idle" | "preparing" | "generating">("idle");
@@ -616,10 +617,15 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
     setResolution(
       resDef && resOpts.includes(resDef) ? resDef : resOpts[0] || "",
     );
-    setAudioOn(selectedModel.supports_audio ? true : null);
+    setAudioOn(
+      selectedModel.supports_audio
+        ? selectedModel.default_generate_audio !== false
+        : null,
+    );
     setVoice(selectedModel.default_voice || selectedModel.voices?.[0] || "");
     setInstrumental(true);
     setDraft(false);
+    setJoinSource(false);
     if (!selectedModel?.supports_elements) setElements([]);
     if (!selectedModel?.supports_multi_prompt) setIntelligentCuts(false);
     const maxN = Math.max(
@@ -846,6 +852,9 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             ? serializeElements(hubCharactersToElements(storyAssets))
             : [];
       if (trayEls.length) extra.elements = trayEls;
+      if (selectedModel?.supports_join_source && joinSource) {
+        extra.join_with_source = true;
+      }
       if (isStoryboard && klingMp) {
         extra.multi_prompt = shotMultiPromptEntries(
           storyShots,
@@ -1310,7 +1319,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           </PromptErrorBoundary>
         ) : null}
 
-        {!isFrame && (durs.length > 0 || aspects.length > 0 || resolutions.length > 0 || showAudio || voices.length > 0 || Boolean(selectedModel?.supports_draft) || isAudio && modality === "music") ? (
+        {!isFrame && (durs.length > 0 || aspects.length > 0 || resolutions.length > 0 || showAudio || voices.length > 0 || Boolean(selectedModel?.supports_draft) || Boolean(selectedModel?.supports_join_source) || isAudio && modality === "music") ? (
           <div className="params">
             {durs.length > 0 ? (
               <label className="param">
@@ -1416,6 +1425,16 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                   onChange={(e) => setDraft(e.target.checked)}
                 />
                 Draft
+              </label>
+            ) : null}
+            {selectedModel?.supports_join_source ? (
+              <label className="param check">
+                <input
+                  type="checkbox"
+                  checked={joinSource}
+                  onChange={(e) => setJoinSource(e.target.checked)}
+                />
+                Join with source
               </label>
             ) : null}
           </div>

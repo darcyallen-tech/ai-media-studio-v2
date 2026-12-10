@@ -254,6 +254,11 @@ _LIVE_COST: dict[str, dict[str, Any]] = {
         "cost_per_second": 0.28,
         "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
     },
+    "alibaba/happy-wan/prime/extend-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+    },
     "minimax/h3-max/camera-controls": {
         "cost_estimate_usd": 0.40,
         "cost_per_second": 0.08,
@@ -1234,19 +1239,128 @@ def install_vision_models(
     put(
         extend,
         vid(
-            key="happy wan us prime extend",
-            label="Happy Wan US Prime · Extend",
+            key="grok imagine extend",
+            label="Grok Imagine · Extend",
             mode="extend",
-            endpoint="alibaba/happy-wan/us/prime/extend-video",
-            cost_estimate_usd=0.80,
+            endpoint="xai/grok-imagine-video/extend-video",
+            cost_estimate_usd=0.30,
+            cost_per_second=0.05,
+            input_cost_per_second=0.01,
             notes=(
-                "Continues a clip. Needs the source video and a prompt. "
-                "No aspect field. Audio on by default. 480p/720p/1080p."
+                "Best current extend. Adds 2–10 seconds and returns the source "
+                "with the new seconds already stitched on. "
+                "$0.05/s of the new video at 480p ($0.07/s if the output is 720p) "
+                "plus $0.01/s of the source clip. The source must be an MP4, 2–15s."
+            ),
+            video_field="video_url",
+            omit_aspect_ratio=True,
+            duration_choices=tuple(str(i) for i in range(2, 11)),
+            default_duration="6",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=(),
+            default_resolution="",
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="veo 3.1 extend",
+            label="Veo 3.1 · Extend",
+            mode="extend",
+            endpoint="fal-ai/veo3.1/extend-video",
+            cost_estimate_usd=2.80,
+            cost_per_second=0.40,
+            cost_per_second_audio_off=0.20,
+            notes=(
+                "Extends a Veo clip by 7 seconds at 720p. Aspect auto, 16:9, or 9:16. "
+                "$0.40/s with audio, $0.20/s with audio off. Returns the extended video."
+            ),
+            video_field="video_url",
+            supports_audio=True,
+            duration_as_int=False,
+            duration_choices=("7s",),
+            default_duration="7s",
+            aspect_choices=("auto", "16:9", "9:16"),
+            default_aspect="auto",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="veo 3.1 fast extend",
+            label="Veo 3.1 Fast · Extend",
+            mode="extend",
+            endpoint="fal-ai/veo3.1/fast/extend-video",
+            cost_estimate_usd=1.05,
+            cost_per_second=0.15,
+            cost_per_second_audio_off=0.10,
+            notes=(
+                "Faster Veo extend. Same 7 seconds at 720p. "
+                "$0.15/s with audio, $0.10/s with audio off."
+            ),
+            video_field="video_url",
+            supports_audio=True,
+            duration_as_int=False,
+            duration_choices=("7s",),
+            default_duration="7s",
+            aspect_choices=("auto", "16:9", "9:16"),
+            default_aspect="auto",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="gemini omni 1.2 extend",
+            label="Gemini Omni Flash 1.2 · Extend",
+            mode="extend",
+            endpoint="google/gemini-omni-flash/v1.2/extend",
+            cost_estimate_usd=0.655,
+            notes=(
+                "Adds 3–10 seconds after a clip. The model looks at the last 10 seconds. "
+                "The file is the new segment. Join with source stitches it onto the clip. "
+                "$0.0273/s at 360p, $0.0819/s at 720p, $0.1229/s at 1080p, $0.2457/s at 4K. "
+                "The source clip is not billed. A normal prompt adds a fraction of a cent in input tokens."
+            ),
+            video_field="video_url",
+            omit_aspect_ratio=True,
+            returns_new_segment=True,
+            duration_choices=tuple(str(i) for i in range(3, 11)),
+            default_duration="8",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=GEMINI_RES,
+            default_resolution="720p",
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="happy wan prime extend",
+            label="Happy Wan Prime · Extend",
+            mode="extend",
+            endpoint="alibaba/happy-wan/prime/extend-video",
+            cost_estimate_usd=1.40,
+            notes=(
+                "Returns only the new segment. Join with source stitches it onto the clip. "
+                "New seconds: $0.068/s at 480p, $0.14/s at 720p, $0.28/s at 1080p. "
+                "The source is also billed: $0.0408/s, $0.084/s, or $0.168/s at those sizes. "
+                "A 10s source plus 5s at 1080p is $3.08."
             ),
             video_field="video_url",
             omit_aspect_ratio=True,
             supports_audio=True,
-            duration_choices=HAPPY_DUR,
+            returns_new_segment=True,
+            input_cost_per_second_by_resolution={
+                "480p": 0.0408,
+                "720p": 0.084,
+                "1080p": 0.168,
+            },
+            duration_choices=("5", "8", "10", "15"),
             default_duration="5",
             aspect_choices=(),
             default_aspect="",
@@ -1258,23 +1372,98 @@ def install_vision_models(
     put(
         extend,
         vid(
-            key="gemini omni 1.2 extend",
-            label="Gemini Omni Flash 1.2 · Extend",
+            key="happy wan us prime extend",
+            label="Happy Wan US Prime · Extend",
             mode="extend",
-            endpoint="google/gemini-omni-flash/v1.2/extend",
-            cost_estimate_usd=0.50,
+            endpoint="alibaba/happy-wan/us/prime/extend-video",
+            cost_estimate_usd=1.40,
             notes=(
-                "Adds 3–10 seconds after a clip. The model looks at the last 10 seconds of the source. "
-                "No aspect field. Resolution 360p–4k."
+                "US route. Same prices as Happy Wan Prime. "
+                "Returns only the new segment. Join with source stitches it onto the clip. "
+                "The source clip is billed at $0.0408/s, $0.084/s, or $0.168/s "
+                "for 480p, 720p, and 1080p."
             ),
             video_field="video_url",
             omit_aspect_ratio=True,
-            duration_choices=("4", "6", "8", "10"),
-            default_duration="8",
+            supports_audio=True,
+            returns_new_segment=True,
+            input_cost_per_second_by_resolution={
+                "480p": 0.0408,
+                "720p": 0.084,
+                "1080p": 0.168,
+            },
+            duration_choices=("5", "8", "10", "15"),
+            default_duration="5",
             aspect_choices=(),
             default_aspect="",
-            resolution_choices=GEMINI_RES,
+            resolution_choices=HAPPY_RES,
+            default_resolution="1080p",
+            native_stereo_audio=True,
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="pixverse v6 extend",
+            label="PixVerse V6 · Extend",
+            mode="extend",
+            endpoint="fal-ai/pixverse/v6/extend",
+            cost_estimate_usd=0.225,
+            cost_per_second=0.045,
+            cost_per_second_by_resolution={
+                "360p": 0.025,
+                "540p": 0.035,
+                "720p": 0.045,
+                "1080p": 0.090,
+            },
+            cost_per_second_audio_on_by_resolution={
+                "360p": 0.035,
+                "540p": 0.045,
+                "720p": 0.060,
+                "1080p": 0.115,
+            },
+            notes=(
+                "Adds 1–15 seconds. Audio is off unless you turn it on. "
+                "Without audio: $0.025/s at 360p, $0.035 at 540p, $0.045 at 720p, $0.090 at 1080p. "
+                "With audio: $0.035, $0.045, $0.060, and $0.115. Returns the extended video."
+            ),
+            video_field="video_url",
+            supports_audio=True,
+            default_generate_audio=False,
+            supports_negative=True,
+            duration_choices=("5", "8", "10", "15"),
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=("360p", "540p", "720p", "1080p"),
             default_resolution="720p",
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="ltx 2.3 extend",
+            label="LTX 2.3 Quality · Extend",
+            mode="extend",
+            endpoint="fal-ai/ltx-2.3-quality/extend-video",
+            cost_estimate_usd=0.32,
+            notes=(
+                "Continues a clip and returns it already stitched, with the source scaled into the result. "
+                "The length you pick is the new seconds. Fal also bills about one second of overlap. "
+                "$0.0024075 per megapixel of that extension, rounded up. The source itself is not billed. "
+                "A 5s addition at 720p is about $0.32."
+            ),
+            video_field="video_url",
+            supports_audio=True,
+            duration_param="",
+            duration_choices=("4", "5", "6", "8"),
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=("auto",),
+            default_resolution="auto",
         ),
     )
 
