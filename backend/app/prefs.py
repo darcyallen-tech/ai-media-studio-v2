@@ -44,6 +44,8 @@ def _defaults() -> dict[str, Any]:
         "edge_style": DEFAULT_EDGE_STYLE,
         "v1_root": "",
         "resolve_inbox": "",
+        "enhance_model": "",
+        "enhance_model_custom": "",
     }
 
 
@@ -69,6 +71,8 @@ def load_prefs() -> dict[str, Any]:
         "edge_style": _edge(raw.get("edge_style")),
         "v1_root": str(raw.get("v1_root") or "").strip(),
         "resolve_inbox": str(raw.get("resolve_inbox") or "").strip(),
+        "enhance_model": str(raw.get("enhance_model") or "").strip(),
+        "enhance_model_custom": str(raw.get("enhance_model_custom") or "").strip(),
     }
 
 
@@ -80,6 +84,8 @@ def save_prefs(
     edge_style: str | None = None,
     v1_root: str | None = None,
     resolve_inbox: str | None = None,
+    enhance_model: str | None = None,
+    enhance_model_custom: str | None = None,
 ) -> dict[str, Any]:
     current = load_prefs()
     if retention_days is not None:
@@ -94,6 +100,10 @@ def save_prefs(
         current["v1_root"] = str(v1_root).strip()
     if resolve_inbox is not None:
         current["resolve_inbox"] = str(resolve_inbox).strip()
+    if enhance_model is not None:
+        current["enhance_model"] = str(enhance_model).strip()
+    if enhance_model_custom is not None:
+        current["enhance_model_custom"] = str(enhance_model_custom).strip()
     # Old preference files may still contain comfy_url / use_local_comfy_music.
     current.pop("comfy_url", None)
     current.pop("use_local_comfy_music", None)

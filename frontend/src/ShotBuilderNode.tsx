@@ -4,7 +4,7 @@ import NodeClose from "./NodeClose";
 import { readJson } from "./http";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import type { ShotBuilderNodeData } from "./types";
 
 export type ShotBuilderFlowNode = Node<ShotBuilderNodeData, "shot-builder">;
@@ -116,7 +116,7 @@ export default function ShotBuilderNode({
   const [applying, setApplying] = useState(false);
   const [enhancing, setEnhancing] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
 
   const showWho = beat !== "Hold";
   const whoOptional = beat === "Establish" || beat === "Insert / Detail";
@@ -674,7 +674,7 @@ export default function ShotBuilderNode({
           <CreativeEnhanceToggle
             checked={creativeEnhance}
             onChange={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
           />
         </div>
         {error ? (

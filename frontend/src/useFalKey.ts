@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 
-/** True when Settings has an xAI key (Enhance). Polls /health. */
-export function useXaiKey(): boolean {
-  const [hasXai, setHasXai] = useState(false);
+/** True when Settings has a Fal key. Enhance and generation both use it. */
+export function useFalKey(): boolean {
+  const [hasFal, setHasFal] = useState(false);
   useEffect(() => {
     const ac = new AbortController();
     const load = () => {
       fetch("/health", { signal: ac.signal })
         .then((res) => (res.ok ? res.json() : null))
-        .then((body: { keys?: { xai?: boolean } } | null) => {
-          if (body) setHasXai(Boolean(body.keys?.xai));
+        .then((body: { keys?: { fal?: boolean } } | null) => {
+          if (body) setHasFal(Boolean(body.keys?.fal));
         })
         .catch(() => undefined);
     };
@@ -20,5 +20,5 @@ export function useXaiKey(): boolean {
       window.clearInterval(id);
     };
   }, []);
-  return hasXai;
+  return hasFal;
 }

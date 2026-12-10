@@ -5,7 +5,7 @@ import { peekLibraryDrag, slotAccepts, slotNeedLabel } from "./libraryDrag";
 import { toast } from "./toast";
 import { readJson } from "./http";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import {
   CAMERA_EASES,
   CAMERA_MOVES,
@@ -26,7 +26,7 @@ export default function ShotNode({ id, data }: NodeProps<ShotFlowNode>) {
   const [hover, setHover] = useState<"ok" | "bad" | null>(null);
   const [enhancing, setEnhancing] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const staticMove = data.move === "Static";
   const still = data.still;
 
@@ -172,7 +172,7 @@ export default function ShotNode({ id, data }: NodeProps<ShotFlowNode>) {
           <CreativeEnhanceToggle
             checked={creativeEnhance}
             onChange={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
           />
         </div>
         <label className="builder-field">

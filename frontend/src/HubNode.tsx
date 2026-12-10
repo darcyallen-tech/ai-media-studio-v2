@@ -4,7 +4,7 @@ import NodeClose from "./NodeClose";
 import { readJson } from "./http";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
-import { useXaiKey } from "./useXaiKey";
+import { useFalKey } from "./useFalKey";
 import type { HubNodeData } from "./types";
 
 export type HubFlowNode = Node<HubNodeData, "hub">;
@@ -12,7 +12,7 @@ export type HubFlowNode = Node<HubNodeData, "hub">;
 export default function HubNode({ data }: NodeProps<HubFlowNode>) {
   const [enhancing, setEnhancing] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
-  const hasXai = useXaiKey();
+  const hasFal = useFalKey();
   const [error, setError] = useState<string | null>(null);
   const assets = data.assets ?? [];
   const canEnhance = Boolean(data.notes.trim()) && !enhancing;
@@ -125,7 +125,7 @@ export default function HubNode({ data }: NodeProps<HubFlowNode>) {
           <CreativeEnhanceToggle
             checked={creativeEnhance}
             onChange={setCreativeEnhance}
-            hasXai={hasXai}
+            hasFal={hasFal}
           />
         </div>
         <p className="field-label">Attached assets</p>
