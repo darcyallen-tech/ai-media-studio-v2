@@ -7,6 +7,7 @@ import { openLightbox } from "./lightbox";
 import { peekLibraryDrag, slotAccepts, slotNeedLabel } from "./libraryDrag";
 import { filesFromDataTransfer, isOsFileDrag } from "./osImport";
 import { readJson } from "./http";
+import { attachToSlot } from "./slotAttach";
 import { toast } from "./toast";
 import {
   hasLibraryPayload,
@@ -59,7 +60,15 @@ export default function SourceNode({ id, data }: NodeProps<SourceFlowNode>) {
         toast(text, true);
         return;
       }
-      data.onAttach(match);
+      // Node data callbacks are filled in later by an effect, so a card that
+      // was just added still has a no-op onAttach. Uploads and Library drops
+      // attach by slot id; do that here too.
+      if (!attachToSlot(id, match)) {
+        const text = "Saved to the Library, but this card didn't take it.";
+        setPullNote({ text, error: true });
+        toast(text, true);
+        return;
+      }
       const extra =
         items.length > 1
           ? ` ${items.length - 1} more ${items.length === 2 ? "clip is" : "clips are"} in the Library.`

@@ -403,8 +403,10 @@ def _item_name(item: Any) -> str:
 
 
 def _safe_stem(name: str) -> str:
-    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", name)
-    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    # Drop-frame timecode uses ';'. Keep the library filename URL-safe so
+    # /library/file?rel=... survives query parsing and the card can load it.
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", name)
+    cleaned = cleaned.strip(" .-_")
     return (cleaned or "resolve")[:48]
 
 

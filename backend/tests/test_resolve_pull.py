@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -16,6 +17,7 @@ from app.resolve_adapter import (  # noqa: E402
     open_resolve,
 )
 from app.resolve_export import send_file_to_resolve  # noqa: E402
+from app.library import resolve_library_file  # noqa: E402
 from app.resolve_pull import (  # noqa: E402
     ffmpeg_trim_args,
     plan_source_trim,
@@ -554,6 +556,52 @@ class ResolvePullTests(unittest.TestCase):
             self.assertEqual(result.items[0]["kind"], "image")
             self.assertFalse(result.items[0]["resolve"]["trimmed"])
             self.assertIn("still", result.message.lower())
+
+    def test_drop_frame_playhead_still_is_an_attachable_library_image(self):
+        """The card attaches whatever this returns, the same way as an upload."""
+        with tempfile.TemporaryDirectory() as tmp:
+            uploads = Path(tmp) / "uploads"
+            resolve, _project, timeline, _pool = _session()
+            timeline.tc = "01:28:22;14"
+            timeline.start = 0
+            timeline.fps = "24"
+            timeline.current_item = FakeTimelineItem(
+                name="Hero",
+                uid="hero",
+                record=100,
+                track=1,
+                pool=FakePoolItem({"File Path": "unused.mov"}),
+            )
+            with (
+                patch("app.resolve_pull.UPLOADS_DIR", uploads),
+                patch("app.library.UPLOADS_DIR", uploads),
+            ):
+                result = pull_from_resolve("frame", resolve=resolve)
+                self.assertTrue(result.ok, result.message)
+                self.assertIn("01:28:22;14", result.message)
+                item = result.items[0]
+                self.assertEqual(item["kind"], "image")
+                self.assertEqual(item["source"], "uploads")
+                self.assertTrue(item["path"])
+                self.assertTrue(item["url"].startswith("/library/file?"))
+                self.assertTrue(item["thumb_url"].startswith("/library/thumb?"))
+                self.assertNotIn(";", item["name"])
+                self.assertTrue(item["name"].lower().endswith(".png"))
+                rel = parse_qs(urlparse(item["url"]).query)["rel"][0]
+                self.assertNotIn(";", rel)
+                self.assertTrue(rel.startswith("resolve/"))
+                stored = resolve_library_file("uploads", rel)
+                self.assertTrue(stored.is_file())
+                self.assertEqual(stored.read_bytes()[:4], b"\x89PNG")
+                self.assertEqual(Path(item["path"]).resolve(), stored.resolve())
+
+    def test_source_card_pull_uses_the_upload_slot_path(self):
+        root = Path(__file__).resolve().parents[2] / "frontend" / "src"
+        source = (root / "SourceNode.tsx").read_text(encoding="utf-8")
+        app = (root / "App.tsx").read_text(encoding="utf-8")
+        self.assertIn("attachToSlot(id, match)", source)
+        self.assertNotIn("data.onAttach(match)", source)
+        self.assertIn("bindSlotAttach(tryAttachSlot)", app)
 
     def test_playhead_frame_export_offset(self):
         with tempfile.TemporaryDirectory() as tmp:
