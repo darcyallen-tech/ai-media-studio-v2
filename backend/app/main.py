@@ -128,6 +128,7 @@ from app.director import apply_director, list_director_fields  # noqa: E402
 from app.storyboard import list_storyboard_models  # noqa: E402
 from app.shot_builder import apply_shot_builder, list_shot_builder_fields  # noqa: E402
 from app.resolve_export import send_file_to_resolve  # noqa: E402
+from app.resolve_pull import pull_from_resolve  # noqa: E402
 from app.billing import (  # noqa: E402
     dashboard_urls,
     fetch_fal_balance,
@@ -244,6 +245,16 @@ class ResolveSendIn(BaseModel):
     model: str | None = None
     cost: str | None = None
     clip_name: str | None = None
+    prompt: str | None = None
+    destination: str | None = None
+    source_frame: int | None = None
+    source_track: int | None = None
+    source_clip_id: str | None = None
+    source_clip_name: str | None = None
+
+
+class ResolvePullIn(BaseModel):
+    mode: str = "selection"
 
 
 class SongNameIn(BaseModel):
@@ -2041,6 +2052,14 @@ def resolve_status() -> dict[str, Any]:
     return {"ok": True, **inbox_status()}
 
 
+@app.post("/resolve/pull")
+def resolve_pull(body: ResolvePullIn) -> dict[str, Any]:
+    mode = (body.mode or "").strip().lower()
+    if mode not in ("selection", "frame"):
+        raise HTTPException(status_code=400, detail="mode must be selection or frame")
+    return pull_from_resolve(mode).as_dict()
+
+
 @app.post("/resolve/send")
 def resolve_send(body: ResolveSendIn) -> dict[str, Any]:
     raw = (body.path or "").strip()
@@ -2051,12 +2070,21 @@ def resolve_send(body: ResolveSendIn) -> dict[str, Any]:
     kind = (body.type or "").strip().lower() or kind_for(Path(raw))
     if kind not in ("image", "video", "audio"):
         raise HTTPException(status_code=400, detail="type must be image, video, or audio")
+    destination = (body.destination or "").strip().lower() or None
+    if destination not in (None, "pool", "timeline"):
+        raise HTTPException(status_code=400, detail="destination must be pool or timeline")
     result = send_file_to_resolve(
         raw,
         job_name=body.job_name,
         model=body.model,
         cost=body.cost,
         clip_name=body.clip_name,
+        prompt=body.prompt,
+        destination=destination,
+        source_frame=body.source_frame,
+        source_track=body.source_track,
+        source_clip_id=body.source_clip_id,
+        source_clip_name=body.source_clip_name,
     )
     if result.fallback_folder and not result.ok:
         try:
@@ -2074,6 +2102,8 @@ def resolve_send(body: ResolveSendIn) -> dict[str, Any]:
         "fallback_folder": result.fallback_folder,
         "notes": result.notes,
         "type": kind,
+        "code": result.code,
+        "destination": destination or "legacy",
     }
 
 

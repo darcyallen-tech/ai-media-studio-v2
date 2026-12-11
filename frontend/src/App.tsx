@@ -113,6 +113,7 @@ import {
   type RefCatalogEntry,
   type RefNodeData,
   type RefSlotState,
+  type ResolveLink,
   type ResultNodeData,
   type ShotBuilderNodeData,
   type ShotNodeData,
@@ -952,8 +953,16 @@ function StudioCanvas() {
   );
 
   const spawnResult = useCallback(
-    (result: GenerateResponse, job?: { source?: LibraryItem | null; songName?: string }) => {
+    (
+      result: GenerateResponse,
+      job?: {
+        source?: LibraryItem | null;
+        songName?: string;
+        resolve?: ResolveLink | null;
+      },
+    ) => {
       const compareSource = stillItem(job?.source);
+      const resolveLink = job?.resolve ?? job?.source?.resolve ?? null;
       const mapped = itemFromResult(result);
       const compareId = compareIdFor(RESULT_ID);
       setNodes((current) => {
@@ -984,6 +993,7 @@ function StudioCanvas() {
           data: {
             result,
             compareSource,
+            resolveLink,
             songName,
             onSongName: (name) => persistSongNameRef.current(RESULT_ID, name),
             getStyle: () => String(promptDraftRef.current.prompt || ""),
@@ -1271,8 +1281,10 @@ function StudioCanvas() {
       setNodes((current) => {
         const parent = current.find((n) => n.id === fromId);
         let compareSource: LibraryItem | null = null;
+        let resolveLink: ResolveLink | null = null;
         if (parent?.type === "result") {
           compareSource = stillItem(parent.data.compareSource);
+          resolveLink = parent.data.resolveLink ?? null;
         }
         if (!compareSource) {
           compareSource = stillItem(toolCompareSourceRef.current[fromId]);
@@ -1289,6 +1301,7 @@ function StudioCanvas() {
           data: {
             result,
             compareSource,
+            resolveLink,
             onClose: () => closeNode(resultId),
             onTool: () => undefined,
           },

@@ -585,6 +585,23 @@
   width: 240px;
 }
 
+.source-pull {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.source-pull-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.source-pull-row .ghost {
+  padding: 5px 8px;
+  font-size: 0.75rem;
+}
+
 .ref-node {
   width: 260px;
 }
