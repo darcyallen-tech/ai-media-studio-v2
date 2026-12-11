@@ -33,6 +33,7 @@ import CompareNode from "./CompareNode";
 import MaskNode from "./MaskNode";
 import ResultNode from "./ResultNode";
 import SourceNode from "./SourceNode";
+import { attachToSlot, bindSlotAttach } from "./slotAttach";
 import ToolNode from "./ToolNode";
 import { isAudioPath, isVideoPath } from "./media";
 import {
@@ -1418,7 +1419,9 @@ function StudioCanvas() {
             item: null,
             onClear: () => undefined,
             onOpenLibrary: () => openLibrary(),
-            onAttach: () => undefined,
+            onAttach: (item) => {
+              attachToSlot(id, item);
+            },
             onOsFiles: () => undefined,
             onClose: () => closeNode(id),
           },
@@ -2914,6 +2917,7 @@ function StudioCanvas() {
       sourceItem,
     ],
   );
+  bindSlotAttach(tryAttachSlot);
 
   const attachMedia = useCallback(
     (item: LibraryItem) => {
