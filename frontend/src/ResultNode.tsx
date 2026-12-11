@@ -1229,6 +1229,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
             type="button"
             className="ghost nodrag"
             disabled={!copyPath}
+            title="Import into the AI Media Studio bin. Does not place it on the timeline."
             onClick={() =>
               void sendToResolve(copyPath, {
                 type: isAudioPath(copyPath)
@@ -1236,12 +1237,46 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
                   : isVideoPath(copyPath)
                     ? "video"
                     : "image",
+                model: result.model,
                 cost: result.cost,
                 clip_name: songLabel || undefined,
+                prompt: (result.prompt || data.prompt || "").trim() || undefined,
+                destination: "pool",
               })
             }
           >
-            Send to Resolve
+            Resolve Media Pool
+          </button>
+          <button
+            type="button"
+            className="ghost nodrag"
+            disabled={!copyPath}
+            title={
+              data.resolveLink?.record_frame != null
+                ? "Place at the source clip on the track above it, with a marker for the model, prompt, and source clip. Also adds it to the AI Media Studio bin."
+                : "No source clip position is saved, so this places at the playhead on a track above. Also adds it to the AI Media Studio bin."
+            }
+            onClick={() => {
+              const link = data.resolveLink;
+              void sendToResolve(copyPath, {
+                type: isAudioPath(copyPath)
+                  ? "audio"
+                  : isVideoPath(copyPath)
+                    ? "video"
+                    : "image",
+                model: result.model,
+                cost: result.cost,
+                clip_name: songLabel || undefined,
+                prompt: (result.prompt || data.prompt || "").trim() || undefined,
+                destination: "timeline",
+                source_frame: link?.record_frame ?? undefined,
+                source_track: link?.track_index ?? undefined,
+                source_clip_id: link?.clip_id || undefined,
+                source_clip_name: link?.clip_name || undefined,
+              });
+            }}
+          >
+            Resolve Timeline
           </button>
         </div>
       </div>
