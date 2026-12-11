@@ -86,6 +86,18 @@ export type GenerateResponse = {
   abc_path?: string;
 };
 
+export type ResolveLink = {
+  clip_id?: string;
+  clip_name?: string;
+  record_frame?: number | null;
+  track_index?: number | null;
+  track_type?: string;
+  timeline?: string;
+  trimmed?: boolean;
+  fallback?: string | null;
+  note?: string;
+};
+
 export type LibraryItem = {
   id: string;
   name: string;
@@ -102,6 +114,7 @@ export type LibraryItem = {
   model?: string;
   pinned?: boolean;
   song_name?: string;
+  resolve?: ResolveLink | null;
 };
 
 export type LibraryBucket = {
@@ -193,7 +206,11 @@ export type PromptCanvasDraft = {
 export type PromptNodeData = {
   onGenerated: (
     result: GenerateResponse,
-    job?: { source?: LibraryItem | null; songName?: string },
+    job?: {
+      source?: LibraryItem | null;
+      songName?: string;
+      resolve?: ResolveLink | null;
+    },
   ) => void;
   getSongName?: () => string;
   onAddSource: () => void;
@@ -413,6 +430,7 @@ export type ResultNodeData = {
   onDraftEnhance?: (result: GenerateResponse) => void;
   compareSource?: LibraryItem | null;
   onCompareSource?: () => void;
+  resolveLink?: ResolveLink | null;
 };
 
 export type CompareNodeData = {
