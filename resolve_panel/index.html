@@ -114,7 +114,13 @@
         </section>
 
         <section class="col results">
-          <h2>Results <em id="result-count"></em></h2>
+          <div class="result-head">
+            <h2>Results <em id="result-count"></em></h2>
+            <div class="scope">
+              <button id="scope-session" type="button" class="on">Session</button>
+              <button id="scope-library" type="button">Library</button>
+            </div>
+          </div>
           <div id="result-grid" class="grid"></div>
           <p id="result-name">Select a result</p>
           <div class="actions">
@@ -126,6 +132,7 @@
         </section>
       </div>
     </div>
+    <script src="lib/results.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

@@ -129,6 +129,11 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
 .thumbs { grid-template-columns: 1fr 1fr 42px; }
 .grid { grid-template-columns: repeat(3, 1fr); overflow: auto; }
 
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.scope { display: flex; gap: 4px; }
+.scope button { border: 1px solid var(--line); background: transparent; border-radius: 6px; padding: 2px 8px; color: var(--muted); }
+.scope button.on { border-color: var(--orange); color: white; }
+
 .card {
   position: relative;
   height: 72px;
@@ -143,13 +148,37 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
 .card.selected, .card.on { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
 .card.empty { display: grid; place-items: end start; }
 .card.add { font-size: 22px; color: var(--muted); }
+.card img.thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .card-label, .timecode {
   position: absolute;
   left: 6px;
+  right: 6px;
   bottom: 4px;
   font-size: 11px;
   color: white;
   text-shadow: 0 1px 2px #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card.audio, .card.video-fallback {
+  display: flex;
+  align-items: flex-end;
+  background: #2c2c2c;
+}
+.card .mark-icon {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #f2f2f2;
 }
 .kind-tag {
   position: absolute;

@@ -17,6 +17,10 @@ const ui = {
   clip: null,
   used: null,
   results: [],
+  freshItems: [],
+  libraryItems: [],
+  scope: "session",
+  sessionStart: Date.now(),
   selected: null,
   generating: false,
   newCount: 0,
@@ -58,6 +62,10 @@ function paintStatus(status) {
   const resolve = status.resolve || {};
   ui.connected = !!aims.ok;
   ui.base = aims.ok ? `http://127.0.0.1:${aims.port}` : "";
+  if (aims.started_at) {
+    const parsed = Date.parse(aims.started_at);
+    if (Number.isFinite(parsed)) ui.sessionStart = parsed;
+  }
   $("aims-dot").className = "dot" + (aims.ok ? (aims.warning ? " warn" : " ok") : "");
   $("aims-label").textContent = aims.ok ? `AIMS :${aims.port}` : "AIMS offline";
   $("resolve-dot").className = "dot" + (resolve.inside ? " ok" : "");
@@ -134,24 +142,86 @@ function paintModels() {
   paintModelFields();
 }
 
+function resultsApi() {
+  return window.aimsResults;
+}
+
+function thumbSrc(item) {
+  if (!item) return "";
+  if (item.thumb) return item.thumb;
+  const raw = item.thumb_url || ((item.kind === "image" || item.kind === "svg") && item.url) || "";
+  if (!raw) return "";
+  if (raw.indexOf("data:") === 0 || raw.indexOf("http") === 0) return raw;
+  if (raw.indexOf("/") === 0 && ui.base) return ui.base + raw;
+  return "";
+}
+
+function displayName(item) {
+  const api = resultsApi();
+  if (item && item.song_name) return item.song_name;
+  if (api) return api.shortName(item && (item.filename || item.name));
+  return (item && item.name) || "result";
+}
+
+function showResults(selectPath) {
+  const api = resultsApi();
+  const sessionOnly = ui.scope !== "library";
+  ui.results = api
+    ? api.mergeResults(ui.freshItems, ui.libraryItems, {
+        sessionOnly,
+        sessionStartMs: ui.sessionStart,
+        limit: sessionOnly ? 24 : 48,
+      })
+    : ui.libraryItems;
+  if (selectPath && api) {
+    const key = api.pathKey(selectPath);
+    ui.selected = ui.results.find((row) => api.pathKey(row.path) === key) || null;
+  } else if (ui.selected && api) {
+    const key = api.pathKey(ui.selected.path);
+    ui.selected = ui.results.find((row) => api.pathKey(row.path) === key) || null;
+  }
+  paintResults();
+}
+
 function paintResults() {
   const grid = $("result-grid");
   grid.innerHTML = "";
-  $("result-count").textContent = ui.results.length ? `${ui.results.length} this session` : "";
+  const noun = ui.scope === "library" ? "in the library" : "this session";
+  $("result-count").textContent = ui.results.length ? `${ui.results.length} ${noun}` : ui.scope === "library" ? "library is empty" : "none this session";
+  $("scope-session").classList.toggle("on", ui.scope !== "library");
+  $("scope-library").classList.toggle("on", ui.scope === "library");
+  const api = resultsApi();
   ui.results.forEach((item) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "card" + (ui.selected && ui.selected.path === item.path ? " selected" : "");
-    const url = mediaUrl(item);
-    if (url) button.style.backgroundImage = `url("${url}")`;
-    button.innerHTML = `<span class="kind-tag">${(item.kind || "").toUpperCase()}</span><span class="card-label">${item.name || ""}</span>`;
+    const selected = ui.selected && api && api.pathKey(ui.selected.path) === api.pathKey(item.path);
+    const audio = item.kind === "audio";
+    const src = thumbSrc(item);
+    button.className = "card" + (selected ? " selected" : "") + (audio ? " audio" : "") + (!src && item.kind === "video" ? " video-fallback" : "");
+    if (src && !audio) {
+      const img = document.createElement("img");
+      img.className = "thumb";
+      img.alt = "";
+      img.src = src;
+      button.appendChild(img);
+    } else {
+      const mark = document.createElement("span");
+      mark.className = "mark-icon";
+      mark.textContent = audio ? "SFX" : item.kind === "video" ? "VIDEO" : (item.kind || "FILE").toUpperCase();
+      button.appendChild(mark);
+    }
+    const label = document.createElement("span");
+    label.className = "card-label";
+    label.textContent = displayName(item);
+    button.appendChild(label);
     button.addEventListener("click", () => {
       ui.selected = item;
-      $("result-name").textContent = item.name || item.path || "";
+      $("result-name").textContent = displayName(item);
       paintResults();
     });
     grid.appendChild(button);
   });
+  $("result-name").textContent = ui.selected ? displayName(ui.selected) : "Select a result";
   const locked = !ui.selected;
   ["to-pool", "to-timeline", "use-source", "open-app"].forEach((id) => {
     $(id).disabled = locked;
@@ -237,16 +307,11 @@ async function runEstimate() {
   $("cost").textContent = ui.cost;
 }
 
-async function refreshLibrary() {
+async function refreshLibrary(selectPath) {
   if (!ui.connected || !window.aims) return;
   const pack = await window.aims.library();
-  const items = (pack && pack.items) || [];
-  const known = new Set(ui.results.map((row) => row.path));
-  items.forEach((item) => {
-    if (item.path && !known.has(item.path)) ui.results.unshift(item);
-  });
-  ui.results = ui.results.slice(0, 24);
-  paintResults();
+  ui.libraryItems = (pack && pack.items) || [];
+  showResults(selectPath);
 }
 
 function sourceProblem() {
@@ -526,7 +591,16 @@ $("generate").addEventListener("click", async () => {
   }
   setLog((result && (result.error || result.message || result.status)) || (result && result.ok ? "Done." : "Generate failed."));
   if (document.body.classList.contains("layout-min") && result && result.ok) ui.newCount += 1;
-  await refreshLibrary();
+  let selectPath = "";
+  if (result && result.ok && window.aimsResults) {
+    const cards = window.aimsResults.cardsFromGenerate(result);
+    if (cards.length) {
+      ui.freshItems = cards.concat(ui.freshItems);
+      selectPath = cards[0].path;
+      showResults(selectPath);
+    }
+  }
+  await refreshLibrary(selectPath);
   paintGenerate();
 });
 $("pull-clip").addEventListener("click", () => pull("selection"));
@@ -576,6 +650,14 @@ $("badge-restore").addEventListener("click", async () => {
   paintGenerate();
 });
 $("close").addEventListener("click", () => window.aims.close());
+$("scope-session").addEventListener("click", () => {
+  ui.scope = "session";
+  showResults();
+});
+$("scope-library").addEventListener("click", () => {
+  ui.scope = "library";
+  showResults();
+});
 
 async function send(destination) {
   if (!ui.selected) return;

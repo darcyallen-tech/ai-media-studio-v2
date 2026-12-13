@@ -49,7 +49,7 @@ You do not need Node.js for these steps.
 - Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab.
 - A model list and a cost, from the same catalog the full app uses.
 - **Generate**, which turns into a progress bar. Click it again to stop waiting.
-- Results as thumbnails. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
+- Results. **Session** shows files made since this studio was started, newest first. The one that just finished is selected, so **To Media Pool** sends that file. **Library** shows older files too. Pictures and video show a thumbnail. Audio shows a short name, not the long file name. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
 
 **Pin** keeps the panel above Resolve. **Layout** flips between the bottom bar and the right side. **–** shrinks it to the badge. The badge stays above other windows, shows a ring while a job is running, and a count of new results. Hover it for a small card. Click it, or **Restore panel**, to open the bar again. You can drag the badge.
 

@@ -64,6 +64,16 @@ class PortDecisionTests(unittest.TestCase):
         self.assertEqual((pid, name), (99, "Cursor"))
         self.assertIsNone(listener_from_ss(text, 18000)[0])
 
+    def test_health_names_this_panel_session(self):
+        from fastapi.testclient import TestClient
+        from app.main import app
+
+        body = TestClient(app).get("/health").json()
+        self.assertEqual(body["panel_api"], 1)
+        self.assertTrue(body.get("started_at"))
+        panel = TestClient(app).get("/panel/health").json()
+        self.assertEqual(panel["panel_api"], 1)
+
     def test_a_free_port_starts_there(self):
         port, warning = decide_listen_port(
             8000,

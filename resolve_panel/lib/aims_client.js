@@ -101,6 +101,7 @@ async function findAims(ports) {
           port,
           version: body.version ? String(body.version) : "",
           spend: body.session_spend || null,
+          started_at: body.started_at ? String(body.started_at) : "",
         });
         continue;
       }
@@ -118,11 +119,12 @@ async function findAims(ports) {
   if (!found.length) {
     return {
       ok: false,
-      port: null,
-      version: "",
-      ports: [],
-      warning: "",
-      spend: null,
+    port: null,
+    version: "",
+    ports: [],
+    warning: "",
+    spend: null,
+    started_at: "",
       message: stale.length ? staleStudioMessage(stale[0]) : sawOther ? WRONG_APP : NOT_RUNNING,
     };
   }
@@ -134,6 +136,7 @@ async function findAims(ports) {
     ok: true,
     port: primary.port,
     version: primary.version,
+    started_at: primary.started_at || "",
     ports: found.map((row) => row.port),
     warning,
     spend: primary.spend,

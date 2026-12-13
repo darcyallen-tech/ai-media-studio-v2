@@ -564,6 +564,7 @@ def health() -> dict[str, Any]:
         },
         "v1_root": str(v1) if v1 else None,
         "session_spend": session_total(_PROCESS_STARTED),
+        "started_at": _PROCESS_STARTED.isoformat(),
         "panel_api": 1,
     }
 

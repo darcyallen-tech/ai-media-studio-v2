@@ -434,7 +434,13 @@ app.whenReady().then(() => {
       if (response.status >= 400 || body.ok === false) {
         return { ok: false, error: body.error || body.detail || body.status || "Generate failed." };
       }
-      return { ok: true, message: body.status || "Done.", cost: body.cost || "", paths: body.local_paths || body.result_paths || [] };
+      return {
+        ok: true,
+        message: body.status || "Done.",
+        cost: body.cost || "",
+        local_paths: body.local_paths || [],
+        result_paths: body.result_paths || [],
+      };
     } catch (err) {
       activeRequest = null;
       if (err && (err.message === "timed out" || String(err.message || "").includes("socket"))) {
