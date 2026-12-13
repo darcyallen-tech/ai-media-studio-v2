@@ -62,7 +62,10 @@ def run_image_edit(
 ) -> ImageEditResult:
     """Full image-edit job."""
     prompt = (prompt or "").strip()
-    if not prompt:
+    early = resolve_image_edit_model(model_choice)
+    early_ep = (early.endpoint if early else "").lower()
+    prompt_optional = "layer-decomposition" in early_ep or "dense-perception" in early_ep
+    if not prompt and not prompt_optional:
         return ImageEditResult(ok=False, status="Generate: enter a prompt first.")
 
     paths = [Path(p) for p in image_paths if p]
@@ -205,8 +208,22 @@ def run_image_edit(
     if cost_usd is not None:
         notes.append(cost_str)
 
-    urls = extract_image_urls(result)
-    if not urls:
+    from app.fal.outputs import plan_output_files, save_planned_files
+
+    planned = plan_output_files(result)
+    urls = [] if planned is not None else extract_image_urls(result)
+    if planned is not None and not planned:
+        return ImageEditResult(
+            ok=False,
+            model_key=spec.key,
+            endpoint=spec.endpoint,
+            status="Generate: fal returned no SVG, layers, or perception map.",
+            notes=notes,
+            cost_estimate=cost_str if cost_usd is not None else "",
+            render_seconds=render_s,
+            metrics_line=metrics,
+        )
+    if planned is None and not urls:
         return ImageEditResult(
             ok=False,
             model_key=spec.key,
@@ -225,6 +242,12 @@ def run_image_edit(
     )
     saved: list[str] = []
 
+    if planned:
+        def _pull(url: str, dest: Path) -> None:
+            download_url(url, dest, on_progress=progress)
+
+        saved, save_errors = save_planned_files(planned, media_dir, stem, _pull)
+        notes.extend(save_errors)
     for i, url in enumerate(urls, start=1):
         ext = _extension_from_url_or_type(url)
         if arguments.get("output_format"):

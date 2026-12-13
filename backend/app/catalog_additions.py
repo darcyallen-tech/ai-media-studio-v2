@@ -508,14 +508,17 @@ def install_vision_models(
             endpoint="google/nano-banana-3/svg-layering",
             cost_estimate_usd=0.08,
             notes=(
-                "Builds layered SVG-style art from a prompt. Optional reference stills "
-                "are on All Fal models. Resolution 1K–8K."
+                "Builds a layered SVG from a prompt, plus a flat PNG preview. "
+                "Optional reference stills (up to 14) and thinking level are on this card. "
+                "Resolve gets the PNG preview — it cannot import the SVG. Resolution 1K–8K. "
+                "About $0.08 at 1K; 2K, 4K, and 8K cost more."
             ),
             aspect_choices=NANO3_ASPECTS,
             default_aspect="1:1",
             resolution_choices=NANO3_RES,
             default_resolution="1K",
-            extra_defaults={"safety_tolerance": "4"},
+            max_refs=14,
+            extra_defaults={"safety_tolerance": "4", "thinking_level": "medium"},
         ),
     )
 
@@ -1613,8 +1616,14 @@ def install_image_edits(models: dict[str, Any]) -> None:
             default_resolution="2K",
             max_resolution="8K",
             cost_per_image=0.10,
-            extra_defaults={"num_layers": 4},
-            notes="Splits one still into layers (default 4, fal allows 3–6). Change the count on All Fal models.",
+            resolution_cost_mult={"1K": 1.0, "2K": 1.55, "4K": 2.4, "8K": 4.0},
+            extra_defaults={"num_layers": 4, "thinking_level": "high"},
+            notes=(
+                "Splits one still into 3–6 aligned PNGs (layer 0 is the clean background). "
+                "Pick the count, optional per-layer notes, and thinking level on this card. "
+                "Aspect starts as the source photo's shape. About $0.10 at 1K; "
+                "2K, 4K, and 8K cost more. One request, not a charge per layer."
+            ),
         )
     )
     put(
@@ -1634,11 +1643,12 @@ def install_image_edits(models: dict[str, Any]) -> None:
             default_resolution="2K",
             max_resolution="8K",
             cost_per_image=0.08,
-            extra_defaults={"task": "metric_depth"},
+            resolution_cost_mult={"1K": 1.0, "2K": 1.55, "4K": 2.4, "8K": 4.0},
+            extra_defaults={"task": "metric_depth", "thinking_level": "high"},
             notes=(
-                "Depth, normals, or instance masks from one still. "
-                "This button runs metric depth. Switch the task on All Fal models "
-                "(metric_depth, surface_normals, instance_segmentation)."
+                "One PNG map from a still: metric depth, surface normals, or "
+                "instance segmentation. Pick the task on this card. "
+                "About $0.08 at 1K; 2K, 4K, and 8K cost more."
             ),
         )
     )

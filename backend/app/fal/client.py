@@ -905,7 +905,7 @@ def _extension_from_url_or_type(url: str, content_type: str | None = None) -> st
     path = urlparse(url).path
     suffix = Path(path).suffix.lower()
     if suffix in {
-        ".png", ".jpg", ".jpeg", ".webp", ".gif",
+        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg",
         ".mp4", ".mov", ".webm", ".m4v",
         ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".opus",
     }:

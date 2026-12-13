@@ -2067,7 +2067,25 @@ def resolve_send(body: ResolveSendIn) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="path is required")
     if not is_allowed_path(raw):
         raise HTTPException(status_code=403, detail="Path is outside library roots.")
+    svg_note = ""
+    if Path(raw).suffix.lower() == ".svg":
+        from app.fal.outputs import preview_png_beside_svg
+
+        preview = preview_png_beside_svg(raw)
+        if preview is None or not is_allowed_path(preview):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Resolve can't import an SVG. No PNG preview was saved next to this file."
+                ),
+            )
+        svg_note = (
+            f"Resolve can't import SVG. Sent the PNG preview ({preview.name}) instead."
+        )
+        raw = str(preview)
     kind = (body.type or "").strip().lower() or kind_for(Path(raw))
+    if kind == "svg":
+        kind = "image"
     if kind not in ("image", "video", "audio"):
         raise HTTPException(status_code=400, detail="type must be image, video, or audio")
     destination = (body.destination or "").strip().lower() or None
@@ -2092,9 +2110,12 @@ def resolve_send(body: ResolveSendIn) -> dict[str, Any]:
             result.message = (result.message or "") + " File revealed in Explorer."
         except Exception:
             pass
+    message = result.message or ""
+    if svg_note:
+        message = f"{svg_note} {message}".strip()
     return {
         "ok": result.ok,
-        "message": result.message,
+        "message": message,
         "bin_name": result.bin_name,
         "clips": result.clips,
         "placed_on_timeline": result.placed_on_timeline,
