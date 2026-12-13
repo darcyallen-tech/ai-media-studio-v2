@@ -724,6 +724,44 @@ def ltx23_outpaint_cost_usd(
     megapixels = (w * h * frames) / 1_000_000.0
     return megapixels * LTX23_OUTPAINT_USD_PER_MP
 
+
+def ltx23_extend_num_frames(
+    new_seconds: float | None = None,
+    *,
+    fps: float = 24.0,
+    context_frames: int = 25,
+) -> int:
+    """Frames fal bills for an LTX extend: new seconds plus the context overlap, on the 8k+1 grid."""
+    try:
+        secs = float(new_seconds if new_seconds is not None else 5.0)
+    except (TypeError, ValueError):
+        secs = 5.0
+    secs = max(0.5, secs)
+    raw = int(round(secs * float(fps or 24.0) + int(context_frames)))
+    step = max(1, (raw - 1) // 8)
+    frames = 8 * step + 1
+    return max(9, min(481, frames))
+
+
+def ltx23_extend_cost_usd(
+    new_seconds: float | None = None,
+    resolution: str | None = None,
+) -> float:
+    """
+    LTX 2.3 extend: $0.0024075 per megapixel of the extension, rounded up
+    to a whole megapixel. The source clip is not billed. ``auto`` uses 720p.
+    """
+    import math
+
+    res = (resolution or "720p").strip().lower()
+    if res in ("", "auto", "default"):
+        res = "720p"
+    w, h = LTX23_OUTPAINT_CANVAS.get(res, LTX23_OUTPAINT_CANVAS["720p"])
+    frames = ltx23_extend_num_frames(new_seconds)
+    megapixels = (w * h * frames) / 1_000_000.0
+    billed = max(1, math.ceil(megapixels - 1e-9))
+    return billed * LTX23_OUTPAINT_USD_PER_MP
+
 # Google Gemini Omni Flash v1.1
 GEMINI_OMNI_ASPECTS: tuple[str, ...] = ("16:9", "9:16")
 GEMINI_OMNI_RESOLUTIONS: tuple[str, ...] = ("360p", "720p", "1080p", "4k")
@@ -2249,11 +2287,9 @@ VIDEO_MODELS: dict[str, VideoModelSpec] = {
         draft_endpoint="blackforestlabs/flux-3/extend-video/draft",
         enhance_endpoint="blackforestlabs/flux-3/draft-enhance",
         cost_per_second_draft=0.06,
+        hidden=True,
         notes=(
-            "FLUX 3 extend (BFL on fal) — continue an existing clip with prompt + native audio. "
-            "Source video + prompt. 5–20s or auto · 720p/1080p. "
-            "Optional Draft first → Enhance to full. "
-            "Est. $0.41/s @720p · $0.53/s @1080p (extend, not I2V) · draft ~$0.06/s."
+            "Moved to the Extend chip. Saved projects that name this row still open there."
         ),
     ),
     # --- MiniMax H3 (Hailuo-03) — multimodal T2V/I2V/omni reference ---
@@ -3466,7 +3502,7 @@ def build_edit_arguments(
             print(f"[generate] mask_url={args['mask_url']}", flush=True)
         elif mask_url and n_imgs > 1:
             notes.append("Fibo Edit 1.5: mask ignored when more than one reference is sent.")
-    elif "fibo-edit" in ep:
+    elif "fibo-2/edit" in ep or "fibo-edit" in ep:
         instr = (prompt or "").strip()
         args.pop("prompt", None)
         if instr:
@@ -3485,7 +3521,7 @@ def build_edit_arguments(
             args["mask_url"] = str(mask_url)
             notes.append("Fibo Edit: optional mask attached.")
             print(f"[generate] mask_url={args['mask_url']}", flush=True)
-    elif "blackforestlabs/flux-3/edit-image" in ep:
+    elif "flux-3/edit-image" in ep or "flux-3.1/edit-image" in ep or "flux-3.1/fast/edit-image" in ep:
         # Schema: prompt, image_urls, aspect_ratio (auto ok), resolution, safety, format.
         args.pop("strength", None)
         args.pop("num_images", None)
@@ -3509,6 +3545,26 @@ def build_edit_arguments(
         res = spec.clamp_resolution(str(res_in) if res_in else None)
         if res:
             args["resolution"] = res
+    elif any(
+        token in ep
+        for token in (
+            "nano-banana-3/upsample",
+            "nano-banana-3/segment",
+            "nano-banana-3/layer-decomposition",
+            "nano-banana-3/dense-perception",
+            "remove-background",
+        )
+    ):
+        args.pop("strength", None)
+        args.pop("num_images", None)
+        args.pop("negative_prompt", None)
+        args.pop("image_size", None)
+        if not str(args.get("prompt") or "").strip():
+            args.pop("prompt", None)
+        if "dense-perception" in ep:
+            args.setdefault("task", spec.extra_defaults.get("task") or "metric_depth")
+        if "layer-decomposition" in ep:
+            args.setdefault("num_layers", spec.extra_defaults.get("num_layers") or 4)
 
     return args, notes
 
@@ -4352,3 +4408,12 @@ def catalog_for_enhance() -> dict[str, dict]:
             "notes": spec.notes,
         }
     return out
+
+
+def _install_phase2_edits() -> None:
+    from app.catalog_additions import install_image_edits
+
+    install_image_edits(IMAGE_EDIT_MODELS)
+
+
+_install_phase2_edits()

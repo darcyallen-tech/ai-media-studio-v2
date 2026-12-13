@@ -124,6 +124,83 @@ def _proxy_path(src: Path, output_dir: str | Path | None, tag: str) -> Path:
     return _proxy_dir(output_dir) / f"{safe}_{fp}.mp4"
 
 
+def concat_source_and_segment(source: Path, segment: Path, dest: Path) -> None:
+    """Stitch a source clip and a new extend segment. Re-encodes so the codecs can differ."""
+    exe = _find_ffmpeg()
+    if not exe:
+        try:
+            import imageio_ffmpeg
+
+            exe = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            exe = None
+    if not exe:
+        raise RuntimeError("ffmpeg was not found, so the clip was not joined.")
+    width, height = 1280, 720
+    try:
+        import cv2
+
+        cap = cv2.VideoCapture(str(source))
+        try:
+            w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+            h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        finally:
+            cap.release()
+        if w >= 2 and h >= 2:
+            width, height = w - (w % 2), h - (h % 2)
+    except Exception:
+        pass
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    scale = (
+        f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30"
+    )
+    video_only = (
+        f"[0:v]{scale}[v0];[1:v]{scale}[v1];[v0][v1]concat=n=2:v=1:a=0[v]"
+    )
+    with_audio = (
+        f"[0:v]{scale}[v0];[1:v]{scale}[v1];"
+        "[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];"
+        "[1:a]aformat=sample_rates=48000:channel_layouts=stereo[a1];"
+        "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"
+    )
+    attempts = (
+        [
+            exe, "-y", "-i", str(source), "-i", str(segment),
+            "-filter_complex", with_audio,
+            "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+            "-movflags", "+faststart", str(dest),
+        ],
+        [
+            exe, "-y", "-i", str(source), "-i", str(segment),
+            "-filter_complex", video_only,
+            "-map", "[v]",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", str(dest),
+        ],
+    )
+    last_err = "ffmpeg could not join the clips."
+    for cmd in attempts:
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=180,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            last_err = "Joining the clips timed out."
+            continue
+        if proc.returncode == 0 and dest.is_file() and dest.stat().st_size > 0:
+            return
+        last_err = (proc.stderr or proc.stdout or last_err).strip()
+        if dest.exists():
+            dest.unlink(missing_ok=True)
+    raise RuntimeError(last_err[-400:] if last_err else "ffmpeg could not join the clips.")
+
+
 def _find_ffmpeg() -> str | None:
     found = shutil.which("ffmpeg")
     if found:

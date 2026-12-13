@@ -96,7 +96,12 @@ from app.frame_service import (  # noqa: E402
 from app.video_prep import prepare_frame_source  # noqa: E402
 from app.create import CreateResult, estimate_create_cost, generate  # noqa: E402
 from app.enhance import enhance_prompt_text  # noqa: E402
-from app.create_catalog import default_model_for, list_models_for_ui, resolve_model  # noqa: E402
+from app.create_catalog import (  # noqa: E402
+    default_model_for,
+    list_models_for_ui,
+    replacement_rows,
+    resolve_model,
+)
 from app.create_state import CreateParams, CreateSlots, CreateState  # noqa: E402
 from app.library import (  # noqa: E402
     delete_library_item,
@@ -275,6 +280,8 @@ class SettingsPrefsIn(BaseModel):
     edge_style: str | None = None
     v1_root: str | None = None
     resolve_inbox: str | None = None
+    enhance_model: str | None = None
+    enhance_model_custom: str | None = None
 
 
 class BuilderApplyIn(BaseModel):
@@ -428,8 +435,10 @@ def _error_message(result: CreateResult) -> str | None:
 def _audio_models(modality: str | None) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for category, registry in ui_audio_registries(modality).items():
+        from app.catalog_policy import is_superseded
+
         for spec in registry.values():
-            if getattr(spec, "hidden", False):
+            if getattr(spec, "hidden", False) or is_superseded(spec.endpoint):
                 continue
             toks, default_dur = duration_tokens(spec)
             voices = default_voices_for_model(spec) if spec.supports_voice else []
@@ -518,8 +527,8 @@ def health() -> dict[str, Any]:
         "output_dir": str(OUTPUT_DIR),
         "data_root": str(data_root()),
         "keys": {
-            "fal": bool(os.environ.get("FAL_KEY") or os.environ.get("FAL_API_KEY")),
-            "xai": bool(os.environ.get("XAI_API_KEY") or os.environ.get("XAI_KEY")),
+            "fal": bool(effective_fal_key()),
+            "xai": bool(effective_xai_key()),
         },
         "v1_root": str(v1) if v1 else None,
     }
@@ -546,6 +555,7 @@ def list_models_endpoint(
             "modality": modality,
             "default_id": default_id,
             "models": models,
+            "replacements": replacement_rows(),
         }
     if want_mode == "frame":
         models = frame_models_for_ui()
@@ -579,7 +589,129 @@ def list_models_endpoint(
         "modality": modality,
         "default_id": default.id if default else (entries[0].id if entries else None),
         "models": models,
+        "replacements": replacement_rows(),
     }
+
+
+class FalRunIn(BaseModel):
+    endpoint_id: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    files: dict[str, Any] = Field(default_factory=dict)
+    output_dir: str | None = None
+
+
+@app.get("/fal/models")
+def fal_models_list(
+    refresh: bool = Query(default=False),
+    q: str = Query(default=""),
+    category: str = Query(default=""),
+) -> dict[str, Any]:
+    from app.fal.client import FalClientError
+    from app.fal_catalog import load_model_list
+
+    try:
+        pack = load_model_list(refresh=refresh)
+    except FalClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    needle = q.strip().lower()
+    cat = category.strip().lower()
+    rows = []
+    for row in pack["models"]:
+        if cat and str(row.get("category") or "").lower() != cat:
+            continue
+        if needle:
+            blob = " ".join(
+                str(row.get(key) or "")
+                for key in ("endpoint_id", "name", "description", "category")
+            ).lower()
+            if needle not in blob:
+                continue
+        rows.append(row)
+    return {
+        "ok": True,
+        "count": pack["count"],
+        "matched": len(rows),
+        "categories": pack["categories"],
+        "fetched_at": pack["fetched_at"],
+        "refreshed": pack["refreshed"],
+        "models": rows[:80],
+    }
+
+
+@app.post("/fal/models/refresh")
+def fal_models_refresh() -> dict[str, Any]:
+    return fal_models_list(refresh=True, q="", category="")
+
+
+@app.get("/fal/models/schema")
+def fal_model_schema(
+    endpoint_id: str = Query(...),
+    refresh: bool = Query(default=False),
+) -> dict[str, Any]:
+    from app.fal.client import FalClientError
+    from app.fal_catalog import load_model_schema
+
+    try:
+        schema = load_model_schema(endpoint_id, refresh=refresh)
+    except FalClientError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True, **schema}
+
+
+@app.post("/fal/run")
+def fal_run(body: FalRunIn) -> dict[str, Any]:
+    from app.fal.client import FalClientError, FalConfigError
+    from app.fal_catalog import run_model
+
+    t0 = time.perf_counter()
+    try:
+        result = run_model(
+            body.endpoint_id,
+            body.arguments,
+            files=body.files,
+            output_dir=body.output_dir or OUTPUT_DIR,
+        )
+    except FalConfigError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FalClientError as exc:
+        return _payload(
+            ok=False,
+            result_paths=[],
+            cost="",
+            duration_sec=time.perf_counter() - t0,
+            error=str(exc),
+            extra={"model": body.endpoint_id, "endpoint": body.endpoint_id},
+        )
+    local_paths = list(result.get("paths") or [])
+    cost = str(result.get("cost") or "")
+    duration = float(result.get("duration_sec") or (time.perf_counter() - t0))
+    if local_paths:
+        record_generated(
+            local_paths,
+            cost=cost,
+            duration_sec=duration,
+            model=str(result.get("model") or body.endpoint_id),
+        )
+        _log_job_spend(
+            ok=True,
+            cost=cost,
+            model_id=body.endpoint_id,
+            job_kind="fal",
+        )
+    return _payload(
+        ok=True,
+        result_paths=_public_paths(local_paths),
+        cost=cost,
+        duration_sec=duration,
+        error=None,
+        extra={
+            "local_paths": local_paths,
+            "job_kind": "fal",
+            "model": result.get("model"),
+            "endpoint": result.get("endpoint"),
+            "notes": list(result.get("notes") or []),
+        },
+    )
 
 
 @app.get("/estimate")
@@ -673,9 +805,30 @@ def draft_enhance_endpoint(body: DraftEnhanceIn) -> dict[str, Any]:
     )
 
 
+@app.get("/enhance/models")
+def enhance_models() -> dict[str, Any]:
+    from app.enhance_models import (
+        ASSUMED_INPUT_TOKENS,
+        ASSUMED_OUTPUT_TOKENS,
+        active_enhance_model,
+        enhance_models_for_ui,
+    )
+
+    model_id, label = active_enhance_model()
+    return {
+        "ok": True,
+        "active_id": model_id,
+        "active_label": label,
+        "assumed_input_tokens": ASSUMED_INPUT_TOKENS,
+        "assumed_output_tokens": ASSUMED_OUTPUT_TOKENS,
+        "models": enhance_models_for_ui(),
+        "custom": str(load_prefs().get("enhance_model_custom") or ""),
+    }
+
+
 @app.post("/enhance")
 def enhance_endpoint(body: EnhanceIn) -> dict[str, Any]:
-    """Rewrite a prompt with xAI. Does not generate media."""
+    """Rewrite a prompt through Fal OpenRouter. Does not generate media."""
     return enhance_prompt_text(
         prompt=body.prompt,
         model_id=body.model_id,
@@ -1060,11 +1213,11 @@ def extract_frame_endpoint(body: ExtractFrameIn) -> dict[str, Any]:
 
 @app.get("/tools")
 def tools_list(
-    category: str = Query(..., description="upscale | denoise | restore | deblur | interpolate"),
+    category: str = Query(..., description="upscale | cleanup | denoise | restore | deblur | interpolate"),
     kind: str = Query(default="image", description="image | video"),
 ) -> dict[str, Any]:
     cat = (category or "").strip().lower()
-    if cat not in ("upscale", "denoise", "restore", "deblur", "interpolate"):
+    if cat not in ("upscale", "cleanup", "denoise", "restore", "deblur", "interpolate"):
         raise HTTPException(status_code=400, detail="Unknown tool category.")
     media = (kind or "image").strip().lower()
     if media not in ("image", "video"):
@@ -1825,6 +1978,8 @@ def settings_prefs(body: SettingsPrefsIn) -> dict[str, Any]:
         edge_style=body.edge_style,
         v1_root=body.v1_root,
         resolve_inbox=body.resolve_inbox,
+        enhance_model=body.enhance_model,
+        enhance_model_custom=body.enhance_model_custom,
     )
     purged = {"purged": 0}
     try:

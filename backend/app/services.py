@@ -1,5 +1,5 @@
 """
-AI services: prompt enhancement (Grok) and generation placeholders.
+AI services: prompt enhancement (Fal OpenRouter) and generation placeholders.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from typing import Any
 
 from app.config import (
     ENHANCE_SYSTEM_PROMPT_PATH,
-    XAI_DEFAULT_MODEL,
     ensure_output_dir,
     format_model_catalog_for_prompt,
     model_id_from_choice,
@@ -28,12 +27,13 @@ from app.errors import friendly_error
 from app.history import append_history
 from app.params_ui import clamp_parameters_to_model, is_auto_model
 from app.prompt_history import append_prompt
-from app.xai_client import XAIConfigError, chat_json, chat_json_vision
+from app.enhance_models import active_enhance_model
+from app.openrouter_client import EnhanceConfigError, chat_json, chat_json_vision
 
 
 @dataclass
 class EnhanceResult:
-    """Structured result from Enhance Prompt (Grok)."""
+    """Structured result from Enhance Prompt."""
 
     optimized_prompt: str
     chosen_model: str
@@ -384,6 +384,7 @@ def enhance_prompt(
             extra_context=extra,
             extra_image_files=extra_refs,
         )
+        llm_id, _llm_label = active_enhance_model()
         if has_vision:
             vision_paths: list[str] = [vision_path]  # type: ignore[list-item]
             for rp in extra_refs:
@@ -392,11 +393,11 @@ def enhance_prompt(
             raw = chat_json_vision(
                 system=system,
                 user_text=user_msg,
-                image_paths=vision_paths[:3],  # xAI vision cap in client
-                model=XAI_DEFAULT_MODEL,
+                image_paths=vision_paths[:3],
+                model=llm_id,
             )
         else:
-            raw = chat_json(system=system, user=user_msg, model=XAI_DEFAULT_MODEL)
+            raw = chat_json(system=system, user=user_msg, model=llm_id)
         data = _parse_enhance_json(raw)
         result = _normalize_enhance_payload(data, fallback_prompt=original)
         result.raw_response = raw
@@ -451,7 +452,7 @@ def enhance_prompt(
 
         model_note = result.chosen_model_label
         parts = [
-            f"Enhance Prompt: Grok ({XAI_DEFAULT_MODEL}) OK"
+            f"Enhance Prompt: {llm_id} OK"
             + (" · vision" if has_vision else "")
             + ".",
             f"Model: {model_note}" + (" (locked)" if locked else " (auto/recommended)") + ".",
@@ -468,7 +469,7 @@ def enhance_prompt(
         result.status = " ".join(parts)
         return result
 
-    except XAIConfigError as exc:
+    except EnhanceConfigError as exc:
         return EnhanceResult(
             optimized_prompt=original,
             chosen_model=resolved_id if locked else model_id_from_choice(preference),
