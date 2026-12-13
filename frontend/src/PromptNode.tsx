@@ -54,6 +54,7 @@ import {
   type GenerateResponse,
   type LibraryItem,
   type Mode,
+  type ResolveLink,
   type ModelRow,
   type SwitchOffer,
   directorAllowed,
@@ -115,6 +116,17 @@ const FRAME_FALLBACK_MODEL: ModelRow = {
 
 function modesFor(mode: Mode) {
   return MODALITIES[mode] ?? [];
+}
+
+function resolveLinkFrom(
+  ...items: (LibraryItem | null | undefined)[]
+): ResolveLink | null {
+  for (const item of items) {
+    const link = item?.resolve;
+    if (!link) continue;
+    if (link.clip_id || link.record_frame != null || link.track_index != null) return link;
+  }
+  return null;
 }
 
 export default function PromptNode(props: NodeProps<PromptFlowNode>) {
@@ -983,6 +995,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             : itemMediaKind(data.first) === "image"
               ? data.first
               : null,
+        resolve: resolveLinkFrom(data.source, data.first, data.last),
         ...(isAudio && modality === "music" ? { songName: songNow } : {}),
       });
     } catch (err: unknown) {
