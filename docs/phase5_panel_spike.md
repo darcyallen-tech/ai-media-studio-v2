@@ -1,6 +1,6 @@
 # Phase 5 trial: a Resolve panel for AI Media Studio
 
-This is a trial, not the finished panel. The window is plain on purpose. A later phase does the real layout.
+The trial window has been replaced by the real panel. Install steps and how to test it are in [resolve_panel.md](resolve_panel.md). The notes below are the research from the trial.
 
 Master was already healthy before this trial was added. Nothing on master was changed to make the tests pass.
 

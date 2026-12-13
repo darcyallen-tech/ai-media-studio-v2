@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import time
 import webbrowser
+from datetime import datetime, timezone
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
@@ -128,7 +129,7 @@ from app.director import apply_director, list_director_fields  # noqa: E402
 from app.storyboard import list_storyboard_models  # noqa: E402
 from app.shot_builder import apply_shot_builder, list_shot_builder_fields  # noqa: E402
 from app.resolve_export import send_file_to_resolve  # noqa: E402
-from app.resolve_pull import pull_from_resolve  # noqa: E402
+from app.resolve_pull import ingest_local_clip, pull_from_resolve  # noqa: E402
 from app.billing import (  # noqa: E402
     dashboard_urls,
     fetch_fal_balance,
@@ -141,9 +142,10 @@ from app.secrets_store import (  # noqa: E402
     mask_key,
     save_secrets,
 )
-from app.spend_ledger import export_csv, log_spend, spend_summary  # noqa: E402
+from app.spend_ledger import export_csv, log_spend, session_total, spend_summary  # noqa: E402
 
 apply_secrets_to_env()
+_PROCESS_STARTED = datetime.now(timezone.utc)
 ensure_output_dir(OUTPUT_DIR)
 ensure_library_dirs()
 ensure_assets_dir()
@@ -255,6 +257,25 @@ class ResolveSendIn(BaseModel):
 
 class ResolvePullIn(BaseModel):
     mode: str = "selection"
+
+
+class ResolveIngestIn(BaseModel):
+    """A clip the Resolve panel already read. The studio copies or trims it. No scripting."""
+
+    path: str
+    label: str | None = None
+    start_frame: int | None = None
+    end_frame: int | None = None
+    total_frames: int | None = None
+    fps: float | None = None
+    left_offset: float | None = None
+    right_offset: float | None = None
+    clip_id: str | None = None
+    clip_name: str | None = None
+    record_frame: int | None = None
+    track_index: int | None = None
+    timeline: str | None = None
+    frame_still: bool = False
 
 
 class SongNameIn(BaseModel):
@@ -542,6 +563,7 @@ def health() -> dict[str, Any]:
             "xai": bool(effective_xai_key()),
         },
         "v1_root": str(v1) if v1 else None,
+        "session_spend": session_total(_PROCESS_STARTED),
     }
 
 
@@ -2050,6 +2072,29 @@ def shot_builder_apply(body: ShotBuilderApplyIn) -> dict[str, Any]:
 @app.get("/resolve/status")
 def resolve_status() -> dict[str, Any]:
     return {"ok": True, **inbox_status()}
+
+
+@app.post("/resolve/ingest")
+def resolve_ingest(body: ResolveIngestIn) -> dict[str, Any]:
+    raw = (body.path or "").strip()
+    if not raw:
+        raise HTTPException(status_code=400, detail="path is required")
+    return ingest_local_clip(
+        raw,
+        label=body.label,
+        start_frame=body.start_frame,
+        end_frame=body.end_frame,
+        total_frames=body.total_frames,
+        fps=body.fps,
+        left_offset=body.left_offset,
+        right_offset=body.right_offset,
+        clip_id=body.clip_id or "",
+        clip_name=body.clip_name or "",
+        record_frame=body.record_frame,
+        track_index=body.track_index,
+        timeline=body.timeline or "",
+        frame_still=body.frame_still,
+    ).as_dict()
 
 
 @app.post("/resolve/pull")

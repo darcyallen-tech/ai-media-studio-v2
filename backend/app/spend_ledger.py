@@ -107,6 +107,21 @@ def _read_rows() -> list[dict[str, Any]]:
     return out
 
 
+def session_total(started_at: datetime) -> dict[str, Any]:
+    """Spend logged since this studio process started."""
+    start = started_at.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+    total = 0.0
+    count = 0
+    for row in _read_rows():
+        ts = str(row.get("ts") or "")
+        if not ts or ts < start:
+            continue
+        total += float(row.get("amount") or 0)
+        count += 1
+    amount = round(total, 4)
+    return {"total": amount, "count": count, "label": f"${amount:.2f}"}
+
+
 def spend_summary(*, year: int | None = None) -> dict[str, Any]:
     rows = _read_rows()
     today = datetime.now().date()

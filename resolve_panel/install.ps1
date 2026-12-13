@@ -60,7 +60,9 @@ try {
     }
     $libDest = Join-Path $Dest "lib"
     New-Item -ItemType Directory -Force -Path $libDest | Out-Null
-    Copy-Item -LiteralPath (Join-Path $Source "lib\aims_client.js") -Destination (Join-Path $libDest "aims_client.js") -Force
+    Get-ChildItem -LiteralPath (Join-Path $Source "lib") -Filter "*.js" | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $libDest $_.Name) -Force
+    }
     if ($node) {
         Copy-Item -LiteralPath $node -Destination (Join-Path $Dest "WorkflowIntegration.node") -Force
         Write-Host "Copied the Resolve link from:"

@@ -836,6 +836,116 @@ def pull_playhead_frame(resolve: Any) -> PullResult:
     )
 
 
+def ingest_local_clip(
+    path: str | Path,
+    *,
+    label: str | None = None,
+    start_frame: int | None = None,
+    end_frame: int | None = None,
+    total_frames: int | None = None,
+    fps: float | None = None,
+    left_offset: float | None = None,
+    right_offset: float | None = None,
+    clip_id: str = "",
+    clip_name: str = "",
+    record_frame: int | None = None,
+    track_index: int | None = None,
+    timeline: str = "",
+    frame_still: bool = False,
+    trim_runner: TrimRunner | None = None,
+) -> PullResult:
+    """Copy a file the panel already read from Resolve. Does not call scriptapp()."""
+    raw = str(path or "").strip()
+    if not raw:
+        return PullResult(ok=False, code="no_media", message="No file path to pull.")
+    src = Path(raw).expanduser()
+    try:
+        src = src.resolve()
+    except OSError as exc:
+        return PullResult(ok=False, code="no_media", message=f"Invalid path: {exc}")
+    if not src.is_file():
+        return PullResult(
+            ok=False,
+            code="no_media",
+            message=f"Resolve lists this clip, but the file isn't on disk: {src}",
+        )
+    kind = kind_for(src)
+    if kind not in ("image", "video", "audio", "svg"):
+        return PullResult(
+            ok=False,
+            code="no_media",
+            message=(
+                f"“{src.name}” is a {src.suffix or 'file'} Resolve can open, "
+                "but this app can't use that format."
+            ),
+        )
+    name = (clip_name or label or src.stem).strip() or "clip"
+    meta = {
+        "clip_id": (clip_id or "").strip(),
+        "clip_name": name,
+        "record_frame": record_frame,
+        "track_index": track_index,
+        "track_type": "video",
+        "timeline": (timeline or "").strip(),
+        "trimmed": False,
+        "note": "",
+    }
+    if frame_still or kind in ("image", "svg"):
+        dest = _copy_whole(src, name)
+        meta["note"] = "Playhead frame." if frame_still else "Used the still image."
+        row = _publish(dest, {"resolve": meta})
+        message = (
+            "Grabbed the playhead frame."
+            if frame_still
+            else f"Pulled “{name}” from Resolve."
+        )
+        return PullResult(ok=True, message=message, items=[row])
+
+    rate = parse_fps(fps, 24.0)
+    plan = plan_source_trim(
+        start_frame=start_frame,
+        end_frame=end_frame,
+        total_frames=total_frames,
+        fps=rate,
+        left_offset=left_offset,
+        right_offset=right_offset,
+    )
+    if not plan.valid:
+        return PullResult(ok=False, code="trim_failed", message=f"“{name}”: {plan.reason}")
+    notes: list[str] = []
+    trimmed = False
+    if not plan.needed:
+        dest = _copy_whole(src, name)
+        notes.append(plan.reason)
+    else:
+        dest = _dest_path(name, _output_suffix(src, plan))
+        runner = trim_runner or default_trim_runner
+        try:
+            runner(src, dest, plan)
+        except ResolveFault as fault:
+            return PullResult(ok=False, code=fault.code, message=fault.message)
+        except Exception as exc:
+            return PullResult(
+                ok=False,
+                code="trim_failed",
+                message=f"Couldn't trim “{name}” ({exc}).",
+            )
+        trimmed = True
+        notes.append(
+            "Trimmed to the timeline in/out "
+            f"({plan.start_seconds:.2f}s–{plan.start_seconds + plan.duration_seconds:.2f}s)."
+        )
+    meta["trimmed"] = trimmed
+    meta["note"] = " ".join(note for note in notes if note)
+    row = _publish(dest, {"resolve": meta})
+    return PullResult(
+        ok=True,
+        message=f"Pulled “{name}” from Resolve.",
+        note=meta["note"] or None,
+        items=[row],
+    )
+
+
 def pull_from_resolve(
     mode: str,
     *,

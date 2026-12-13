@@ -1,0 +1,104 @@
+# Resolve panel
+
+This is the panel that lives inside DaVinci Resolve Studio. The wide bar along the bottom is the layout to use. A button in the title bar switches it to a tall panel on the right. Minimize shrinks it to a small badge in the bottom-right corner.
+
+The full AI Media Studio window, with the canvas and the nodes, is still there. **Advanced** in the panel title bar opens it in the browser. Day to day, stay in the panel.
+
+Resolve cannot really dock a plugin into the Edit page. The panel is its own window with no Windows title bar. It places itself along the bottom, or along the right, and it remembers the layout, the size, and the position.
+
+## Install on Windows
+
+Quit Resolve completely first. Also close any AI Media Studio window, and any extra Python that is already running `run_server.py`. Two copies are the usual reason a pull says `DaVinciResolveScript` was not found.
+
+1. Open PowerShell.
+2. Go to the project:
+
+```
+cd F:\Dev\ai-media-studio-v2\resolve_panel
+```
+
+3. Run:
+
+```
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+4. If Windows says access is denied, close PowerShell, open it as Administrator, `cd` to that same folder, and run the command again.
+
+The script copies the panel to:
+
+```
+C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Workflow Integration Plugins\com.aims.studio.panel
+```
+
+It also copies `WorkflowIntegration.node` from Resolve's own sample plugin. That file is how the panel talks to Resolve. It is not in the project. If the script cannot find it, in Resolve open **Help > Documentation > Developer > Workflow Integrations > Examples > SamplePlugin**, and copy `WorkflowIntegration.node` into the installed folder above.
+
+5. Start AI Media Studio once, with one Python. Leave it open. If a second copy is started, it should stop and tell you the first one is already on port 8000. Close the extra one.
+6. Start Resolve Studio. Open a project and a timeline.
+7. Choose **Workspace > Workflow Integrations > AI Media Studio**.
+
+You do not need Node.js for these steps.
+
+## What you should see
+
+- A wide dark bar along the bottom of the screen.
+- A green dot for **AIMS** and the port (8000, or 8001 only if some other program already had 8000).
+- A green dot for **Resolve**, with the version and the project name.
+- **Session** and a dollar amount, which is what this studio process has spent since it started.
+- Source thumbnails after a pull, with a timecode on the still.
+- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab.
+- A model list and a cost, from the same catalog the full app uses.
+- **Generate**, which turns into a progress bar. Click it again to stop waiting.
+- Results as thumbnails. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
+
+**Pin** keeps the panel above Resolve. **Layout** flips between the bottom bar and the right side. **–** shrinks it to the badge. The badge stays above other windows, shows a ring while a job is running, and a count of new results. Hover it for a small card. Click it, or **Restore panel**, to open the bar again. You can drag the badge.
+
+Edit models that are Nano Banana 3 SVG, layers, or dense perception show the extra controls for those outputs (thinking, layer count, layer notes, or the perception task). The files land in Results the same way other stills do. An SVG shows its preview when the studio saved one beside it.
+
+**Mask: none** on Edit turns into a paint box. White is the area to change. Black is left alone.
+
+## How a pull works
+
+When the panel was opened from the Resolve menu, it reads the timeline itself and then asks the studio to copy or trim the file. That path does not use **External scripting**.
+
+The studio window's own pull still uses Python, so that one still needs **Preferences > System > General > External scripting using** set to **Local**, and **Save**. The free version of Resolve cannot do that.
+
+If the panel's Resolve dot is red, it could not load `WorkflowIntegration.node`. Pull then falls back to the Python path, and a missing module or a second studio will show up in the message.
+
+The messages are split on purpose:
+
+- **DaVinciResolveScript** / one copy: this Python cannot see Resolve's scripting folder, or two studios are running and the panel is talking to the wrong one. Close every studio window and start a single copy.
+- **External scripting** / Save: Resolve is open, but the preference is off or was not saved.
+- **Already running on port 8000**: a second `run_server.py` tried to start. Close the first one, or keep it and don't start another.
+
+## Try this
+
+1. One studio running. Resolve open, project and timeline open, playhead on a clip.
+2. Open the panel. Both dots green. Session shows a dollar amount (zero is fine).
+3. **Playhead frame**. A still appears under Source. In the full app's Library it is under Uploads. The panel does not need you to go there.
+4. **Selected clip**. The clip appears under Source.
+5. Stay on **Edit**. Pick a model. The cost updates. Type a short change. **Generate**. The button becomes a progress bar. When it finishes, the still is in Results.
+6. If the model is a Nano Banana 3 layers, SVG, or perception model, the extra fields are on the form. Generate one and confirm the files show up in Results.
+7. Select the result. **To Media Pool**. In Resolve, the **AI Generated** bin has the file.
+8. **To Timeline**. The file lands at the playhead.
+9. **Use as source**, change the prompt, generate again.
+10. **Layout**. The same panel is a tall window on the right. **Layout** again returns to the bottom bar. Quit the panel and open it again. It should come back in the same place.
+11. **–**. The badge sits at the bottom right. Start a generate, and the ring runs. Hover shows the card. Click the badge. The bar comes back.
+12. **Pin**, then click around Resolve. The panel stays on top. Pin again and it can go behind.
+13. **Advanced**. The browser opens the full studio.
+14. Close the studio. The AIMS dot goes red and the buttons stop. Start one studio and the dot goes green. Do not start a second copy. The second one should refuse and name port 8000.
+
+## Remove it
+
+Quit Resolve, then:
+
+```
+cd F:\Dev\ai-media-studio-v2\resolve_panel
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+Start Resolve again. **AI Media Studio** is gone from **Workspace > Workflow Integrations**.
+
+## Checked without Resolve
+
+The pictures of the three layouts were taken from this panel on a machine that does not have Resolve. The stills in those pictures are samples, so the layout is visible. The buttons, the catalog, and a real pull still have to be tried on the Windows PC with Resolve Studio 21.1.

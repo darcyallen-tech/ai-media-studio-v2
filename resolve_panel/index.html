@@ -5,18 +5,127 @@
     <title>AI Media Studio</title>
     <link rel="stylesheet" href="panel.css" />
   </head>
-  <body>
-    <h1>AI Media Studio</h1>
-    <p id="aims-status">Checking AI Media Studio…</p>
-    <p id="resolve-status">Checking Resolve…</p>
-    <p id="latest">Latest result: checking…</p>
-    <div class="row">
-      <button id="refresh" type="button">Refresh</button>
-      <button id="pull-clip" type="button" disabled>Pull selected clip</button>
-      <button id="pull-frame" type="button" disabled>Pull playhead frame</button>
-      <button id="send" type="button" disabled>Send latest result back</button>
+  <body class="layout-horizontal">
+    <div id="badge">
+      <div class="hover-card">
+        <p id="badge-title">AI Media Studio</p>
+        <p id="badge-status">Connected</p>
+        <div id="badge-thumbs"></div>
+        <button id="badge-restore" type="button">Restore panel</button>
+      </div>
+      <button id="badge-button" type="button" title="Restore AI Media Studio">
+        <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="ring-track" cx="32" cy="32" r="28" />
+          <circle class="ring-value" cx="32" cy="32" r="28" />
+        </svg>
+        <span class="badge-mark">AI</span>
+        <span id="badge-count" hidden>0</span>
+      </button>
     </div>
-    <pre id="log"></pre>
+
+    <div id="shell">
+      <header class="titlebar">
+        <span class="mark">AI</span>
+        <h1>AI Media Studio</h1>
+        <span class="grow"></span>
+        <button id="pin" type="button" title="Stay on top">Pin</button>
+        <button id="layout-toggle" type="button" title="Switch between the bottom bar and the side panel">Layout</button>
+        <button id="advanced" type="button" title="Open the full app">Advanced</button>
+        <button id="minimize" type="button" title="Minimize">–</button>
+        <button id="close" type="button" title="Close">×</button>
+      </header>
+
+      <div class="statusline">
+        <span id="aims-dot" class="dot"></span>
+        <span id="aims-label">AIMS</span>
+        <span id="resolve-dot" class="dot"></span>
+        <span id="resolve-label">Resolve</span>
+        <span class="grow"></span>
+        <span id="spend">Session $0.00</span>
+      </div>
+
+      <div class="columns">
+        <section class="col source">
+          <h2>Source <em>from Resolve</em></h2>
+          <div class="thumbs">
+            <button id="frame-card" class="card empty" type="button">
+              <span class="card-label">Playhead frame</span>
+            </button>
+            <button id="clip-card" class="card empty" type="button">
+              <span class="card-label">Clip</span>
+            </button>
+            <button id="add-file" class="card add" type="button" title="Add a file">+</button>
+          </div>
+          <div class="pair">
+            <button id="pull-clip" type="button">Selected clip</button>
+            <button id="pull-frame" type="button">Playhead frame</button>
+          </div>
+        </section>
+
+        <section class="col request">
+          <div id="tabs" class="tabs"></div>
+          <textarea id="prompt" rows="3" placeholder="What should this become?"></textarea>
+          <div class="prompt-foot">
+            <span id="prompt-count">0</span>
+            <button id="negative-toggle" type="button">Negative</button>
+            <button id="mask-toggle" type="button">Mask: none</button>
+            <span class="grow"></span>
+            <button id="enhance" type="button">Enhance prompt</button>
+          </div>
+          <textarea id="negative" rows="2" hidden placeholder="What to leave out"></textarea>
+          <div id="mask-box" hidden>
+            <canvas id="mask" width="280" height="100"></canvas>
+            <button id="mask-clear" type="button">Clear mask</button>
+          </div>
+          <div id="nano" hidden>
+            <label>Thinking <select id="thinking"><option>minimal</option><option>medium</option><option selected>high</option></select></label>
+            <label id="layers-field">Layers <input id="layers" type="number" min="3" max="6" value="4" /></label>
+            <label id="perception-field">Task
+              <select id="perception">
+                <option value="metric_depth">Depth</option>
+                <option value="surface_normals">Surface normals</option>
+                <option value="instance_segmentation">Instances</option>
+              </select>
+            </label>
+            <input id="perception-target" hidden placeholder="What to segment" />
+            <textarea id="layer-notes" rows="2" hidden placeholder="One layer note per line"></textarea>
+          </div>
+          <div class="model-row">
+            <span>Model</span>
+            <select id="model"></select>
+            <span id="cost"></span>
+          </div>
+          <div class="settings">
+            <label id="aspect-field">Aspect <select id="aspect"></select></label>
+            <label id="resolution-field">Resolution <select id="resolution"></select></label>
+            <label id="duration-field">Duration <select id="duration"></select></label>
+            <label id="variations-field">Variations <select id="variations"></select></label>
+            <label id="audio-kind-field">Kind
+              <select id="audio-kind">
+                <option value="music">Music</option>
+                <option value="sfx">SFX</option>
+                <option value="voiceover">Voice</option>
+              </select>
+            </label>
+            <label id="audio-field" class="check"><input id="audio-on" type="checkbox" /> Audio</label>
+          </div>
+          <button id="generate" type="button">Generate</button>
+          <p id="log"></p>
+        </section>
+
+        <section class="col results">
+          <h2>Results <em id="result-count"></em></h2>
+          <div id="result-grid" class="grid"></div>
+          <p id="result-name">Select a result</p>
+          <div class="actions">
+            <button id="to-pool" type="button">To Media Pool</button>
+            <button id="to-timeline" type="button">To Timeline</button>
+            <button id="use-source" type="button">Use as source</button>
+            <button id="open-app" type="button">Open in app</button>
+          </div>
+        </section>
+      </div>
+    </div>
     <script src="renderer.js"></script>
   </body>
 </html>

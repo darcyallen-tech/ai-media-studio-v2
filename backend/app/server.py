@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import sys
@@ -23,6 +24,57 @@ WEBVIEW2_URL = "https://developer.microsoft.com/microsoft-edge/webview2/"
 _PORT_BUSY_HINT = (
     "Close the other AI Media Studio V2 window (or whatever is using that port), then try again."
 )
+AIMS_APP_NAME = "AI Media Studio V2"
+SECOND_COPY_MSG = (
+    "AI Media Studio is already running on port {port}. "
+    "Starting a second copy is what makes the Resolve panel talk to the wrong Python, "
+    "the one that can't load DaVinciResolveScript. "
+    "Close the other AI Media Studio window, or stop the other python that is running "
+    "run_server.py, then start this one again."
+)
+
+
+def is_aims_health(body: object) -> bool:
+    return (
+        isinstance(body, dict)
+        and body.get("ok") is True
+        and body.get("app") == AIMS_APP_NAME
+    )
+
+
+def decide_listen_port(preferred: int, *, port_open, health) -> tuple[int | None, str | None]:
+    """Pick a port, or refuse when another AI Media Studio is already up.
+
+    `port_open(port)` is true when something is already listening.
+    `health(port)` returns the parsed /health JSON, or None.
+    A second studio is refused. A foreign program on 8000 still falls through to 8001.
+    """
+    if not port_open(preferred):
+        return preferred, None
+    if is_aims_health(health(preferred)):
+        return None, SECOND_COPY_MSG.format(port=preferred)
+    if preferred == DEFAULT_PORT and not port_open(FALLBACK_PORT):
+        return (
+            FALLBACK_PORT,
+            f"Port {preferred} is in use by another program, not AI Media Studio. "
+            f"Starting on port {FALLBACK_PORT} instead.",
+        )
+    if preferred == DEFAULT_PORT and is_aims_health(health(FALLBACK_PORT)):
+        return None, SECOND_COPY_MSG.format(port=FALLBACK_PORT)
+    if preferred == DEFAULT_PORT:
+        return None, (
+            f"Ports {preferred} and {FALLBACK_PORT} are already in use. {_PORT_BUSY_HINT}"
+        )
+    return None, f"Port {preferred} is already in use. {_PORT_BUSY_HINT}"
+
+
+def _read_health(host: str, port: int) -> dict | None:
+    url = f"http://{host}:{port}/health"
+    try:
+        with urllib.request.urlopen(url, timeout=0.6) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        return None
 
 
 def _ensure_backend_on_path() -> None:
@@ -45,26 +97,16 @@ def _port_in_use(host: str, port: int) -> bool:
 
 
 def _pick_port(host: str, preferred: int) -> int | None:
-    if not _port_in_use(host, preferred):
-        return preferred
-    print(f"Port {preferred} is already in use.", flush=True)
-    print(_PORT_BUSY_HINT, flush=True)
-    if preferred == DEFAULT_PORT and not _port_in_use(host, FALLBACK_PORT):
-        print(f"Trying port {FALLBACK_PORT} instead.", flush=True)
-        return FALLBACK_PORT
-    if preferred == DEFAULT_PORT:
-        print(
-            f"Ports {preferred} and {FALLBACK_PORT} are already in use. {_PORT_BUSY_HINT}",
-            file=sys.stderr,
-            flush=True,
-        )
-    else:
-        print(
-            f"Port {preferred} is already in use. {_PORT_BUSY_HINT}",
-            file=sys.stderr,
-            flush=True,
-        )
-    return None
+    chosen, warning = decide_listen_port(
+        preferred,
+        port_open=lambda port: _port_in_use(host, port),
+        health=lambda port: _read_health(host, port),
+    )
+    if warning:
+        print(warning, flush=True)
+        if chosen is not None and chosen != preferred:
+            print(f"Trying port {chosen} instead.", flush=True)
+    return chosen
 
 
 def _wait_health(url: str, timeout: float = HEALTH_TIMEOUT_SEC) -> bool:
