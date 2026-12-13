@@ -17,6 +17,8 @@ build/
 
 # Node / Vite
 node_modules/
+# Resolve's native plugin bridge. Copied from the local Resolve install at install time.
+resolve_panel/WorkflowIntegration.node
 frontend/dist/
 frontend/.vite/
 *.tsbuildinfo

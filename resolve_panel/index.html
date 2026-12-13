@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AI Media Studio</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <h1>AI Media Studio</h1>
+    <p id="aims-status">Checking AI Media Studio…</p>
+    <p id="resolve-status">Checking Resolve…</p>
+    <p id="latest">Latest result: checking…</p>
+    <div class="row">
+      <button id="refresh" type="button">Refresh</button>
+      <button id="pull-clip" type="button" disabled>Pull selected clip</button>
+      <button id="pull-frame" type="button" disabled>Pull playhead frame</button>
+      <button id="send" type="button" disabled>Send latest result back</button>
+    </div>
+    <pre id="log"></pre>
+    <script src="renderer.js"></script>
+  </body>
+</html>
