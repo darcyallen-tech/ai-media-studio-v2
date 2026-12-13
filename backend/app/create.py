@@ -534,6 +534,12 @@ def _dispatch_vision(
         "t2i",
     ) or entry.omni or (modality == "v2v" and max_ref_imgs > 0)
 
+    ref_for_run = list(refs)
+    # SVG layering refs are optional stills, not a primary edit plate. The first
+    # attached still must not be dropped just because there is no source slot.
+    if "svg-layering" in (entry.endpoint or "").lower():
+        ref_for_run = ([start] if start else []) + list(refs)
+
     extra = dict(p.extra or {})
     if entry.supports_mask and slots.mask and _file_ok(slots.mask):
         extra.setdefault("mask_path", slots.mask)
@@ -546,7 +552,7 @@ def _dispatch_vision(
         image_path=image_path,
         first_frame_path=first_frame,
         last_frame_path=last_frame,
-        ref_paths=(refs or None) if want_refs else None,
+        ref_paths=(ref_for_run or None) if want_refs else None,
         ref_video_paths=(ref_vids or None) if (entry.omni and not still) else None,
         ref_audio_paths=(ref_auds or None)
         if ((entry.omni and not still) or modality == "extend")

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Handle, NodeResizer, Position, type Node, type NodeProps } from "@xyflow/react";
 import { errorFromBody, readJson } from "./http";
 import { beginLibraryDrag, endLibraryDrag } from "./libraryDrag";
-import { formatDuration, isAudioPath, isVideoPath } from "./media";
+import { formatDuration, isAudioPath, isSvgPath, isVideoPath, layerCaption } from "./media";
 import NodeClose from "./NodeClose";
 import { openLightbox } from "./lightbox";
 import { sendToResolve, toast } from "./toast";
@@ -389,8 +389,22 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
       ? [localUrl]
       : [];
   const local = result.local_paths ?? [];
-  const copyPath = local[0] || "";
-  const sample = paths[0] || copyPath;
+  const paired = paths.map((src, index) => ({
+    src,
+    local: local[index] || "",
+  }));
+  const svgRows = paired.filter(
+    (row) => isSvgPath(row.src) || isSvgPath(row.local),
+  );
+  const visual = paired.filter(
+    (row) => !isSvgPath(row.src) && !isSvgPath(row.local),
+  );
+  const visualPaths = visual.length
+    ? visual.map((row) => row.src)
+    : paths.filter((src) => !isSvgPath(src));
+  const copyPath =
+    local.find((path) => path && !isSvgPath(path)) || local[0] || "";
+  const sample = visualPaths[0] || paths.find((src) => !isSvgPath(src)) || copyPath;
   const isVid = Boolean(sample && isVideoPath(sample));
   const isAud = Boolean(sample && isAudioPath(sample));
   const tools: { id: ToolKind; label: string }[] = isAud
@@ -478,7 +492,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
   const canCompare = hasJobSource && hasStill && !isVid && !isAud;
 
   function enlarge() {
-    const src = paths[0] || "";
+    const src = visualPaths[0] || "";
     if (!src) return;
     openLightbox({
       src,
@@ -881,8 +895,13 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
             </div>
           </div>
         ) : null}
-        <div className="media" onDoubleClick={enlarge}>
-          {paths.map((src) =>
+        <div
+          className={
+            visualPaths.length > 1 && !isVid && !isAud ? "media layer-strip" : "media"
+          }
+          onDoubleClick={enlarge}
+        >
+          {visualPaths.map((src) =>
             isVideoPath(src) ? (
               <video
                 key={src}
@@ -915,13 +934,16 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
               >
               <img
                 src={src}
-                alt="Generated result"
+                alt={layerCaption(src) || "Generated result"}
                 draggable={false}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
-                  openLightbox({ src, kind: "image", title });
+                  openLightbox({ src, kind: "image", title: layerCaption(src) || title });
                 }}
               />
+              {layerCaption(src) ? (
+                <span className="hint layer-caption">{layerCaption(src)}</span>
+              ) : null}
               </div>
             ),
           )}
@@ -1208,6 +1230,41 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
               ))
             : null}
         </div>
+        {svgRows.length ? (
+          <div className="result-actions">
+            <button
+              type="button"
+              className="ghost nodrag"
+              disabled={!svgRows[0]?.src}
+              onClick={() => {
+                const src = svgRows[0]?.src;
+                if (!src) return;
+                window.open(src, "_blank", "noopener");
+              }}
+            >
+              Open SVG
+            </button>
+            <button
+              type="button"
+              className="ghost nodrag"
+              disabled={!svgRows.some((row) => row.local)}
+              onClick={() => {
+                const path = svgRows.find((row) => row.local)?.local;
+                if (!path) return;
+                void fetch("/library/reveal", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ path }),
+                });
+              }}
+            >
+              Show SVG in folder
+            </button>
+            <span className="hint">
+              Resolve gets the PNG preview. It cannot import the SVG.
+            </span>
+          </div>
+        ) : null}
         <div className="result-actions" hidden={isAngle && !hasStill}>
           {data.onApplyToPin && !isVid && !isAud ? (
             <button

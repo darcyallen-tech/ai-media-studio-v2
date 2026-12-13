@@ -3662,6 +3662,9 @@ def estimate_vision_cost(
         # Nano Banana Pro is steeper at high res
         if "nano-banana-pro" in spec.endpoint and res in ("2k", "4k"):
             base *= 1.15
+        # Nano Banana 3 bills image tokens by pixel area. 8K is well above 4K.
+        if "nano-banana-3" in ep_still and "8k" in res:
+            base *= 4.0
         return round(max(0.01, base * n), 3)
 
     # --- Video: total = per-second rate × duration_eff (clamped to enum / max) ---
@@ -3949,6 +3952,12 @@ def build_vision_arguments(
                 args["resolution"] = picked or (spec.default_resolution or "1K")
             if "svg-layering" in ep:
                 args.pop("num_images", None)
+                stills = [u for u in (ref_urls or []) if str(u).strip()][:14]
+                if stills:
+                    args["image_urls"] = stills
+                level = str(args.get("thinking_level") or "medium").strip().lower()
+                if level not in ("minimal", "medium", "high"):
+                    args["thinking_level"] = "medium"
         elif "seedream" in ep or "bytedance" in ep:
             # Seedream T2I: image_size preset or auto_2K / auto_4K
             args["image_size"] = size

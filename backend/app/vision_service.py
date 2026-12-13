@@ -190,7 +190,20 @@ def run_vision(
 
     try:
         if mode == "text_to_image":
-            pass  # no uploads
+            # SVG layering can take up to 14 optional reference stills.
+            if "svg-layering" in (spec.endpoint or "").lower() and ref_paths:
+                cap = max(1, int(getattr(spec, "max_refs", 14) or 14))
+                for rp in list(ref_paths)[:cap]:
+                    try:
+                        p = Path(rp)
+                        if not p.is_file():
+                            continue
+                        progress(f"Uploading reference still: {p.name}")
+                        ref_urls.append(upload_file(p, on_progress=progress))
+                    except Exception as exc:
+                        progress(f"Skip reference still {rp}: {exc}")
+                    if len(ref_urls) >= cap:
+                        break
         elif mode == "extend":
             vp = Path(source_video_path) if source_video_path else None
             if (not vp or not vp.is_file()) and ref_video_paths:
@@ -565,6 +578,14 @@ def run_vision(
                 arguments, dict(extra or {}), spec=spec
             )
             build_notes.extend(kling_notes)
+            if "svg-layering" in (spec.endpoint or "").lower():
+                from app.fal.outputs import clamp_thinking
+
+                raw_level = (extra or {}).get("thinking_level")
+                if raw_level not in (None, ""):
+                    arguments["thinking_level"] = clamp_thinking(
+                        raw_level, default="medium"
+                    )
             endpoint_for_run = spec.endpoint
             model_key_for_result = spec.key
             # FLUX 3 draft: switch endpoint + drop resolution (+ aspect on I2V draft)
@@ -815,13 +836,16 @@ def run_vision(
         cost_lbl = format_cost_label(cost_usd, estimate=is_est)
     metrics = format_render_metrics(render_s, cost_usd, cost_is_estimate=is_est)
 
+    from app.fal.outputs import plan_output_files, save_planned_files
+
+    planned = plan_output_files(last_result) if isinstance(last_result, dict) else None
     still_job = (
         is_still_mode(mode)
         or is_still_mode(spec.mode)
         or "video-to-image" in (endpoint_for_run or "")
     )
     if still_job:
-        if not all_image_urls:
+        if not all_image_urls and not planned:
             return VisionResult(
                 ok=False,
                 model_key=model_key_for_result,
@@ -861,7 +885,25 @@ def run_vision(
     )
 
     saved: list[str] = []
-    if still_job:
+    if still_job and planned:
+        def _pull(url: str, dest: Path) -> None:
+            progress(f"Downloading {dest.name}…")
+            download_url(url, dest, on_progress=progress, timeout=900.0)
+
+        saved, save_errors = save_planned_files(planned, media_dir, stem, _pull)
+        build_notes.extend(save_errors)
+        if not saved:
+            return VisionResult(
+                ok=False,
+                model_key=model_key_for_result,
+                endpoint=endpoint_for_run,
+                status="Could not download the SVG, preview, or layer files.",
+                cost_label=cost_lbl,
+                metrics_line=metrics,
+                timestamp=stamp,
+                notes=build_notes,
+            )
+    elif still_job:
         for i, out_url in enumerate(all_image_urls, start=1):
             ext = ".jpg"
             low = out_url.lower().split("?")[0]

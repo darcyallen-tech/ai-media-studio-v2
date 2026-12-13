@@ -807,7 +807,20 @@ export function inputPlan(
       .includes("minimax/h3-max/recast");
     return { source: "video", characters: recast };
   }
+  if (modality === "t2i" && maxRefImages(model, "t2i") > 0) {
+    return { extraRefs: true };
+  }
   return {};
+}
+
+export type NanoBananaCard = "svg" | "layers" | "perception";
+
+export function nanoBananaCard(model?: ModelRow | null): NanoBananaCard | null {
+  const ep = (model?.endpoint || "").toLowerCase();
+  if (ep.includes("svg-layering")) return "svg";
+  if (ep.includes("layer-decomposition")) return "layers";
+  if (ep.includes("dense-perception")) return "perception";
+  return null;
 }
 
 export function modelSupportsMask(model?: ModelRow | null): boolean {
