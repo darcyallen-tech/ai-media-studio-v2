@@ -83,21 +83,21 @@ from app.sheet import (  # noqa: E402
     generate_angle,
     short_generate_error,
 )
-from app.aleph_service import (  # noqa: E402
+from app.frame_service import (  # noqa: E402
     estimate_frame_label,
     extract_pin_still,
     frame_models_for_ui,
     keyframes_from_payload,
-    run_aleph_keyframe_edit,
+    resolve_frame_model,
+    run_frame_edit,
     save_pin_from_data_url,
     apply_pin_still,
 )
-from app.video_prep import prepare_aleph_source  # noqa: E402
+from app.video_prep import prepare_frame_source  # noqa: E402
 from app.create import CreateResult, estimate_create_cost, generate  # noqa: E402
 from app.enhance import enhance_prompt_text  # noqa: E402
 from app.create_catalog import default_model_for, list_models_for_ui, resolve_model  # noqa: E402
 from app.create_state import CreateParams, CreateSlots, CreateState  # noqa: E402
-from app.runware_client import has_runware_key  # noqa: E402
 from app.library import (  # noqa: E402
     delete_library_item,
     ensure_library_dirs,
@@ -126,13 +126,11 @@ from app.resolve_export import send_file_to_resolve  # noqa: E402
 from app.billing import (  # noqa: E402
     dashboard_urls,
     fetch_fal_balance,
-    fetch_runware_balance,
     fetch_xai_balance,
 )
 from app.secrets_store import (  # noqa: E402
     apply_secrets_to_env,
     effective_fal_key,
-    effective_runware_key,
     effective_xai_key,
     mask_key,
     save_secrets,
@@ -210,8 +208,10 @@ class FrameApplyIn(BaseModel):
     pin_id: str | None = None
 
 
-class PrepareAlephIn(BaseModel):
+class PrepareFrameIn(BaseModel):
     video_path: str
+    model_id: str | None = None
+    resolution: str | None = None
 
 
 class ParamsIn(BaseModel):
@@ -260,10 +260,8 @@ class ToolRunIn(BaseModel):
 class SettingsKeysIn(BaseModel):
     fal_key: str | None = None
     xai_api_key: str | None = None
-    runware_key: str | None = None
     clear_fal: bool = False
     clear_xai: bool = False
-    clear_runware: bool = False
 
 
 class SettingsOpenIn(BaseModel):
@@ -277,22 +275,6 @@ class SettingsPrefsIn(BaseModel):
     edge_style: str | None = None
     v1_root: str | None = None
     resolve_inbox: str | None = None
-    comfy_url: str | None = None
-    use_local_comfy_music: bool | None = None
-
-
-class ComfyCharacterIn(BaseModel):
-    job: str = "front"
-    asset_id: str
-    slot: str = "front"
-    prompt: str = ""
-    source_still: str = ""
-    enhanced: bool = False
-    seed: int | None = None
-    h_angle: float | None = None
-    v_angle: float | None = None
-    zoom: float | None = None
-    default_prompts: bool = True
 
 
 class BuilderApplyIn(BaseModel):
@@ -452,26 +434,6 @@ def _audio_models(modality: str | None) -> list[dict[str, Any]]:
             toks, default_dur = duration_tokens(spec)
             voices = default_voices_for_model(spec) if spec.supports_voice else []
             notes = spec.notes
-            if spec.key == "ace step 1.5":
-                from app.prefs import load_prefs
-
-                curl = str(load_prefs().get("comfy_url") or "http://127.0.0.1:8188").rstrip("/")
-                notes = (
-                    f"Local ACE-Step 1.5 via Comfy API at {curl}. "
-                    "Uses Settings COMFY_URL only (default http://127.0.0.1:8188). "
-                    "Cost $0.00. This app is not Comfy."
-                )
-            elif str(spec.endpoint).startswith("comfy:yue2"):
-                from app.prefs import load_prefs
-
-                curl = str(load_prefs().get("comfy_url") or "http://127.0.0.1:8188").rstrip("/")
-                notes = (
-                    f"Local YuE2 via Comfy API at {curl}. "
-                    "Settings COMFY_URL only (default http://127.0.0.1:8188). "
-                    "Cost $0.00. No fal fallback. "
-                    "YuE2 weights are CC-BY-NC (personal/testing; not for selling tracks as-is). "
-                    "This app is not Comfy."
-                )
             rows.append(
                 {
                     "id": f"audio:{spec.key}",
@@ -558,7 +520,6 @@ def health() -> dict[str, Any]:
         "keys": {
             "fal": bool(os.environ.get("FAL_KEY") or os.environ.get("FAL_API_KEY")),
             "xai": bool(os.environ.get("XAI_API_KEY") or os.environ.get("XAI_KEY")),
-            "runware": has_runware_key(),
         },
         "v1_root": str(v1) if v1 else None,
     }
@@ -737,13 +698,14 @@ def estimate_post(body: CreateStateIn) -> dict[str, Any]:
 
 
 def _unknown_model_payload(model_id: str) -> dict[str, Any]:
-    mid = (model_id or "").strip() or "(none)"
+    from app.create import _retired_or_unknown
+
     return {
         "ok": False,
         "cost": None,
         "result_paths": [],
         "duration_sec": 0,
-        "error": f"Unknown model_id: {mid}",
+        "error": _retired_or_unknown(model_id),
     }
 
 
@@ -770,6 +732,17 @@ def _estimate_payload(body: CreateStateIn) -> dict[str, Any]:
         return {"ok": True, "cost": cost, "result_paths": [], "duration_sec": 0, "error": None}
 
     if mode == "audio":
+        from app.audio_registry import retired_local_music_message
+
+        retired = retired_local_music_message(mid)
+        if retired:
+            return {
+                "ok": False,
+                "cost": None,
+                "result_paths": [],
+                "duration_sec": 0,
+                "error": retired,
+            }
         if not mid or resolve_audio_spec(mid, body.modality) is None:
             return _unknown_model_payload(mid)
         cost = _audio_estimate(
@@ -780,7 +753,11 @@ def _estimate_payload(body: CreateStateIn) -> dict[str, Any]:
         )
         return {"ok": True, "cost": cost, "result_paths": [], "duration_sec": 0, "error": None}
     if mode == "frame":
-        cost = estimate_frame_label(body.params.duration)
+        cost = estimate_frame_label(
+            body.params.duration,
+            body.model_id,
+            body.params.resolution,
+        )
         return {"ok": True, "cost": cost, "result_paths": [], "duration_sec": 0, "error": None}
     if not mid or resolve_model(mid, mode=mode or None, modality=body.modality or None) is None:
         return _unknown_model_payload(mid)
@@ -803,47 +780,52 @@ def generate_endpoint(body: CreateStateIn) -> dict[str, Any]:
         extra_pins = (body.params.extra or {}).get("keyframes")
         if extra_pins and not pins:
             pins = keyframes_from_payload(extra_pins if isinstance(extra_pins, list) else [])
-        aleph = run_aleph_keyframe_edit(
+        frame = run_frame_edit(
             video_path=body.slots.source_video,
             prompt=body.prompt,
             keyframes=pins,
             output_dir=body.output_dir or OUTPUT_DIR,
+            model_id=body.model_id,
+            resolution=body.params.resolution,
         )
         elapsed = time.perf_counter() - t0
-        duration = aleph.render_seconds if aleph.render_seconds is not None else elapsed
-        cost = aleph.cost_label or aleph.metrics_line or estimate_frame_label(
-            body.params.duration
+        duration = frame.render_seconds if frame.render_seconds is not None else elapsed
+        cost = frame.cost_label or frame.metrics_line or estimate_frame_label(
+            body.params.duration,
+            body.model_id,
+            body.params.resolution,
         )
-        local_paths = [aleph.path] if aleph.path else []
-        if aleph.ok and local_paths:
+        local_paths = [frame.path] if frame.path else []
+        if frame.ok and local_paths:
             record_generated(
                 local_paths,
                 cost=cost,
                 duration_sec=duration,
-                model=aleph.model or aleph.model_key,
+                model=frame.model or frame.model_key,
             )
             _log_job_spend(
                 ok=True,
                 cost=cost,
-                model_id=aleph.model_key or body.model_id or "runware:aleph@2.0",
-                job_kind=aleph.job_kind,
+                model_id=frame.model_key or body.model_id or "fal:ltx-2.5-shot-edit",
+                job_kind=frame.job_kind,
             )
         return _payload(
-            ok=aleph.ok,
+            ok=frame.ok,
             result_paths=_public_paths(local_paths),
             cost=cost,
             duration_sec=duration,
-            error=None if aleph.ok else (aleph.status or "Frame generate failed."),
+            error=None if frame.ok else (frame.status or "Frame generate failed."),
             extra={
-                "status": aleph.status,
-                "errors": [] if aleph.ok else [aleph.status],
+                "status": frame.status,
+                "errors": [] if frame.ok else [frame.status],
                 "local_paths": local_paths,
-                "video_path": aleph.path,
-                "job_kind": aleph.job_kind,
-                "model": aleph.model,
-                "model_key": aleph.model_key,
-                "notes": list(aleph.notes),
-                "metrics_line": aleph.metrics_line,
+                "video_path": frame.path,
+                "job_kind": frame.job_kind,
+                "model": frame.model,
+                "model_key": frame.model_key,
+                "endpoint": frame.endpoint,
+                "notes": list(frame.notes),
+                "metrics_line": frame.metrics_line,
             },
         )
     if mode == "audio":
@@ -962,19 +944,24 @@ def generate_endpoint(body: CreateStateIn) -> dict[str, Any]:
     )
 
 
-@app.post("/prepare-aleph")
-def prepare_aleph_endpoint(body: PrepareAlephIn) -> dict[str, Any]:
-    """Downscale / trim / re-encode a Library video so Aleph will accept it."""
+@app.post("/prepare-frame")
+def prepare_frame_endpoint(body: PrepareFrameIn) -> dict[str, Any]:
+    """Downscale / trim / re-encode a Library video for the selected Frame model."""
     src = Path(body.video_path)
     if not src.is_file():
         raise HTTPException(status_code=404, detail="Source video not found.")
     if not is_allowed_path(src):
         raise HTTPException(status_code=400, detail="Video is outside the Library.")
-    prep = prepare_aleph_source(str(src), output_dir=OUTPUT_DIR)
+    spec = resolve_frame_model(body.model_id)
+    prep = prepare_frame_source(
+        str(src),
+        spec.limits_for(body.resolution),
+        output_dir=OUTPUT_DIR,
+    )
     if not prep.ok or not prep.path:
         return {
             "ok": False,
-            "error": prep.status or "Could not prepare this clip for Aleph.",
+            "error": prep.status or f"Could not prepare this clip for {spec.label}.",
             "status": prep.status,
         }
     return {
@@ -1164,10 +1151,6 @@ def settings_get() -> dict[str, Any]:
                 "set": bool(effective_xai_key()),
                 "mask": mask_key(effective_xai_key()),
             },
-            "runware": {
-                "set": bool(effective_runware_key()),
-                "mask": mask_key(effective_runware_key()),
-            },
         },
         "dashboards": dashboard_urls(),
         "paths": {
@@ -1187,10 +1170,8 @@ def settings_keys(body: SettingsKeysIn) -> dict[str, Any]:
     save_secrets(
         fal_key=body.fal_key,
         xai_api_key=body.xai_api_key,
-        runware_key=body.runware_key,
         clear_fal=body.clear_fal,
         clear_xai=body.clear_xai,
-        clear_runware=body.clear_runware,
     )
     apply_secrets_to_env()
     return settings_get()
@@ -1200,7 +1181,6 @@ def settings_keys(body: SettingsKeysIn) -> dict[str, Any]:
 def settings_balances() -> dict[str, Any]:
     fal = fetch_fal_balance()
     xai = fetch_xai_balance()
-    runware = fetch_runware_balance()
     return {
         "ok": True,
         "fal": {
@@ -1216,13 +1196,6 @@ def settings_balances() -> dict[str, Any]:
             "amount": xai.amount,
             "detail": xai.detail,
             "billing_url": xai.billing_url,
-        },
-        "runware": {
-            "ok": runware.ok,
-            "label": runware.label,
-            "amount": runware.amount,
-            "detail": runware.detail,
-            "billing_url": runware.billing_url,
         },
     }
 
@@ -1433,41 +1406,6 @@ def assets_sheet_create(body: AssetSheetCreateIn) -> dict[str, Any]:
             parent_id=body.parent_id,
             fields=dict(body.fields or {}),
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "item": row}
-
-
-@app.get("/comfy/status")
-def comfy_status() -> dict[str, Any]:
-    from app.comfy_client import health as comfy_health
-
-    return {"ok": True, **comfy_health()}
-
-
-@app.post("/comfy/character")
-def comfy_character_job(body: ComfyCharacterIn) -> dict[str, Any]:
-    from app.comfy_client import COMFY_DOWN, ComfyError
-    from app.comfy_character import run_character_job
-
-    try:
-        row = run_character_job(
-            job=body.job,
-            asset_id=body.asset_id,
-            slot=body.slot,
-            prompt=body.prompt,
-            source_still=body.source_still,
-            enhanced=bool(body.enhanced),
-            seed=body.seed,
-            h_angle=body.h_angle,
-            v_angle=body.v_angle,
-            zoom=body.zoom,
-            default_prompts=bool(body.default_prompts),
-        )
-    except ComfyError as exc:
-        msg = str(exc) or COMFY_DOWN
-        code = 503 if "not running" in msg.lower() else 400
-        raise HTTPException(status_code=code, detail=msg) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True, "item": row}
@@ -1887,8 +1825,6 @@ def settings_prefs(body: SettingsPrefsIn) -> dict[str, Any]:
         edge_style=body.edge_style,
         v1_root=body.v1_root,
         resolve_inbox=body.resolve_inbox,
-        comfy_url=body.comfy_url,
-        use_local_comfy_music=body.use_local_comfy_music,
     )
     purged = {"purged": 0}
     try:
@@ -2012,7 +1948,7 @@ def spa_root() -> FileResponse:
 @app.get("/{full_path:path}")
 def spa_fallback(full_path: str) -> FileResponse:
     """Serve the Vite production build (same origin as the API)."""
-    # Never impersonate Comfy. GET /system_stats or /prompt must not be 200 HTML.
+    # Probe paths from old local clients must not receive the app shell.
     key = full_path.strip("/")
     if key in {"prompt", "api/prompt", "system_stats"} or key.startswith("api/prompt"):
         raise HTTPException(status_code=404, detail="Not Found")

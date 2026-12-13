@@ -46,8 +46,6 @@ def parse_cost_usd(cost_text: str | None) -> float | None:
 
 def infer_provider(model_id: str | None, *, job_kind: str | None = None) -> str:
     blob = f"{model_id or ''} {job_kind or ''}".strip().lower()
-    if "runware" in blob or "aleph" in blob:
-        return "Runware"
     if "grok" in blob or "xai" in blob:
         return "xAI"
     if blob:

@@ -1,184 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ModelRow } from "./types";
 
-export const LOCAL_ZIMAGE_ID = "local_zimage_t2i";
-export const LOCAL_QWEN_ID = "local_qwen_angle";
-export const LOCAL_SEEDVR_ID = "local_seedvr";
-export const LOCAL_COMFY_SIZES = ["9:16", "2 MP", "2K"] as const;
-
-export function isLocalComfyModel(
-  rowOrId: ModelRow | string | null | undefined,
-): boolean {
-  if (rowOrId && typeof rowOrId === "object") {
-    const prov = String(rowOrId.provider || "").toLowerCase();
-    if (prov === "comfy") return true;
-  }
-  const id = (typeof rowOrId === "string" ? rowOrId : rowOrId?.id || "").toLowerCase();
-  const ep = (
-    typeof rowOrId === "object" && rowOrId ? rowOrId.endpoint || "" : ""
-  ).toLowerCase();
-  return (
-    id.startsWith("local_") ||
-    id === LOCAL_ZIMAGE_ID ||
-    id === LOCAL_QWEN_ID ||
-    id === LOCAL_SEEDVR_ID ||
-    ep.startsWith("comfy:") ||
-    ep.includes("comfy:")
-  );
-}
-
-export const LOCAL_COMFY_T2I: ModelRow = {
-  id: LOCAL_ZIMAGE_ID,
-  label: "Local · Z-Image Turbo",
-  mode: "image",
-  modality: "t2i",
-  provider: "comfy",
-  workflow: "ZimageTurbo T2I.json",
-  endpoint: "comfy:zimage-turbo",
-  cost_estimate_usd: 0,
-  cost: "Local · $0.00",
-  aspect_choices: [...LOCAL_COMFY_SIZES],
-  default_aspect: "9:16",
-  resolution_choices: ["2 MP", "2K"],
-  default_resolution: "2 MP",
-  notes: "Local Comfy Z-Image Turbo (~2 MP 9:16). Start ComfyUI.",
-};
-
-export const LOCAL_COMFY_R2I: ModelRow = {
-  id: LOCAL_QWEN_ID,
-  label: "Local · Qwen Edit 2511 Multiangle",
-  mode: "image",
-  modality: "r2i",
-  provider: "comfy",
-  workflow: "Qwen R2I - Multiple Angles Generator.json",
-  endpoint: "comfy:qwen-multiangle",
-  cost_estimate_usd: 0,
-  cost: "Local · $0.00",
-  aspect_choices: [...LOCAL_COMFY_SIZES],
-  default_aspect: "9:16",
-  resolution_choices: ["2 MP", "2K"],
-  default_resolution: "2 MP",
-  notes: "Local Comfy Qwen Edit 2511 Multiangle. IMAGE1 = Front. Start ComfyUI.",
-};
-
-export const LOCAL_COMFY_CONFIRM: ModelRow = {
-  id: LOCAL_SEEDVR_ID,
-  label: "Local · SeedVR2",
-  mode: "image",
-  modality: "r2i",
-  provider: "comfy",
-  workflow: "SeedVR2 Image Upscale.json",
-  endpoint: "comfy:seedvr2",
-  cost_estimate_usd: 0,
-  cost: "Local · $0.00",
-  notes: "Local Comfy SeedVR2 Confirm upscale (3840 long edge). Start ComfyUI.",
-};
-
-/** Fal lists only — never inject Local Comfy rows. */
-export function withoutLocalComfyModels(
-  rows: ModelRow[] | undefined | null,
-): ModelRow[] {
-  return (Array.isArray(rows) ? rows : []).filter(
-    (r) => r?.id && !isLocalComfyModel(r),
-  );
-}
-
-export const CHAR_PROVIDER_KEY = "ams-character-provider";
-export type CharProvider = "local" | "cloud";
-
-export const LOCAL_WORKFLOWS = {
-  front: "ZimageTurbo T2I.json",
-  angle: "Qwen R2I - Multiple Angles Generator.json",
-  confirm: "SeedVR2 Image Upscale.json",
-} as const;
-
-export function comfyCostLine(workflow: string): string {
-  return `provider: comfy | workflow: ${workflow} | $0.00`;
-}
-
-export const ANGLE_CAM_PRESETS: Record<
-  string,
-  { h: number; v: number; zoom: number }
-> = {
-  front: { h: 0, v: 0, zoom: 4 },
-  side: { h: 90, v: 0, zoom: 4 },
-  closeup: { h: 0, v: 0, zoom: 10 },
-  threequarter_front: { h: 45, v: 0, zoom: 4 },
-  back: { h: 180, v: 0, zoom: 4 },
-  threequarter_back: { h: 135, v: 0, zoom: 4 },
-  top: { h: 0, v: 70, zoom: 4 },
-};
-
-/** Display-only Qwen Multiangle readout. Do not send this as an identity prompt. */
-export function qwenCameraReadout(h: number, v: number, zoom: number): string {
-  const hAngle = ((Number(h) % 360) + 360) % 360;
-  let hDir = "front view";
-  if (hAngle < 22.5 || hAngle >= 337.5) hDir = "front view";
-  else if (hAngle < 67.5) hDir = "front-right quarter view";
-  else if (hAngle < 112.5) hDir = "right side view";
-  else if (hAngle < 157.5) hDir = "back-right quarter view";
-  else if (hAngle < 202.5) hDir = "back view";
-  else if (hAngle < 247.5) hDir = "back-left quarter view";
-  else if (hAngle < 292.5) hDir = "left side view";
-  else hDir = "front-left quarter view";
-  let vDir = "eye-level shot";
-  if (v < -15) vDir = "low-angle shot";
-  else if (v < 15) vDir = "eye-level shot";
-  else if (v < 45) vDir = "elevated shot";
-  else vDir = "high-angle shot";
-  let dist = "medium shot";
-  if (zoom < 4) dist = "wide shot";
-  else if (zoom < 8) dist = "medium shot";
-  else dist = "close-up";
-  return `<sks> ${hDir} ${vDir} ${dist}`;
-}
-
-export function readCharProvider(): CharProvider | null {
-  try {
-    const raw = sessionStorage.getItem(CHAR_PROVIDER_KEY);
-    if (raw === "local" || raw === "cloud") return raw;
-  } catch {
-    /* private mode */
-  }
-  return null;
-}
-
-export function writeCharProvider(value: CharProvider) {
-  try {
-    sessionStorage.setItem(CHAR_PROVIDER_KEY, value);
-  } catch {
-    /* private mode */
-  }
-}
-
-export function useComfyStatus() {
-  const [ok, setOk] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const ping = () => {
-      fetch("/comfy/status")
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body: { status?: string; ok?: boolean } | null) => {
-          if (!live) return;
-          setOk(body?.status === "Connected");
-        })
-        .catch(() => {
-          if (live) setOk(false);
-        })
-        .finally(() => {
-          if (live) setReady(true);
-        });
-    };
-    ping();
-    const id = window.setInterval(ping, 15000);
-    return () => {
-      live = false;
-      window.clearInterval(id);
-    };
-  }, []);
-  return { ok, ready };
-}
 
 export const CORE_SLOTS = ["front", "side", "closeup"] as const;
 export const COSTUME_SLOTS = ["front", "side", "back"] as const;
@@ -1829,7 +1651,6 @@ export function aspectChoices(row: ModelRow | null | undefined): string[] {
 }
 
 export function qualityChoices(row: ModelRow | null | undefined): string[] {
-  if (isLocalComfyModel(row)) return [];
   if (isFlux2EditModel(row)) return [];
   const raw = uniqueChoices((row?.resolution_choices ?? []).map((s) => String(s).trim()));
   if (isFlux2T2iModel(row)) {
@@ -1844,7 +1665,6 @@ export function qualityChoices(row: ModelRow | null | undefined): string[] {
 
 export function sizeChoices(row: ModelRow | null | undefined): string[] {
   if (!row) return [];
-  if (isLocalComfyModel(row)) return [...LOCAL_COMFY_SIZES];
   if (isFlux2EditModel(row)) return ["auto"];
   const dropVideo = (s: string) => Boolean(s) && !VIDEO_SIZE_TOKEN.test(s);
   const qualities = qualityChoices(row).filter(dropVideo);
@@ -1965,7 +1785,6 @@ function modelRefCap(row: ModelRow | null | undefined): number {
 export function sheetModel(row: ModelRow | null | undefined) {
   if (!row || typeof row !== "object") return false;
   const blob = modelBlob(row);
-  if (isLocalComfyModel(row)) return true;
   if (
     blob.includes("flux") ||
     blob.includes("seedream") ||
@@ -2048,9 +1867,7 @@ export function useSheetModels() {
     fetch("/models?mode=image&modality=t2i", { signal: ac.signal })
       .then((res) => (res.ok ? res.json() : { models: [] }))
       .then((body: { models?: ModelRow[]; default_id?: string }) => {
-        const list = withoutLocalComfyModels(
-          asModelRows(body.models).filter(sheetModel),
-        );
+        const list = asModelRows(body.models).filter(sheetModel);
         setT2i(list);
         setT2iIdRaw((cur) => pickModelId(cur, body.default_id, list));
       })
@@ -2060,7 +1877,7 @@ export function useSheetModels() {
     fetch("/models?mode=image&modality=r2i", { signal: ac.signal })
       .then((res) => (res.ok ? res.json() : { models: [] }))
       .then((body: { models?: ModelRow[]; default_id?: string }) => {
-        const all = withoutLocalComfyModels(asModelRows(body.models));
+        const all = asModelRows(body.models);
         const list = all.filter(sheetModel);
         const compose = all.filter(sheetComposeModel);
         setR2i(list);
@@ -2142,10 +1959,6 @@ export function useSheetEstimate(
   }
   const [estimate, setEstimate] = useState(local || "Est. cost: —");
   useEffect(() => {
-    if (isLocalComfyModel(t2iId) || isLocalComfyModel(r2iId)) {
-      setEstimate("Est. cost: $0.00");
-      return;
-    }
     setEstimate(local || "Est. cost: —");
     const ac = new AbortController();
     fetch("/assets/sheet/estimate", {

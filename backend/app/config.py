@@ -94,8 +94,7 @@ MODEL_OPTIONS: list[str] = [""] + [
     "gpt image 2.5 flare",
     "gpt image 2.5 sunburst",
     "gpt image 2",
-    "mai image 2.5 pro",
-    "mai image 2.5",
+    "mai image 2.7",
     "nano banana pro",
     "nano banana 2",
     "qwen image 3",
@@ -106,8 +105,6 @@ MODEL_OPTIONS: list[str] = [""] + [
     "fibo edit 1.5",
     "muse image edit",
     # video edit
-    "id v2v",
-    "id v2v relight",
     "ray 3.2 v2v",
     "kling o3 standard edit",
     "kling o3 pro edit",

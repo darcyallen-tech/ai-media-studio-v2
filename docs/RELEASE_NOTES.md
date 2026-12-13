@@ -1,5 +1,9 @@
 # AI Media Studio V2 — release notes
 
+## Unreleased — Phase 1 cleanup (2026-12-09)
+
+Local Comfy (character builder and music) and Runware are gone. Music is cloud-only. Frame Editor runs on fal: LTX 2.5 Shot Edit (timed pins), Happy Wan and Happy Wan Prime (untimed reference stills), and Kling 4.0 Edit (first / middle / last stills). Catalog fixes: Mirelo SFX 2.0, MAI-Image-2.7, ElevenLabs Sound Effects V3, Ray 2 → Ray 3.2, Ray 2 reframe → Ray 3.2 reframe. Removed: ID-V2V, Mirage Avatar X, Luma Photon reframe, Juggernaut inpaint.
+
 ## Unreleased — Fal catalog update (2026-10-03)
 
 Catalog entries after 2.0.0-rc5. Prices are the rates encoded in the Fal catalog.

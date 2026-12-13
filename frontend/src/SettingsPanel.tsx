@@ -6,7 +6,7 @@ import { toast } from "./toast";
 type KeyRow = { set: boolean; mask: string };
 
 type SettingsBody = {
-  keys?: { fal?: KeyRow; xai?: KeyRow; runware?: KeyRow };
+  keys?: { fal?: KeyRow; xai?: KeyRow };
   dashboards?: Record<string, string>;
   paths?: {
     outputs?: string;
@@ -23,8 +23,6 @@ type SettingsBody = {
     edge_style?: string;
     v1_root?: string;
     resolve_inbox?: string;
-    comfy_url?: string;
-    use_local_comfy_music?: boolean;
   };
 };
 
@@ -85,7 +83,6 @@ export default function SettingsPanel({
   const [settings, setSettings] = useState<SettingsBody | null>(null);
   const [falDraft, setFalDraft] = useState("");
   const [xaiDraft, setXaiDraft] = useState("");
-  const [runwareDraft, setRunwareDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [balances, setBalances] = useState<Record<string, BalanceRow>>({});
   const [balBusy, setBalBusy] = useState(false);
@@ -95,10 +92,6 @@ export default function SettingsPanel({
   const [retentionNever, setRetentionNever] = useState(false);
   const [v1Root, setV1Root] = useState("");
   const [inboxDraft, setInboxDraft] = useState("");
-  const [comfyUrl, setComfyUrl] = useState("http://127.0.0.1:8188");
-  const [useLocalComfy, setUseLocalComfy] = useState(false);
-  const [comfyStatus, setComfyStatus] = useState<"Connected" | "Offline" | "">("");
-  const [comfyTesting, setComfyTesting] = useState(false);
 
   async function loadSettings() {
     const res = await fetch("/settings");
@@ -109,8 +102,6 @@ export default function SettingsPanel({
     setInboxDraft(
       body.preferences?.resolve_inbox || body.paths?.resolve_inbox || "",
     );
-    setComfyUrl(body.preferences?.comfy_url || "http://127.0.0.1:8188");
-    setUseLocalComfy(Boolean(body.preferences?.use_local_comfy_music));
     const days = body.preferences?.retention_days;
     if (days == null) {
       setRetention(90);
@@ -138,12 +129,10 @@ export default function SettingsPanel({
       const body = (await res.json()) as {
         fal?: BalanceRow;
         xai?: BalanceRow;
-        runware?: BalanceRow;
       };
       setBalances({
         fal: body.fal ?? {},
         xai: body.xai ?? {},
-        runware: body.runware ?? {},
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Balance refresh failed.";
@@ -174,7 +163,6 @@ export default function SettingsPanel({
         body: JSON.stringify({
           fal_key: falDraft.trim() || null,
           xai_api_key: xaiDraft.trim() || null,
-          runware_key: runwareDraft.trim() || null,
         }),
       });
       const body = (await res.json()) as SettingsBody & { detail?: string };
@@ -182,7 +170,6 @@ export default function SettingsPanel({
       setSettings(body);
       setFalDraft("");
       setXaiDraft("");
-      setRunwareDraft("");
       toast("Keys saved.");
       void loadBalances();
     } catch (err) {
@@ -234,58 +221,6 @@ export default function SettingsPanel({
       );
     } catch (err) {
       toast(err instanceof Error ? err.message : "Save failed.", true);
-    }
-  }
-
-  async function saveComfy() {
-    try {
-      const res = await fetch("/settings/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          comfy_url: comfyUrl.trim() || "http://127.0.0.1:8188",
-          use_local_comfy_music: useLocalComfy,
-        }),
-      });
-      const body = (await res.json()) as {
-        ok?: boolean;
-        detail?: string;
-        preferences?: { comfy_url?: string; use_local_comfy_music?: boolean };
-      };
-      if (!res.ok || body.ok === false) {
-        throw new Error(body.detail || "Could not save Comfy settings.");
-      }
-      setComfyUrl(body.preferences?.comfy_url || "http://127.0.0.1:8188");
-      setUseLocalComfy(Boolean(body.preferences?.use_local_comfy_music));
-      toast("Comfy settings saved.");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Save failed.", true);
-    }
-  }
-
-  async function testComfy() {
-    setComfyTesting(true);
-    try {
-      await saveComfy();
-      const res = await fetch("/comfy/status");
-      const body = (await res.json()) as {
-        status?: string;
-        error?: string;
-        ok?: boolean;
-      };
-      const status = body.status === "Connected" ? "Connected" : "Offline";
-      setComfyStatus(status);
-      if (status !== "Connected") {
-        toast(
-          body.error || "ComfyUI is not running. Start Comfy, then retry.",
-          true,
-        );
-      }
-    } catch {
-      setComfyStatus("Offline");
-      toast("ComfyUI is not running. Start Comfy, then retry.", true);
-    } finally {
-      setComfyTesting(false);
     }
   }
 
@@ -352,8 +287,8 @@ export default function SettingsPanel({
       <section className="settings-sec">
         <h3>API keys</h3>
         <p className="hint">
-          Stored locally (not committed). Paste a new value to replace. Runware
-          is for Frame / Aleph only.
+          Stored locally (not committed). Paste a new value to replace. Frame
+          Editor uses the fal key.
         </p>
         <KeyField
           label="fal"
@@ -369,13 +304,6 @@ export default function SettingsPanel({
           onChange={setXaiDraft}
           href={dash.xai}
         />
-        <KeyField
-          label="Runware"
-          mask={keys?.runware?.mask}
-          value={runwareDraft}
-          onChange={setRunwareDraft}
-          href={dash.runware}
-        />
         <button
           type="button"
           className="ghost"
@@ -383,59 +311,6 @@ export default function SettingsPanel({
           onClick={() => void saveKeys()}
         >
           {saving ? "Saving…" : "Save keys"}
-        </button>
-      </section>
-
-      <section className="settings-sec">
-        <h3>Local Comfy</h3>
-        <p className="hint">
-          Character Front / angles / Confirm and ACE-Step talk to ComfyUI at this
-          URL only (default http://127.0.0.1:8188). Start Comfy first. This app
-          on :8000 is not Comfy. Character Builder Local Comfy is available when
-          this status is Connected; the Local toggle is disabled while Offline.
-        </p>
-        <label className="settings-field">
-          <span>COMFY_URL</span>
-          <input
-            className="model"
-            value={comfyUrl}
-            placeholder="http://127.0.0.1:8188"
-            onChange={(e) => setComfyUrl(e.target.value)}
-          />
-        </label>
-        <div className="source-row">
-          <button
-            type="button"
-            className="ghost"
-            disabled={comfyTesting}
-            onClick={() => void testComfy()}
-          >
-            {comfyTesting ? "Testing…" : "Test connection"}
-          </button>
-          {comfyStatus ? (
-            <span
-              className={
-                comfyStatus === "Connected" ? "comfy-status on" : "comfy-status off"
-              }
-            >
-              {comfyStatus}
-            </span>
-          ) : null}
-        </div>
-        <label className="param check">
-          <input
-            type="checkbox"
-            checked={useLocalComfy}
-            onChange={(e) => setUseLocalComfy(e.target.checked)}
-          />
-          Use local Comfy for music
-        </label>
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => void saveComfy()}
-        >
-          Save Comfy
         </button>
       </section>
 
@@ -541,7 +416,6 @@ export default function SettingsPanel({
         <h3>Balances</h3>
         <BalanceLine name="fal" row={balances.fal} />
         <BalanceLine name="xAI" row={balances.xai} />
-        <BalanceLine name="Runware" row={balances.runware} />
         <button
           type="button"
           className="ghost"
@@ -637,7 +511,7 @@ export default function SettingsPanel({
       <section className="settings-sec">
         <h3>Support</h3>
         <p className="hint">
-          AI Media Studio is free. API usage is billed by fal / xAI / Runware on
+          AI Media Studio is free. API usage is billed by fal / xAI on
           your accounts. Donations are optional and support the developer.
         </p>
         <button type="button" className="ghost" onClick={() => void openDonate()}>

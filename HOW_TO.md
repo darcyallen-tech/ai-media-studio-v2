@@ -1,6 +1,6 @@
 # AI Media Studio V2 — How to
 
-Start from a zip on Windows. You pay fal / xAI / Runware for usage. This app is free.
+Start from a zip on Windows. You pay fal / xAI for usage. This app is free.
 
 Keys never belong in this file. Paste them only in Settings.
 
@@ -36,19 +36,14 @@ Under **API keys**, paste one or more, then **Save keys**. The field shows `(not
 
 | Key | Need it for | Get a key |
 |-----|-------------|-----------|
-| **fal** | Almost all stills, video, audio, Tools | [fal dashboard](https://fal.ai/dashboard/keys) |
+| **fal** | Stills, video, audio, Tools, and Frame Editor | [fal dashboard](https://fal.ai/dashboard/keys) |
 | **xAI** (optional) | Prompt Enhance / Grok text. Imagine models still use fal. | [xAI API keys](https://console.x.ai/team/default/api-keys) |
-| **Runware** (optional) | Frame Editor / Aleph only | [Runware keys](https://my.runware.ai/keys) |
 
 Each row has a **dashboard** link. Billing links are under the balance lines in Settings.
 
-You can use the app with **fal only**. Add Runware when you want Frame Editor. Add xAI when you want Enhance.
+You can use the app with **fal only**. Add xAI when you want Enhance.
 
-**Local Comfy character pipeline (optional).** Start ComfyUI first — it must already be running. Settings → COMFY_URL (`http://127.0.0.1:8188`) → **Test connection**. Character **Generate Front** is Z-Image (~2 MP 9:16). Side / ¾ / Back / Close-up / Top need Front first (Qwen Multiangle). **Confirm** on a Result still is SeedVR 4K (`*_4k.png`); later angles still use the 2 MP Front. No fal/xAI keys for those three. **16 GB VRAM recommended.** Workflows: `workflows/comfy/`. If Comfy is down: “ComfyUI is not running. Start Comfy, then retry.”
-
-**Local ACE-Step 1.5 (optional).** Same Comfy URL. Enhance on ACE-Step rewrites into comma **tags** + `[Section]` **lyrics** (not MiniMax/Suno prose). This app on **:8000** is not Comfy. MiniMax / ElevenLabs stay on fal. Cost $0.00.
-
-**Local YuE2 (optional).** Same Comfy URL. Audio → Music → YuE2 Text-to-Music, YuE2 Cover, or YuE2 Re-render from ABC. Cost $0.00. Cover needs a reference clip. Re-render needs an ABC score. Text-to-music can paste a previous ABC to skip planning. YuE2 weights are CC-BY-NC (personal/testing; not for selling tracks as-is). If Comfy is stopped, you get a Comfy error — these models do not fall back to fal.
+Character Builder and music both use fal. A song name still names the saved music file.
 
 ---
 
@@ -99,17 +94,17 @@ The clip lands in the same dated outputs folder and in Library (Video filter).
 
 ---
 
-## 6. Frame Editor (Aleph / Runware)
+## 6. Frame Editor
 
-Needs a **Runware** key. If it is missing, the Frame node tells you to open Settings.
+Needs a **fal** key. If it is missing, the Frame node tells you to open Settings.
 
-1. Mode: **Frame**. Model is **Aleph 2.0 (Runware)**.
-2. Drop a clip on the source (about 2–30 seconds; longer clips are prepared and trimmed).
-3. Play, **pin** a frame (up to 5).
-4. Edit that pin (still edit), apply it back onto the pin.
-5. Generate. Output length follows the source (2–30 s).
+1. Mode: **Frame**. Pick a model.
+2. **LTX 2.5 Shot Edit** uses the pin times (up to 10 pins, about 1–10 seconds).
+3. **Happy Wan** and **Happy Wan Prime** keep the pin strip, but the note on the node says the times are not sent. The stills go in as references.
+4. **Kling 4.0 Edit** uses the pins in time order as first, middle, and last frames. The note says exact times are not sent. Clips are 3–30 seconds.
+5. Drop a clip, play, pin a frame, edit that still, apply it back, then Generate.
 
-This path is Runware-only. Fal video models do not replace it.
+Output length follows the source. A clip that is too long is trimmed, and the prepare step says so.
 
 ---
 
@@ -165,8 +160,8 @@ Library row or Result node → **Send to Resolve**. Needs Resolve running with i
 | No window, or only a browser tab | Install [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), restart the exe. |
 | Second copy of the app | 8000 was busy; the new one is on **8001**. Close the extra window if you did not want two. |
 | App exits immediately | 8000 **and** 8001 are in use. Close other Studio windows (or whatever bound those ports) and retry. |
-| Generate blocked / “key not set” | Settings → fal (or Runware for Frame) → paste → **Save keys**. Mask should leave `(not set)`. |
-| Frame Editor blocked | Runware key only. fal does not unlock Aleph. |
+| Generate blocked / “key not set” | Settings → fal → paste → **Save keys**. Mask should leave `(not set)`. |
+| Frame Editor blocked | Same fal key as the rest of the app. |
 | Est. cost is a dash | Wrong model id or the helper could not price it. Switch model or check Settings keys. |
 | Still/clip not on disk where you looked | Packaged app writes `%LOCALAPPDATA%\AI Media Studio V2\outputs\`, not the unzip folder. |
 | From Resolve is empty | Set Resolve inbox in Settings, then Refresh. |

@@ -981,44 +981,25 @@ IMAGE_EDIT_MODELS: dict[str, ImageEditModelSpec] = {
             "from input; quality auto/low/medium/high (default high). Token-billed."
         ),
     ),
-    "mai image 2.5 pro": ImageEditModelSpec(
-        key="mai image 2.5 pro",
-        label="Image · MAI-Image-2.5-Pro (edit)",
-        endpoint="microsoft/mai-image-2.5-pro/edit",
+    "mai image 2.7": ImageEditModelSpec(
+        key="mai image 2.7",
+        label="Image · MAI-Image-2.7 (edit)",
+        endpoint="microsoft/mai-image-2.7/edit",
         image_field="image_urls",
         multi_image=True,
-        max_ref_images=1,
+        max_ref_images=5,
         max_num_images=1,
-        resolution_param=None,
+        resolution_param="resolution",
         image_size_param=None,
-        default_resolution="auto",
-        allowed_resolutions=("auto",),
+        default_resolution="1K",
+        allowed_resolutions=("1K", "2K"),
         aspect_ratio_param=None,
-        default_output_format="jpeg",
-        cost_per_image=0.22,
+        default_output_format="png",
+        cost_per_image=0.05,
         notes=(
-            "Microsoft MAI-Image-2.5-Pro edit on fal. "
-            "Est. ~$0.18–$0.27/image (token-billed: text + image in/out)."
-        ),
-    ),
-    "mai image 2.5": ImageEditModelSpec(
-        key="mai image 2.5",
-        label="Image · MAI-Image-2.5 (edit)",
-        endpoint="microsoft/mai-image-2.5/edit",
-        image_field="image_urls",
-        multi_image=True,
-        max_ref_images=1,
-        max_num_images=1,
-        resolution_param=None,
-        image_size_param=None,
-        default_resolution="auto",
-        allowed_resolutions=("auto",),
-        aspect_ratio_param=None,
-        default_output_format="jpeg",
-        cost_per_image=0.06,
-        notes=(
-            "Microsoft MAI-Image-2.5 edit — lighter/faster than Pro. "
-            "Est. ~$0.05–$0.08/image (token-billed)."
+            "Microsoft MAI-Image-2.7 edit. Up to 5 stills. "
+            "Token-billed: about $0.043 for 1024 image-in + 1024 image-out tokens, plus text. "
+            "Replaces MAI-Image-2.5 and 2.5 Pro, which no longer have a live fal API."
         ),
     ),
     "nano banana pro": ImageEditModelSpec(
@@ -1360,59 +1341,6 @@ IMAGE_EDIT_MODELS: dict[str, ImageEditModelSpec] = {
 }
 
 VIDEO_MODELS: dict[str, VideoModelSpec] = {
-    # --- Short pin-edit / identity restyle (Create V2V only — not Frame Editor) ---
-    "id v2v": VideoModelSpec(
-        key="id v2v",
-        label="ID-V2V (identity restyle / short pin-edit)",
-        endpoint="fal-ai/id-v2v",
-        task="video_edit",
-        video_field="video_url",
-        image_field=None,
-        multi_image=False,
-        max_ref_images=1,
-        keep_audio_param=None,
-        auto_image_refs_in_prompt=False,
-        duration_param=None,
-        default_duration="5",
-        min_duration_seconds=5.0,
-        max_duration_seconds=15.0,
-        allowed_durations=("5", "8", "10", "15"),
-        resolution_param="resolution",
-        allowed_resolutions=("480p", "720p"),
-        default_resolution="720p",
-        cost_per_second=0.20,
-        notes=(
-            "Partial pin-edit. For 2–30s multi-pin use Frame Editor (Aleph). "
-            "Source video plus a restyled first frame. Optional indexed keyframes. "
-            "480p/720p only, at most 241 frames. Est. $0.20/s."
-        ),
-    ),
-    "id v2v relight": VideoModelSpec(
-        key="id v2v relight",
-        label="ID-V2V Relight (short pin-edit)",
-        endpoint="fal-ai/id-v2v/relight",
-        task="video_edit",
-        video_field="video_url",
-        image_field=None,
-        multi_image=False,
-        max_ref_images=1,
-        keep_audio_param=None,
-        auto_image_refs_in_prompt=False,
-        duration_param=None,
-        default_duration="5",
-        min_duration_seconds=5.0,
-        max_duration_seconds=15.0,
-        allowed_durations=("5", "8", "10", "15"),
-        resolution_param="resolution",
-        allowed_resolutions=("480p", "720p"),
-        default_resolution="720p",
-        cost_per_second=0.20,
-        notes=(
-            "Partial pin-edit. For 2–30s multi-pin use Frame Editor (Aleph). "
-            "Relight sibling: source video plus a relit first frame. "
-            "480p/720p only, at most 241 frames. Est. $0.20/s."
-        ),
-    ),
     "ray 3.2 v2v": VideoModelSpec(
         key="ray 3.2 v2v",
         label="Ray 3.2 V2V",
@@ -1438,7 +1366,7 @@ VIDEO_MODELS: dict[str, VideoModelSpec] = {
             "Luma Ray 3.2 video-to-video. Duration 5s or 10s only. "
             "Source video, optional start image or indexed keyframes. "
             "540p/720p/1080p. Est. $0.72 / $1.08 / $2.16 for 5s; 10s doubles. "
-            "Not Frame Editor — Aleph remains the 2–30s multi-pin path."
+            "Not the Frame Editor. Frame Editor uses LTX Shot Edit, Happy Wan, or Kling 4.0."
         ),
     ),
     # --- Video-to-video edit (camera-lock / motion-preserving) ---
@@ -2745,15 +2673,19 @@ _ALIASES: dict[str, str] = {
     "image · gpt image 2 (edit)": "gpt image 2",
     "openai/gpt-image-2/edit": "gpt image 2",
     "openai/gpt-image-2": "gpt image 2",
-    "mai image 2.5 pro": "mai image 2.5 pro",
-    "mai-image-2.5-pro": "mai image 2.5 pro",
-    "mai-image-2.5-pro edit": "mai image 2.5 pro",
-    "image · mai-image-2.5-pro (edit)": "mai image 2.5 pro",
-    "microsoft/mai-image-2.5-pro/edit": "mai image 2.5 pro",
-    "mai image 2.5": "mai image 2.5",
-    "mai-image-2.5": "mai image 2.5",
-    "image · mai-image-2.5 (edit)": "mai image 2.5",
-    "microsoft/mai-image-2.5/edit": "mai image 2.5",
+    "mai image 2.7": "mai image 2.7",
+    "mai-image-2.7": "mai image 2.7",
+    "image · mai-image-2.7 (edit)": "mai image 2.7",
+    "microsoft/mai-image-2.7/edit": "mai image 2.7",
+    "mai image 2.5 pro": "mai image 2.7",
+    "mai-image-2.5-pro": "mai image 2.7",
+    "mai-image-2.5-pro edit": "mai image 2.7",
+    "image · mai-image-2.5-pro (edit)": "mai image 2.7",
+    "microsoft/mai-image-2.5-pro/edit": "mai image 2.7",
+    "mai image 2.5": "mai image 2.7",
+    "mai-image-2.5": "mai image 2.7",
+    "image · mai-image-2.5 (edit)": "mai image 2.7",
+    "microsoft/mai-image-2.5/edit": "mai image 2.7",
     "flux 2 flex": "flux 2 flex",
     "flux 2 flex (edit)": "flux 2 flex",
     "image · flux 2 flex (edit)": "flux 2 flex",
@@ -2776,11 +2708,6 @@ _ALIASES: dict[str, str] = {
     "bytedance/seedream/v4.5/edit": "seedream 5 pro",
     # video
     "kling edit": "kling o3 standard edit",
-    "id v2v": "id v2v",
-    "id-v2v": "id v2v",
-    "fal-ai/id-v2v": "id v2v",
-    "id v2v relight": "id v2v relight",
-    "fal-ai/id-v2v/relight": "id v2v relight",
     "ray 3.2 v2v": "ray 3.2 v2v",
     "luma/agent/ray/v3.2/video-to-video": "ray 3.2 v2v",
     "kling o3 standard edit": "kling o3 standard edit",
@@ -3033,8 +2960,7 @@ def model_dropdown_choices() -> list[str]:
         "gpt image 2.5 flare",
         "gpt image 2.5 sunburst",
         "gpt image 2",
-        "mai image 2.5 pro",
-        "mai image 2.5",
+        "mai image 2.7",
         "nano banana pro",
         "nano banana 2",
         "qwen image 3",
@@ -3050,8 +2976,6 @@ def model_dropdown_choices() -> list[str]:
             labels.append(spec.label)
     # Video V2V edit (camera-lock workflow) + extend
     for key in (
-        "id v2v",
-        "id v2v relight",
         "ray 3.2 v2v",
         "kling o3 standard edit",
         "kling o3 pro edit",
@@ -3593,15 +3517,6 @@ def _pin_seconds(spec: VideoModelSpec, raw: Any) -> str:
     return spec.nearest_duration(raw)
 
 
-def _id_v2v_frames(seconds: str) -> int:
-    try:
-        n = float(str(seconds).lower().replace("s", "").strip())
-    except (TypeError, ValueError):
-        n = 5.0
-    frames = int(round(n * 16))
-    return max(17, min(241, frames))
-
-
 def _indexed_keyframes(raw: Any) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         return []
@@ -3630,7 +3545,7 @@ def _build_short_pin_edit_arguments(
     image_urls: list[str] | None = None,
     parameters: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    """ID-V2V / Ray 3.2 V2V. Source clip required. No 4K and no 30s."""
+    """Ray 3.2 V2V. Source clip required. No 4K and no 30s."""
     params = dict(parameters or {})
     notes: list[str] = []
     other = params.get("other") if isinstance(params.get("other"), dict) else {}
@@ -3640,7 +3555,6 @@ def _build_short_pin_edit_arguments(
     if not video_url:
         raise ValueError("video_url is required for video editing.")
     stills = [u for u in (image_urls or []) if str(u).strip()]
-    ep = (spec.endpoint or "").lower()
     dur_in = params.get("duration") or params.get("duration_seconds")
     if dur_in is None:
         dur_in = other.get("duration", other.get("duration_seconds"))
@@ -3649,43 +3563,23 @@ def _build_short_pin_edit_arguments(
         str(params.get("resolution") or other.get("resolution") or "")
     )
     args: dict[str, Any] = {"prompt": prompt_out, "video_url": video_url}
-    if "id-v2v" in ep:
-        if not stills:
-            raise ValueError(
-                "ID-V2V needs a restyled first-frame still plus the source video. "
-                "Partial pin-edit. For 2–30s multi-pin use Frame Editor (Aleph)."
-            )
-        args["image_url"] = stills[0]
-        args["resolution"] = res or "720p"
-        args["num_frames"] = _id_v2v_frames(seconds)
-        kfs = _indexed_keyframes(params.get("keyframes") or other.get("keyframes"))
-        if kfs:
-            args["keyframes"] = kfs
-        if len(stills) > 1 and not kfs:
-            notes.append(
-                "Extra stills need frame_index keyframes. Only the first frame was sent."
-            )
-        notes.append(
-            "Partial pin-edit. For 2–30s multi-pin use Frame Editor (Aleph)."
-        )
-    else:
-        args["duration"] = f"{seconds}s" if not str(seconds).endswith("s") else str(seconds)
-        args["resolution"] = res or "540p"
-        kfs = _indexed_keyframes(params.get("keyframes") or other.get("keyframes"))
-        indexes = params.get("keyframe_indexes") or other.get("keyframe_indexes")
-        if kfs:
-            args["keyframes"] = [item["image_url"] for item in kfs]
-            args["keyframe_indexes"] = [item["frame_index"] for item in kfs]
-        elif (
-            isinstance(indexes, list)
-            and stills
-            and len(indexes) == len(stills)
-        ):
-            args["keyframes"] = stills[:64]
-            args["keyframe_indexes"] = [int(i) for i in indexes[:64]]
-        elif stills:
-            args["start_image_url"] = stills[0]
-        notes.append("Ray 3.2 V2V is 5s or 10s only. Aleph stays on Frame Editor.")
+    args["duration"] = f"{seconds}s" if not str(seconds).endswith("s") else str(seconds)
+    args["resolution"] = res or "540p"
+    kfs = _indexed_keyframes(params.get("keyframes") or other.get("keyframes"))
+    indexes = params.get("keyframe_indexes") or other.get("keyframe_indexes")
+    if kfs:
+        args["keyframes"] = [item["image_url"] for item in kfs]
+        args["keyframe_indexes"] = [item["frame_index"] for item in kfs]
+    elif (
+        isinstance(indexes, list)
+        and stills
+        and len(indexes) == len(stills)
+    ):
+        args["keyframes"] = stills[:64]
+        args["keyframe_indexes"] = [int(i) for i in indexes[:64]]
+    elif stills:
+        args["start_image_url"] = stills[0]
+    notes.append("Ray 3.2 V2V is 5s or 10s only. Longer pin edits use Frame Editor.")
     seed = params.get("seed", other.get("seed"))
     if seed is not None and str(seed).strip() != "":
         try:
@@ -3784,9 +3678,7 @@ def build_video_edit_arguments(
     if spec.task != "video_edit":
         raise ValueError(f"Model {spec.key} is not a video_edit model.")
     ep = (spec.endpoint or "").lower()
-    if ep in ("fal-ai/id-v2v", "fal-ai/id-v2v/relight") or ep.endswith(
-        "/ray/v3.2/video-to-video"
-    ):
+    if ep.endswith("/ray/v3.2/video-to-video"):
         return _build_short_pin_edit_arguments(
             spec,
             prompt=prompt,

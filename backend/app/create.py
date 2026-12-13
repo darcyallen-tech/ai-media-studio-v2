@@ -204,6 +204,28 @@ def _ref_image_count(slots: CreateSlots) -> int:
     return n
 
 
+def _retired_or_unknown(model_id: str | None) -> str:
+    blob = (model_id or "").lower()
+    if "id-v2v" in blob or "id v2v" in blob:
+        return (
+            "ID-V2V is no longer on fal, so it was removed. "
+            "Pick another V2V model, or use Frame Editor for pin edits."
+        )
+    if "avatar-x" in blob or "mirage avatar" in blob or "avatar x" in blob:
+        return (
+            "Mirage Avatar X is no longer on fal, so it was removed. "
+            "Pick another video model."
+        )
+    if "juggernaut" in blob:
+        return (
+            "Juggernaut Flux inpaint is no longer on fal. "
+            "Flux Dev Inpaint is the closest replacement."
+        )
+    if "luma-photon" in blob or "photon reframe" in blob:
+        return "Luma Photon reframe is no longer on fal. Image Reframe is the replacement."
+    return f"Unknown model: {model_id or '(none)'}."
+
+
 def validate(state: CreateState) -> list[str]:
     """Return human-readable errors; empty list means the state can generate."""
     errors: list[str] = []
@@ -218,7 +240,7 @@ def validate(state: CreateState) -> list[str]:
         surface=state.surface,
     )
     if entry is None:
-        errors.append(f"Unknown model: {state.model_id or '(none)'}.")
+        errors.append(_retired_or_unknown(state.model_id))
         return errors
     if modality and modality not in entry.modalities:
         errors.append(
@@ -277,12 +299,6 @@ def validate(state: CreateState) -> list[str]:
             )
     elif modality == "v2v":
         _need("source_video", "V2V needs a source clip.")
-        ep = (entry.endpoint or "").lower()
-        if "id-v2v" in ep and not slots.filled("start_still") and not _ref_image_count(slots):
-            errors.append(
-                "ID-V2V needs a restyled first-frame still. "
-                "Partial pin-edit. For 2–30s multi-pin use Frame Editor (Aleph)."
-            )
     elif modality == "bridge":
         _need("start_still", "Bridge needs a start still.")
         _need("end_still", "Bridge needs an end still (first→last).")
@@ -558,7 +574,7 @@ def generate(
     on_progress: ProgressCallback | None = None,
 ) -> CreateResult:
     """
-    Single generate path: validate → dispatch to today's fal/Runware helpers.
+    Single generate path: validate → dispatch to the fal helpers.
 
     Studio I2I / R2I / Region / I2V / R2V / V2V → ``services.generate``.
     Studio T2I / T2V and all Creative Vision modes → ``run_vision``.

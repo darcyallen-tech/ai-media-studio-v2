@@ -35,13 +35,9 @@ import {
   pickSceneAspect,
   sortSheetComposeModels,
   useSheetModels,
-  ANGLE_CAM_PRESETS,
-  LOCAL_WORKFLOWS,
-  comfyCostLine,
-  qwenCameraReadout,
   type SheetAngleChip,
 } from "./sheetUi";
-import { localStamp, songSlug } from "./songName";
+import { songSlug } from "./songName";
 import {
   writeLibraryPayload,
   type GenerateResponse,
@@ -51,35 +47,6 @@ import {
 
 export type ResultFlowNode = Node<ResultNodeData, "result">;
 
-function abcFromResult(result: GenerateResponse): string {
-  const direct = (result.abc || "").trim();
-  if (direct) return direct;
-  for (const row of result.notes || []) {
-    const text = String(row || "");
-    if (text.startsWith("ABC:\n")) return text.slice(4).trim();
-  }
-  return "";
-}
-
-function downloadYueAbc(abc: string, mediaPath?: string, songName?: string) {
-  const slug = songSlug(songName || "");
-  const base = (mediaPath || "AIMS_YuE2").split(/[/\\]/).pop() || "AIMS_YuE2";
-  const stem = base.replace(/\.[^.]+$/, "") || "AIMS_YuE2";
-  const name = slug
-    ? `${slug}_${localStamp()}.abc`
-    : stem.startsWith("AIMS_YuE2")
-      ? `${stem}.abc`
-      : `AIMS_YuE2_${stem}.abc`;
-  const blob = new Blob([abc], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-  toast("ABC download started. The score is also saved beside the WAV.");
-}
-
 export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>) {
   const isSheet =
     data.slot === "sheet" ||
@@ -88,7 +55,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
     data.sheetKind === "character" ||
     data.sheetKind === "scene" ||
     data.sheetKind === "prop";
-  const isComfyChar = data.localPipeline === "comfy-character";
+  const retiredLocal = data.localPipeline === "comfy-character";
   const models = useSheetModels();
   const [liveCompose, setLiveCompose] = useState<typeof models.r2i>([]);
   useEffect(() => {
@@ -209,23 +176,6 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
   const [enhancingPrompt, setEnhancingPrompt] = useState(false);
   const [creativeEnhance, setCreativeEnhance] = useState(false);
 
-  const [comfyPhase, setComfyPhase] = useState("");
-  const [comfyElapsed, setComfyElapsed] = useState(0);
-  const comfyStartRef = useRef(0);
-  const camPreset =
-    ANGLE_CAM_PRESETS[data.slot || ""] || ANGLE_CAM_PRESETS.side;
-  const [hAngle, setHAngle] = useState(
-    Number.isFinite(data.hAngle) ? Number(data.hAngle) : camPreset.h,
-  );
-  const [vAngle, setVAngle] = useState(
-    Number.isFinite(data.vAngle) ? Number(data.vAngle) : camPreset.v,
-  );
-  const [zoom, setZoom] = useState(
-    Number.isFinite(data.zoom) ? Number(data.zoom) : camPreset.zoom,
-  );
-  const [defaultPrompts, setDefaultPrompts] = useState(
-    data.defaultPrompts !== false,
-  );
   const hasXai = useXaiKey();
   const [angleChips, setAngleChips] = useState<SheetAngleChip[]>([]);
   const [pickedSlots, setPickedSlots] = useState<string[]>([]);
@@ -248,12 +198,6 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
   useEffect(() => {
     setAnglePrompt(data.prompt || "");
   }, [data.prompt]);
-  useEffect(() => {
-    if (Number.isFinite(data.hAngle)) setHAngle(Number(data.hAngle));
-    if (Number.isFinite(data.vAngle)) setVAngle(Number(data.vAngle));
-    if (Number.isFinite(data.zoom)) setZoom(Number(data.zoom));
-    if (data.defaultPrompts !== undefined) setDefaultPrompts(data.defaultPrompts !== false);
-  }, [data.hAngle, data.vAngle, data.zoom, data.defaultPrompts, data.slot]);
   useEffect(() => {
     if (data.fields && typeof data.fields === "object") setSheetFields(data.fields);
   }, [data.fields]);
@@ -306,23 +250,6 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
     if (!data.generating) setBusy(false);
   }, [data.generating]);
   useEffect(() => {
-    if (!busy || !isComfyChar) return;
-    comfyStartRef.current = Date.now();
-    setComfyElapsed(0);
-    const id = window.setInterval(() => {
-      setComfyElapsed((Date.now() - comfyStartRef.current) / 1000);
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [busy, isComfyChar]);
-  useEffect(() => {
-    if (isComfyChar) {
-      const slot = data.slot || "front";
-      const wf =
-        slot === "front" ? LOCAL_WORKFLOWS.front : LOCAL_WORKFLOWS.angle;
-      setEstimate(comfyCostLine(wf));
-      setEstimateBusy(false);
-      return;
-    }
     const costModel = isSheet ? selectedModel : isSceneAngle ? angleModel : null;
     if (!costModel?.id || !(isSheet || isSceneAngle)) {
       setEstimate("");
@@ -378,7 +305,6 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
     fluxEdit,
     isHeroT2i,
     angleModel?.id,
-    isComfyChar,
   ]);
   useEffect(() => {
     if (!isSheetPicker) {
@@ -457,7 +383,6 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
   }, [isSheetPicker, cap, angleChips, isSceneSheet]);
 
   const result = data.result;
-  const yueAbc = abcFromResult(result);
   const paths = (result.result_paths ?? []).length
     ? result.result_paths ?? []
     : localUrl
@@ -680,159 +605,15 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
     }
   }
 
-  function pushCamera(
-    next: Partial<{
-      hAngle: number;
-      vAngle: number;
-      zoom: number;
-      defaultPrompts: boolean;
-    }>,
-  ) {
-    const cam = {
-      hAngle: next.hAngle ?? hAngle,
-      vAngle: next.vAngle ?? vAngle,
-      zoom: next.zoom ?? zoom,
-      defaultPrompts: next.defaultPrompts ?? defaultPrompts,
-    };
-    data.onCamera?.(cam);
-  }
-
-  async function runComfyCharacter(kind: "front" | "angle" | "confirm") {
-    const slot = data.slot || "front";
-    const prompt = slot === "front" ? anglePrompt.trim() : "";
-    if (kind === "front" && !prompt) {
-      setLocalError("Apply selection first — Front prompt is empty.");
-      return;
-    }
-    if (kind === "angle" && slot !== "front" && !data.sourceStill) {
-      const msg = "Generate Front first.";
-      setLocalError(msg);
-      toast(msg, true);
-      return;
-    }
-    if (kind === "confirm" && !copyPath && !data.sourceStill) {
-      setLocalError("Generate first.");
-      return;
-    }
-    setBusy(true);
-    setLocalError(null);
-    setComfyPhase("Queued in Comfy…");
-    data.onBusy?.(true, null);
-    let failMsg: string | null = null;
-    try {
-      let assetId = data.assetId || "";
-      if (!assetId) {
-        const created = await fetch("/assets/sheet/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            kind: "character",
-            name: data.name || "Character",
-            fields: data.fields || {},
-            notes: "",
-          }),
-        });
-        const draft = await readJson(created);
-        const item = (draft.item || null) as { id?: string } | null;
-        if (!created.ok || !item?.id) {
-          throw new Error(errorFromBody(draft, "Could not create character draft."));
-        }
-        assetId = item.id;
-      }
-      const job =
-        kind === "confirm" ? "confirm" : slot === "front" ? "front" : "angle";
-      const res = await fetch("/comfy/character", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          job,
-          asset_id: assetId,
-          slot,
-          prompt,
-          source_still:
-            kind === "confirm"
-              ? copyPath || data.sourceStill || ""
-              : slot === "front"
-                ? ""
-                : data.sourceStill || "",
-          h_angle: hAngle,
-          v_angle: vAngle,
-          zoom,
-          default_prompts: defaultPrompts,
-        }),
-      });
-      const body = await readJson(res);
-      const item = (body.item || null) as {
-        identity?: Record<string, string>;
-        identity_urls?: Record<string, string>;
-        still_path?: string;
-        url?: string;
-        prompt?: string;
-        cost?: string;
-        path?: string;
-        preview_path?: string;
-        qwen_source?: string;
-        confirmed_4k?: boolean;
-        duration_sec?: number;
-        workflow?: string;
-      } | null;
-      if (res.status === 404) {
-        throw new Error(
-          errorFromBody(
-            body,
-            "POST /comfy/character 404 — Local Comfy client missing, not falling back to fal.",
-          ),
-        );
-      }
-      if (!res.ok || !item) {
-        throw new Error(errorFromBody(body, "Comfy generate failed."));
-      }
-      const qwenPath =
-        item.qwen_source || item.identity?.[slot] || item.path || "";
-      const previewPath = item.preview_path || item.path || qwenPath;
-      const url = item.url || item.identity_urls?.[slot] || "";
-      const shown = url
-        ? `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`
-        : "";
-      if (shown) setLocalUrl(shown);
-      data.onGenerated?.({
-        slot,
-        assetId,
-        path: qwenPath,
-        url: shown,
-        prompt: item.prompt || prompt,
-        cost:
-          item.cost ||
-          comfyCostLine(
-            item.workflow ||
-              (kind === "confirm"
-                ? LOCAL_WORKFLOWS.confirm
-                : slot === "front"
-                  ? LOCAL_WORKFLOWS.front
-                  : LOCAL_WORKFLOWS.angle),
-          ),
-        resolution: size || data.resolution,
-        previewPath,
-        previewUrl: shown,
-      });
-    } catch (err: unknown) {
-      failMsg = err instanceof Error ? err.message : "Comfy generate failed.";
-      setLocalError(failMsg);
-      toast(failMsg, true);
-    } finally {
-      setBusy(false);
-      setComfyPhase("");
-      data.onBusy?.(false, failMsg);
-    }
-  }
-
   async function runAngleJob(ev?: { preventDefault?: () => void; stopPropagation?: () => void }) {
     ev?.preventDefault?.();
     ev?.stopPropagation?.();
     if (busy || data.generating) return;
-    if (data.localPipeline === "comfy-character") {
-      const slot = data.slot || "front";
-      await runComfyCharacter(slot === "front" ? "front" : "angle");
+    if (retiredLocal && !anglePrompt.trim()) {
+      const msg =
+        "Local generation was removed. Open Character Builder and generate this angle again.";
+      setLocalError(msg);
+      toast(msg, true);
       return;
     }
     const prompt = anglePrompt.trim();
@@ -1059,11 +840,7 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
       <div className="node-body nodrag">
         <p className="meta">
           <span>
-            {data.generating || (isComfyChar && busy)
-              ? isComfyChar
-                ? `${comfyPhase || "Queued in Comfy…"}${comfyElapsed >= 1 ? ` ${comfyElapsed.toFixed(0)}s` : ""}`
-                : "Generating…"
-              : costLine || "—"}
+            {data.generating || busy ? "Generating…" : costLine || "—"}
           </span>
           {result.duration_sec ? (
             <span>{formatDuration(result.duration_sec)}</span>
@@ -1157,46 +934,6 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
             </p>
           ) : null}
         </div>
-        {yueAbc ? (
-          <div className="yue-abc">
-            <span className="field-label">ABC</span>
-            <textarea className="prompt nodrag nowheel" rows={6} readOnly value={yueAbc} />
-            <div className="yue-abc-actions">
-              <button
-                type="button"
-                className="ghost nodrag"
-                onClick={() => {
-                  void navigator.clipboard.writeText(yueAbc).then(
-                    () => toast("ABC copied."),
-                    () => toast("Could not copy ABC.", true),
-                  );
-                }}
-              >
-                Copy
-              </button>
-              <button type="button" className="ghost nodrag" onClick={() => downloadYueAbc(yueAbc, paths[0], songName)}>
-                Save .abc
-              </button>
-              <button
-                type="button"
-                className="ghost nodrag"
-                onClick={() => {
-                  window.dispatchEvent(
-                    new CustomEvent("aims-yue-rerender", { detail: { abc: yueAbc } }),
-                  );
-                  toast("ABC is in Re-render. Generate to render that score.");
-                }}
-              >
-                Use for re-render
-              </button>
-            </div>
-            <p className="hint">
-              {result.abc_path
-                ? "Saved beside the WAV. Copy, save another .abc, or use it for re-render."
-                : "Copy the score, or use it for re-render."}
-            </p>
-          </div>
-        ) : null}
         {isAngle ? (
           <>
             {isSheetPicker && angleChips.length ? (
@@ -1342,91 +1079,20 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
                 </span>
               </label>
             ) : null}
+            {retiredLocal ? (
+              <p className="hint warn">
+                Local generation was removed. Generate again from Character Builder.
+              </p>
+            ) : null}
             <p className="estimate">
-              {isComfyChar
-                ? busy
-                  ? `${comfyPhase || "Queued in Comfy…"}${comfyElapsed >= 1 ? ` ${comfyElapsed.toFixed(0)}s` : ""}`
-                  : estimate || result.cost || comfyCostLine(
-                      (data.slot || "front") === "front"
-                        ? LOCAL_WORKFLOWS.front
-                        : LOCAL_WORKFLOWS.angle,
-                    )
-                : isSheet
+              {isSheet
                 ? `${estimateBusy ? "—" : estimate || modelCostLabel(selectedModel)} · ${packedRefCount()} / ${cap || "—"} refs`
                 : estimateBusy
                   ? "—"
                   : estimate || result.cost || modelCostLabel(angleModel)}
             </p>
-            {isComfyChar && (data.slot || "front") !== "front" && !isSheet ? (
-              <div className="cam-sliders">
-                <label>
-                  <span>Horizontal Angle {hAngle}°</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={180}
-                    step={5}
-                    value={hAngle}
-                    disabled={data.generating || busy}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      setHAngle(n);
-                      pushCamera({ hAngle: n });
-                    }}
-                  />
-                </label>
-                <label>
-                  <span>Vertical Angle {vAngle}°</span>
-                  <input
-                    type="range"
-                    min={-30}
-                    max={90}
-                    step={1}
-                    value={vAngle}
-                    disabled={data.generating || busy}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      setVAngle(n);
-                      pushCamera({ vAngle: n });
-                    }}
-                  />
-                </label>
-                <label>
-                  <span>Zoom {zoom}</span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={12}
-                    step={0.5}
-                    value={zoom}
-                    disabled={data.generating || busy}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      setZoom(n);
-                      pushCamera({ zoom: n });
-                    }}
-                  />
-                </label>
-                <label className="param check">
-                  <span>
-                    <input
-                      type="checkbox"
-                      checked={defaultPrompts}
-                      disabled={data.generating || busy}
-                      onChange={(e) => {
-                        const on = e.target.checked;
-                        setDefaultPrompts(on);
-                        pushCamera({ defaultPrompts: on });
-                      }}
-                    />{" "}
-                    Default Prompts
-                  </span>
-                </label>
-                <p className="hint cam-readout">{qwenCameraReadout(hAngle, vAngle, zoom)}</p>
-              </div>
-            ) : (
               <label className="builder-field">
-                <span className="field-label">{isSheet ? "Sheet prompt" : isComfyChar ? "Identity prompt" : "Angle prompt"}</span>
+                <span className="field-label">{isSheet ? "Sheet prompt" : "Angle prompt"}</span>
                 <textarea
                   className="prompt nowheel"
                   rows={4}
@@ -1438,9 +1104,8 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
                   }}
                 />
               </label>
-            )}
             <div className="prompt-actions">
-              {isAngle && !isComfyChar ? (
+              {isAngle ? (
                 <>
                   <button
                     type="button"
@@ -1471,24 +1136,11 @@ export default function ResultNode({ data, selected }: NodeProps<ResultFlowNode>
                 onClick={(e) => void runAngleJob(e)}
               >
                 {busy || data.generating
-                  ? isComfyChar
-                    ? comfyPhase || "Queued in Comfy…"
-                    : "Generating…"
+                  ? "Generating…"
                   : hasStill
                     ? "Regenerate"
                     : "Generate"}
               </button>
-              {isComfyChar && hasStill && !isSheet ? (
-                <button
-                  type="button"
-                  className="ghost nodrag"
-                  disabled={busy || data.generating}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => void runComfyCharacter("confirm")}
-                >
-                  {busy && comfyPhase ? comfyPhase : "Confirm 4K (SeedVR)"}
-                </button>
-              ) : null}
               {isSheet && hasStill ? (
                 <button
                   type="button"

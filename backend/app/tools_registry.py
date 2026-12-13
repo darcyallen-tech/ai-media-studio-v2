@@ -1003,19 +1003,6 @@ INPAINT_MODELS: dict[str, ToolSpec] = {
         requires_ref=True,
         ref_mode="reference_image_url",
     ),
-    "juggernaut flux lora inpaint": ToolSpec(
-        key="juggernaut flux lora inpaint",
-        label="Juggernaut Flux LoRA Inpaint",
-        category="inpaint",
-        endpoint="rundiffusion-fal/juggernaut-flux-lora/inpainting",
-        cost_estimate_usd=0.03,
-        notes=(
-            "RunDiffusion Juggernaut Flux LoRA inpainting — sharper detail / "
-            "richer color drop-in for Flux Dev inpaint. Mask required."
-        ),
-        extra_defaults={"output_format": "png", "num_inference_steps": 28},
-        max_num_images=4,
-    ),
 }
 
 
@@ -1184,15 +1171,6 @@ REASPECT_IMAGE_MODELS: dict[str, ToolSpec] = {
         notes="Default. Intelligent reframe to target aspect — preserves subject.",
         extra_defaults={"output_format": "png"},
     ),
-    "luma photon reframe": ToolSpec(
-        key="luma photon reframe",
-        label="Luma Photon Reframe",
-        category="reaspect",
-        endpoint="fal-ai/luma-photon/reframe",
-        cost_estimate_usd=0.05,
-        notes="Luma Photon generative reframe / outpaint to new aspect ratio.",
-        extra_defaults={},
-    ),
     "nano banana 2 reaspect": ToolSpec(
         key="nano banana 2 reaspect",
         label="Nano Banana 2 (outpaint prompt)",
@@ -1248,12 +1226,19 @@ REASPECT_VIDEO_MODELS: dict[str, ToolSpec] = {
     ),
     "luma ray reframe": ToolSpec(
         key="luma ray reframe",
-        label="Luma Ray 2 Reframe",
+        label="Luma Ray 3.2 Reframe",
         category="reaspect",
-        endpoint="fal-ai/luma-dream-machine/ray-2/reframe",
-        cost_estimate_usd=0.80,
-        notes="Luma Ray 2 video reframe with coherent edge fill.",
-        extra_defaults={},
+        endpoint="luma/agent/ray/v3.2/reframe",
+        cost_estimate_usd=0.30,
+        notes=(
+            "Luma Ray 3.2 reframe. Replaces Ray 2, which has no live fal listing. "
+            "$0.06/s at 540p, $0.12/s at 720p, $0.36/s at 1080p (per source second). "
+            "A 5s 540p clip is about $0.30."
+        ),
+        extra_defaults={
+            "aspect_ratio": "16:9",
+            "resolution": "540p",
+        },
     ),
 }
 
@@ -1371,10 +1356,21 @@ def parse_aspect_choice(label: str | None) -> str:
     return raw
 
 
+_TOOL_ALIASES = {
+    "juggernaut flux lora inpaint": "flux dev inpaint",
+    "rundiffusion-fal/juggernaut-flux-lora/inpainting": "flux dev inpaint",
+    "luma photon reframe": "image reframe",
+    "fal-ai/luma-photon/reframe": "image reframe",
+    "luma ray 2 reframe": "luma ray reframe",
+    "fal-ai/luma-dream-machine/ray-2/reframe": "luma ray reframe",
+}
+
+
 def find_tool(label_or_key: str | None, registry: dict[str, ToolSpec]) -> ToolSpec | None:
     if not label_or_key:
         return None
     raw = label_or_key.strip().lower()
+    raw = _TOOL_ALIASES.get(raw, raw)
     if raw in registry:
         return registry[raw]
     for spec in registry.values():

@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import FrameEdit, {
-  ALEPH_MAX_PINS,
-  ALEPH_MIN_S,
-} from "./FrameEdit";
+import FrameEdit from "./FrameEdit";
 import NodeClose from "./NodeClose";
 import PromptErrorBoundary from "./PromptErrorBoundary";
 import {
@@ -36,7 +33,6 @@ import {
   storyboardRefItems,
 } from "./storyboard";
 import { readJson } from "./http";
-import { importOsFiles } from "./osImport";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
 import { useXaiKey } from "./useXaiKey";
@@ -61,7 +57,6 @@ import {
   type SwitchOffer,
   directorAllowed,
   mergeDirectorBlock,
-  type AceEnhancePack,
   type PromptCanvasDraft,
   type PromptNodeData,
   type RefRolePayload,
@@ -75,64 +70,6 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "storyboard", label: "Storyboard" },
   { id: "audio", label: "Audio" },
 ];
-
-const ACE_SAMPLERS = [
-  "er_sde",
-  "euler",
-  "euler_ancestral",
-  "heun",
-  "dpmpp_2m",
-  "dpmpp_sde",
-  "dpmpp_2m_sde",
-  "dpmpp_3m_sde",
-  "ddim",
-  "uni_pc",
-] as const;
-
-const ACE_SCHEDULERS = [
-  "linear_quadratic",
-  "simple",
-  "normal",
-  "karras",
-  "exponential",
-  "sgm_uniform",
-  "beta",
-] as const;
-
-function isComfyAlert(msg: string): boolean {
-  return (
-    /start comfyui first/i.test(msg) ||
-    /no comfy api/i.test(msg) ||
-    /ui port, not api/i.test(msg) ||
-    /405 on /i.test(msg) ||
-    /set comfy url to :8188/i.test(msg) ||
-    /export \(api\) from comfy/i.test(msg) ||
-    /connection refused/i.test(msg) ||
-    /\b404\b/.test(msg) ||
-    /timeout/i.test(msg) ||
-    /node_errors/i.test(msg) ||
-    /prompt outputs failed/i.test(msg) ||
-    /node \d+/i.test(msg)
-  );
-}
-
-function queuedComfyUrl(notes: unknown): string {
-  if (!Array.isArray(notes)) return "";
-  for (const row of notes) {
-    const hit = String(row || "").match(/queued comfy at\s+(\S+)/i);
-    if (hit?.[1]) return hit[1];
-  }
-  return "";
-}
-
-function originOf(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.protocol}//${parsed.host}`;
-  } catch {
-    return url.replace(/\/(?:api\/)?prompt\/?$/i, "");
-  }
-}
 
 const MODALITIES: Record<Mode, { id: string; label: string }[]> = {
   image: [
@@ -160,12 +97,19 @@ const MODALITIES: Record<Mode, { id: string; label: string }[]> = {
 export type PromptFlowNode = Node<PromptNodeData, "prompt">;
 
 const FRAME_FALLBACK_MODEL: ModelRow = {
-  id: "runware:aleph@2.0",
-  label: "Aleph 2.0 (Runware)",
+  id: "fal:ltx-2.5-shot-edit",
+  label: "LTX 2.5 Shot Edit",
   mode: "frame",
   modality: "frame",
-  notes: "Configure Runware / model unavailable — paste a Runware key in Settings.",
-  requires_runware: true,
+  endpoint: "lightricks/ltx-2.5/shot-edit",
+  notes: "Frame models unavailable — check the fal key in Settings.",
+  requires_fal: true,
+  pin_mode: "timestamps",
+  pin_note: "Pins lock to these times.",
+  pins_required: true,
+  max_pins: 10,
+  duration_min: 1,
+  duration_max: 10,
 };
 
 function modesFor(mode: Mode) {
@@ -227,32 +171,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const [creativeEnhance, setCreativeEnhance] = useState(false);
   const hasXai = useXaiKey();
   const [seed, setSeed] = useState("");
-  const [aceLyrics, setAceLyrics] = useState("");
-  const [aceBpm, setAceBpm] = useState("");
-  const [aceKey, setAceKey] = useState("C major");
-  const [aceComfyUrl, setAceComfyUrl] = useState("http://127.0.0.1:8188");
-  const [aceTimeSig, setAceTimeSig] = useState("4");
-  const [aceLanguage, setAceLanguage] = useState("en");
-  const [aceSeedRandomize, setAceSeedRandomize] = useState(true);
-  const [aceSteps, setAceSteps] = useState("8");
-  const [aceCfg, setAceCfg] = useState("1.0");
-  const [aceSampler, setAceSampler] = useState("er_sde");
-  const [aceScheduler, setAceScheduler] = useState("linear_quadratic");
-  const [aceDenoise, setAceDenoise] = useState("1.0");
-  const [yueLyrics, setYueLyrics] = useState("");
-  const [yueSteps, setYueSteps] = useState("32");
-  const [yueRandAbc, setYueRandAbc] = useState(true);
-  const [yueRandMusic, setYueRandMusic] = useState(true);
-  const [yueRandSampler, setYueRandSampler] = useState(true);
-  const [yueSeedMusic, setYueSeedMusic] = useState("");
-  const [yueSeedSampler, setYueSeedSampler] = useState("");
-  const [yueSeedAbc, setYueSeedAbc] = useState("");
-  const [yueMode, setYueMode] = useState("full");
-  const [yueAbc, setYueAbc] = useState("");
-  const [yueAudioPath, setYueAudioPath] = useState("");
-  const [yueAudioName, setYueAudioName] = useState("");
-  const [yueCoverMode, setYueCoverMode] = useState("melody");
-  const yueAudioRef = useRef<HTMLInputElement | null>(null);
+  const [musicLyrics, setMusicLyrics] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [numImages, setNumImages] = useState(1);
   const [draft, setDraft] = useState(false);
@@ -263,7 +182,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const pins = data.pins ?? localPins;
   const setPins = data.onPinsChange ?? setLocalPins;
   const [clipDuration, setClipDuration] = useState(0);
-  const [hasRunwareKey, setHasRunwareKey] = useState(true);
+  const [hasFalKey, setHasFalKey] = useState(true);
   const isLocked = Boolean(lock);
 
   const modalityOptions = modesFor(mode);
@@ -279,41 +198,6 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const voices = selectedModel?.voices ?? [];
   const promptRequired = modality !== "i2v";
   const isAudio = mode === "audio";
-  const isAce = /ace.?step/i.test(
-    `${selectedModel?.id || ""} ${selectedModel?.label || ""}`,
-  );
-  const yueId = `${selectedModel?.id || ""} ${selectedModel?.endpoint || ""}`.toLowerCase();
-  const isYue2 = yueId.includes("yue2");
-  const isYueCover = yueId.includes("yue2-cover") || yueId.includes("yue2 cover");
-  const isYueRerender = yueId.includes("yue2-rerender") || yueId.includes("yue2 rerender");
-  const isYueT2m = isYue2 && !isYueCover && !isYueRerender;
-  useEffect(() => {
-    if (!isAce && !isYue2) return;
-    const ac = new AbortController();
-    fetch("/settings", { signal: ac.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: { preferences?: { comfy_url?: string } } | null) => {
-        const url = (body?.preferences?.comfy_url || "").trim();
-        if (url) setAceComfyUrl(url);
-      })
-      .catch(() => undefined);
-    return () => ac.abort();
-  }, [isAce, isYue2]);
-  useEffect(() => {
-    const onRerender = (event: Event) => {
-      const abc = String((event as CustomEvent<{ abc?: string }>).detail?.abc || "");
-      if (!abc.trim()) return;
-      setYueAbc(abc);
-      const hit = models.find((row) => {
-        const blob = `${row.id || ""} ${row.endpoint || ""}`.toLowerCase();
-        return blob.includes("yue2-rerender") || blob.includes("yue2 rerender");
-      });
-      if (hit) setModelId(hit.id);
-      toast("ABC is in Re-render. Generate to render that score.");
-    };
-    window.addEventListener("aims-yue-rerender", onRerender);
-    return () => window.removeEventListener("aims-yue-rerender", onRerender);
-  }, [models]);
   const isFrame = mode === "frame";
   const isStoryboard = mode === "storyboard";
   const maxRefs = data.maxRefs || maxRefImages(selectedModel, modality);
@@ -363,12 +247,15 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   if (maxRefs > 0 && filledRefs > maxRefs) {
     missing.push(`Too many refs (${filledRefs} / ${maxRefs})`);
   }
-  if (isFrame && pins.length === 0) missing.push("Pinned frame");
-  if (isFrame && pins.length > ALEPH_MAX_PINS) {
-    missing.push(`Too many pins (${pins.length} / ${ALEPH_MAX_PINS})`);
+  const frameMaxPins = Number(selectedModel?.max_pins) || 10;
+  const frameMinS = Number(selectedModel?.duration_min) || 1;
+  const framePinsRequired = selectedModel?.pins_required !== false;
+  if (isFrame && framePinsRequired && pins.length === 0) missing.push("Pinned frame");
+  if (isFrame && pins.length > frameMaxPins) {
+    missing.push(`Too many pins (${pins.length} / ${frameMaxPins})`);
   }
-  if (isFrame && clipDuration > 0 && clipDuration + 0.05 < ALEPH_MIN_S) {
-    missing.push(`Source must be at least ${ALEPH_MIN_S}s`);
+  if (isFrame && clipDuration > 0 && clipDuration + 0.05 < frameMinS) {
+    missing.push(`Source must be at least ${frameMinS}s`);
   }
   const storyShots = data.shots ?? [];
   const storyAssets = data.hubAssets ?? [];
@@ -420,19 +307,13 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       if (!okFront && !okVid) missing.push(`Element ${i + 1} frontal still`);
     }
   }
-  if (isYue2 && !/\[[^\]]+\]/.test(yueLyrics)) {
-    missing.push("Lyrics need a [Section] tag");
-  }
-  if (isYueCover && !yueAudioPath) missing.push("Reference audio");
-  if (isYueRerender && !yueAbc.trim()) missing.push("ABC score");
-
   const canGenerate =
     Boolean(modelId) &&
     !loading &&
     !enhancing &&
     missing.length === 0 &&
     (isStoryboard || !promptRequired || prompt.trim().length > 0) &&
-    (!isFrame || hasRunwareKey);
+    (!isFrame || hasFalKey);
   const canEnhance =
     !enhancing &&
     !loading &&
@@ -471,15 +352,8 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
     if (style) setPrompt(style);
     else setPrompt(data.incomingPrompt);
     if (!pack) return;
-    const lyrics = pack.lyrics != null ? String(pack.lyrics) : "";
     if (typeof pack.instrumental === "boolean") setInstrumental(pack.instrumental);
-    if (isYue2 && lyrics.trim()) setYueLyrics(lyrics);
-    if (isAce) {
-      applyAcePack({ ...pack, tags: style || pack.tags, lyrics });
-      return;
-    }
-    if (isYue2) return;
-    applyAcePack(pack);
+    if (pack.lyrics != null) setMusicLyrics(String(pack.lyrics));
   }, [incomingToken, data.incomingPrompt, data.incomingPromptMode, data.incomingAcePack]);
 
   useEffect(() => {
@@ -586,8 +460,8 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
     const load = () => {
       fetch("/health", { signal: ac.signal })
         .then((res) => (res.ok ? res.json() : null))
-        .then((body: { keys?: { runware?: boolean } } | null) => {
-          if (body) setHasRunwareKey(Boolean(body.keys?.runware));
+        .then((body: { keys?: { fal?: boolean } } | null) => {
+          if (body) setHasFalKey(Boolean(body.keys?.fal));
         })
         .catch(() => undefined);
     };
@@ -628,7 +502,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         if (mode === "frame" && rows.length === 0) {
           setModels([FRAME_FALLBACK_MODEL]);
           setModelId(FRAME_FALLBACK_MODEL.id);
-          setModelsError("Configure Runware / model unavailable");
+          setModelsError("Frame models unavailable");
           return;
         }
         setModels(rows);
@@ -642,7 +516,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         if (mode === "frame") {
           setModels([FRAME_FALLBACK_MODEL]);
           setModelId(FRAME_FALLBACK_MODEL.id);
-          setModelsError("Configure Runware / model unavailable");
+          setModelsError("Frame models unavailable");
           return;
         }
         setModelsError(
@@ -651,6 +525,23 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       });
     return () => ac.abort();
   }, [mode, modality]);
+
+  useEffect(() => {
+    if (!modelId || !models.length) return;
+    if (models.some((row) => row.id === modelId)) return;
+    const blob = modelId.toLowerCase();
+    const retiredMusic =
+      blob.includes("ace-step") ||
+      blob.includes("ace step") ||
+      blob.includes("yue2") ||
+      blob.includes("comfy:");
+    const retiredFrame = blob.includes("aleph") || blob.includes("runware");
+    if (retiredMusic || retiredFrame) {
+      const next =
+        models.find((row) => row.id === "fal:ltx-2.5-shot-edit") || models[0];
+      if (next?.id) setModelId(next.id);
+    }
+  }, [modelId, models]);
 
   useEffect(() => {
     if (!selectedModel) {
@@ -664,17 +555,10 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       ? storyboardDurationChoices(selectedModel)
       : durationOptions(selectedModel);
     const def = selectedModel.default_duration || opts[0] || "";
-    const yueModel = `${selectedModel.endpoint || ""} ${selectedModel.id || ""}`
-      .toLowerCase()
-      .includes("yue2");
-    if (yueModel) {
-      setDuration(def);
-    } else {
-      setDuration((cur) => {
-        if (cur && (!opts.length || opts.includes(cur))) return cur;
-        return def;
-      });
-    }
+    setDuration((cur) => {
+      if (cur && (!opts.length || opts.includes(cur))) return cur;
+      return def;
+    });
     const as = selectedModel.aspect_choices ?? [];
     setAspect(selectedModel.default_aspect || as[0] || "");
     const resOpts = resolutionOptions(selectedModel);
@@ -768,17 +652,6 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       return;
     }
     toast(`${offer.target_label} is not in this model list.`, true);
-  }
-
-  function applyAcePack(pack: AceEnhancePack) {
-    const tags = (pack.tags || "").trim();
-    if (tags) setPrompt(tags);
-    if (pack.lyrics != null) setAceLyrics(String(pack.lyrics));
-    if (pack.bpm != null && String(pack.bpm).trim()) setAceBpm(String(pack.bpm));
-    if (pack.keyscale) setAceKey(pack.keyscale);
-    if (pack.timesignature) setAceTimeSig(String(pack.timesignature));
-    if (pack.language) setAceLanguage(String(pack.language));
-    if (typeof pack.instrumental === "boolean") setInstrumental(pack.instrumental);
   }
 
   function showSwitch(offer: SwitchOffer | null | undefined, msg: string) {
@@ -900,58 +773,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       if (isAudio && modality === "music") {
         songNow = (data.getSongName?.() || "").trim();
         if (songNow) extra.song_name = songNow;
-        extra.tags = composed;
-        extra.lyrics = isYue2 ? yueLyrics : aceLyrics;
-        const bpmN = parseInt(aceBpm, 10);
-        if (aceBpm.trim() && Number.isFinite(bpmN)) extra.bpm = bpmN;
-        if (aceKey.trim()) extra.keyscale = aceKey.trim();
-        if (isAce && aceComfyUrl.trim()) extra.comfy_url = aceComfyUrl.trim();
-        if (isAce) {
-          extra.timesignature = aceTimeSig.trim() || "4";
-          extra.language = aceLanguage.trim() || "en";
-          extra.seed_randomize = aceSeedRandomize;
-          const stepsN = parseInt(aceSteps, 10);
-          extra.steps = Number.isFinite(stepsN) ? stepsN : 8;
-          const cfgN = parseFloat(aceCfg);
-          extra.cfg = Number.isFinite(cfgN) ? cfgN : 1.0;
-          extra.sampler_name = aceSampler.trim() || "er_sde";
-          extra.scheduler = aceScheduler.trim() || "linear_quadratic";
-          const denN = parseFloat(aceDenoise);
-          extra.denoise = Number.isFinite(denN) ? denN : 1.0;
-        }
-        if (isYue2) {
-          if (aceComfyUrl.trim()) extra.comfy_url = aceComfyUrl.trim();
-          const yueStepsN = parseInt(yueSteps, 10);
-          extra.steps = Number.isFinite(yueStepsN) ? yueStepsN : 32;
-          extra.seed_music_randomize = yueRandMusic;
-          extra.seed_sampler_randomize = yueRandSampler;
-          const musicSeed = parseInt(yueSeedMusic, 10);
-          if (!yueRandMusic && yueSeedMusic.trim() && Number.isFinite(musicSeed)) {
-            extra.seed_music = musicSeed;
-          }
-          const samplerSeed = parseInt(yueSeedSampler, 10);
-          if (!yueRandSampler && yueSeedSampler.trim() && Number.isFinite(samplerSeed)) {
-            extra.seed_sampler = samplerSeed;
-          }
-          if (isYueT2m) {
-            extra.mode = yueMode || "full";
-            extra.seed_abc_randomize = yueRandAbc;
-            const abcSeed = parseInt(yueSeedAbc, 10);
-            if (!yueRandAbc && yueSeedAbc.trim() && Number.isFinite(abcSeed)) {
-              extra.seed_abc = abcSeed;
-            }
-          }
-          if (isYueCover) {
-            extra.audio_path = yueAudioPath;
-            extra.mode = yueCoverMode;
-            extra.sheetsage_mode = yueCoverMode;
-            extra.music_mode = yueCoverMode;
-          }
-          if (isYueRerender) {
-            extra.mode = yueMode || "full";
-            extra.abc = yueAbc;
-          }
-        }
+        extra.lyrics = instrumental ? "" : musicLyrics;
       }
       if (seedreamBoxes.length) {
         extra.mode = "region_edit";
@@ -984,10 +806,14 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       }
       if (isFrame && slots.source_video) {
         setPhase("preparing");
-        const prepRes = await fetch("/prepare-aleph", {
+        const prepRes = await fetch("/prepare-frame", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ video_path: slots.source_video }),
+          body: JSON.stringify({
+            video_path: slots.source_video,
+            model_id: modelId,
+            resolution: resolution || null,
+          }),
         });
         const prep = (await prepRes.json()) as {
           ok?: boolean;
@@ -1001,7 +827,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             prep.error ||
               prep.status ||
               (typeof prep.detail === "string" ? prep.detail : null) ||
-              "Could not prepare this clip for Aleph.",
+              "Could not prepare this clip.",
           );
           return;
         }
@@ -1048,7 +874,6 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             seed: (() => {
               const n = parseInt(seed, 10);
               if (seed.trim() && Number.isFinite(n)) return n;
-              if (isAce && !aceSeedRandomize) return 0;
               return null;
             })(),
             draft,
@@ -1058,12 +883,6 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         }),
       });
       const body = (await res.json()) as GenerateResponse & { detail?: string };
-      const failYue = (msg: string) => {
-        setSwitchOffer(null);
-        setError(msg.startsWith("Failed") ? msg : `Failed: ${msg}`);
-        setLoading(false);
-        setPhase("idle");
-      };
       if (!res.ok) {
         const msg =
           typeof body.detail === "string"
@@ -1072,18 +891,11 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         if (typeof body.prompt === "string" && body.prompt.trim()) {
           setPrompt(body.prompt);
         }
-        if (isYue2) {
-          failYue(msg);
-          return;
-        }
         showSwitch(body.switch, msg);
         if (
           !body.switch &&
-          (isAce ||
-            isYue2 ||
-            /could not fetch the source/i.test(msg) ||
-            /re-upload retry failed/i.test(msg) ||
-            isComfyAlert(msg))
+          (/could not fetch the source/i.test(msg) ||
+            /re-upload retry failed/i.test(msg))
         ) {
           toast(msg, true);
         }
@@ -1094,29 +906,16 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         if (typeof body.prompt === "string" && body.prompt.trim()) {
           setPrompt(body.prompt);
         }
-        if (isYue2) {
-          failYue(msg);
-          return;
-        }
         showSwitch(body.switch, msg);
         if (
           !body.switch &&
-          (isAce ||
-            isYue2 ||
-            /could not fetch the source/i.test(msg) ||
+          (/could not fetch the source/i.test(msg) ||
             /re-upload retry failed/i.test(msg) ||
-            /content_policy|partner_validation|422/i.test(msg) ||
-            isComfyAlert(msg))
+            /content_policy|partner_validation|422/i.test(msg))
         ) {
           toast(msg, true);
         }
         return;
-      }
-      const queuedUrl = queuedComfyUrl(body.notes);
-      if (queuedUrl) {
-        toast(queuedUrl);
-        const origin = originOf(queuedUrl);
-        if (origin) setAceComfyUrl(origin);
       }
       data.onGenerated(body, {
         source:
@@ -1193,7 +992,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             : enhanceImagePaths(data),
           max_prompt: promptCap > 0 ? promptCap : undefined,
           creative: creativeEnhance,
-          instrumental: isAce ? instrumental : undefined,
+          instrumental: isAudio && modality === "music" ? instrumental : undefined,
         }),
       });
       const body = (await readJson(res)) as {
@@ -1220,19 +1019,9 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         );
         return;
       }
-      if (isAce && (body.tags || body.lyrics != null || body.bpm != null)) {
-        applyAcePack({
-          tags: body.tags || body.prompt,
-          lyrics: body.lyrics,
-          bpm: body.bpm,
-          keyscale: body.keyscale,
-          timesignature: body.timesignature,
-          language: body.language,
-          instrumental: body.instrumental,
-        });
-      } else if (body.prompt) {
-        setPrompt(body.prompt);
-      }
+      if (body.prompt) setPrompt(body.prompt);
+      if (body.lyrics != null) setMusicLyrics(String(body.lyrics));
+      if (typeof body.instrumental === "boolean") setInstrumental(body.instrumental);
       if (body.switch) showSwitch(body.switch, body.switch.line || body.switch.message);
       else if (body.warning) toast(body.warning, true);
       const sent = isStoryboard
@@ -1408,7 +1197,11 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
               pins={Array.isArray(pins) ? pins : []}
               onPinsChange={setPins}
               onDuration={onDuration}
-              hasRunwareKey={hasRunwareKey}
+              hasProviderKey={hasFalKey}
+              maxPins={Number(selectedModel?.max_pins) || 10}
+              minSeconds={Number(selectedModel?.duration_min) || 1}
+              maxSeconds={Number(selectedModel?.duration_max) || 30}
+              pinNote={selectedModel?.pin_note || ""}
               onOpenSettings={data.onOpenSettings}
               onAddSource={() => {
                 try {
@@ -1435,7 +1228,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
 
         {!isFrame && (durs.length > 0 || aspects.length > 0 || resolutions.length > 0 || showAudio || voices.length > 0 || Boolean(selectedModel?.supports_draft) || isAudio && modality === "music") ? (
           <div className="params">
-            {durs.length > 0 && !isYue2 ? (
+            {durs.length > 0 ? (
               <label className="param">
                 <span>Duration</span>
                 <select
@@ -1509,7 +1302,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                 </select>
               </label>
             ) : null}
-            {isAudio && modality === "music" && !isYue2 ? (
+            {isAudio && modality === "music" ? (
               <label className="param check">
                 <input
                   type="checkbox"
@@ -1519,67 +1312,17 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                 Instrumental
               </label>
             ) : null}
-            {isAce ? (
-              <>
-                <label className="builder-field">
-                  <span className="field-label">Comfy URL</span>
-                  <input
-                    className="model nodrag"
-                    value={aceComfyUrl}
-                    placeholder="http://127.0.0.1:8188"
-                    onChange={(e) => setAceComfyUrl(e.target.value)}
-                  />
-                </label>
-                <p className="hint">
-                  Settings COMFY_URL only (default http://127.0.0.1:8188). This app is not Comfy.
-                </p>
-                <label className="param">
-                  <span>BPM</span>
-                  <input
-                    className="model nodrag"
-                    value={aceBpm}
-                    placeholder="from Music Builder tempo"
-                    onChange={(e) => setAceBpm(e.target.value)}
-                  />
-                </label>
-                <label className="param">
-                  <span>Key</span>
-                  <select
-                    className="model nodrag"
-                    value={aceKey}
-                    onChange={(e) => setAceKey(e.target.value)}
-                  >
-                    {[
-                      "C major",
-                      "G major",
-                      "D major",
-                      "A major",
-                      "E major",
-                      "F major",
-                      "A minor",
-                      "E minor",
-                      "D minor",
-                      "C minor",
-                    ].map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {!instrumental ? (
-                  <label className="builder-field">
-                    <span className="field-label">Lyrics</span>
-                    <textarea
-                      className="prompt nodrag nowheel"
-                      rows={3}
-                      placeholder="Optional. Empty = instrumental from tags."
-                      value={aceLyrics}
-                      onChange={(e) => setAceLyrics(e.target.value)}
-                    />
-                  </label>
-                ) : null}
-              </>
+            {isAudio && modality === "music" && !instrumental ? (
+              <label className="builder-field">
+                <span className="field-label">Lyrics</span>
+                <textarea
+                  className="prompt nodrag nowheel"
+                  rows={3}
+                  placeholder="Optional sung lines. Leave empty to let the model write them."
+                  value={musicLyrics}
+                  onChange={(e) => setMusicLyrics(e.target.value)}
+                />
+              </label>
             ) : null}
             {selectedModel?.supports_draft ? (
               <label className="param check">
@@ -1594,236 +1337,16 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           </div>
         ) : null}
 
-        {isYue2 ? (
-          <div className="yue-music">
-            <label className="builder-field" htmlFor="yue-style">
-              <span className="field-label">Style</span>
-              <textarea
-                id="yue-style"
-                className="prompt nodrag nowheel yue-pair"
-                rows={5}
-                placeholder="Style, genre, production…"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-              />
-            </label>
-            <label className="builder-field" htmlFor="yue-lyrics">
-              <span className="field-label">Lyrics</span>
-              <textarea
-                id="yue-lyrics"
-                className="prompt nodrag nowheel yue-pair"
-                rows={5}
-                placeholder="YuE2 needs section tags — Apply fills these."
-                value={yueLyrics}
-                onChange={(e) => setYueLyrics(e.target.value)}
-              />
-            </label>
-            <label className="param check">
-              <input
-                type="checkbox"
-                checked={instrumental}
-                onChange={(e) => setInstrumental(e.target.checked)}
-              />
-              Instrumental
-            </label>
-            {durs.length > 0 ? (
-              <label className="param">
-                <span>Duration</span>
-                <select
-                  className="model nodrag"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                >
-                  {durs.map((tok) => (
-                    <option key={tok} value={tok}>
-                      {formatDurationToken(tok)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {isYueT2m || isYueRerender ? (
-              <label className="param">
-                <span>Mode</span>
-                <select
-                  className="model nodrag"
-                  value={yueMode}
-                  onChange={(e) => setYueMode(e.target.value)}
-                >
-                  <option value="full">full</option>
-                  <option value="melody">melody</option>
-                </select>
-              </label>
-            ) : null}
-            {isYue2 && Number(duration) > 480 ? (
-              <p className="hint warn">
-                {duration}s is a long YuE2 run. Generate Music allows up to 900s.
-              </p>
-            ) : null}
-            <p className="hint">
-              Duration is the Generate Music budget. The latent stays linked to the encoded length.
-              Cost $0.00. YuE2 weights are CC-BY-NC (personal/testing; not for selling tracks as-is).
-            </p>
-            {isYueCover ? (
-              <>
-                <label className="builder-field">
-                  <span className="field-label">Reference audio</span>
-                  <button
-                    type="button"
-                    className="ghost nodrag"
-                    onClick={() => yueAudioRef.current?.click()}
-                  >
-                    {yueAudioName || "Choose clip…"}
-                  </button>
-                  <input
-                    ref={yueAudioRef}
-                    type="file"
-                    hidden
-                    accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!file) return;
-                      void importOsFiles([file]).then((items) => {
-                        const item = items[0];
-                        if (!item?.path) return;
-                        setYueAudioPath(item.path);
-                        setYueAudioName(item.name || file.name);
-                      });
-                    }}
-                  />
-                </label>
-                <label className="param">
-                  <span>Melody mode</span>
-                  <select
-                    className="model nodrag"
-                    value={yueCoverMode}
-                    onChange={(e) => setYueCoverMode(e.target.value)}
-                  >
-                    <option value="melody">melody</option>
-                    <option value="full">full</option>
-                  </select>
-                </label>
-              </>
-            ) : null}
-            {isYueRerender ? (
-              <label className="builder-field">
-                <span className="field-label">ABC score</span>
-                <textarea
-                  className="prompt nodrag nowheel"
-                  rows={5}
-                  placeholder="Paste the ABC score to re-render"
-                  value={yueAbc}
-                  onChange={(e) => setYueAbc(e.target.value)}
-                />
-              </label>
-            ) : null}
-            <details className="advanced nodrag">
-              <summary>Advanced</summary>
-              <div className="advanced-body">
-                {isYueT2m ? (
-                  <>
-                    <label className="param">
-                      <span>ABC seed</span>
-                      <input
-                        className="model nodrag"
-                        type="number"
-                        inputMode="numeric"
-                        placeholder={yueRandAbc ? "random" : "graph default"}
-                        value={yueSeedAbc}
-                        disabled={yueRandAbc}
-                        onChange={(e) => setYueSeedAbc(e.target.value)}
-                      />
-                    </label>
-                    <label className="param check">
-                      <input
-                        type="checkbox"
-                        checked={yueRandAbc}
-                        onChange={(e) => setYueRandAbc(e.target.checked)}
-                      />
-                      Randomize
-                    </label>
-                  </>
-                ) : null}
-                <label className="param">
-                  <span>Music seed</span>
-                  <input
-                    className="model nodrag"
-                    type="number"
-                    inputMode="numeric"
-                    placeholder={yueRandMusic ? "random" : "graph default"}
-                    value={yueSeedMusic}
-                    disabled={yueRandMusic}
-                    onChange={(e) => setYueSeedMusic(e.target.value)}
-                  />
-                </label>
-                <label className="param check">
-                  <input
-                    type="checkbox"
-                    checked={yueRandMusic}
-                    onChange={(e) => setYueRandMusic(e.target.checked)}
-                  />
-                  Randomize
-                </label>
-                <label className="param">
-                  <span>Sampler seed</span>
-                  <input
-                    className="model nodrag"
-                    type="number"
-                    inputMode="numeric"
-                    placeholder={yueRandSampler ? "random" : "graph default"}
-                    value={yueSeedSampler}
-                    disabled={yueRandSampler}
-                    onChange={(e) => setYueSeedSampler(e.target.value)}
-                  />
-                </label>
-                <label className="param check">
-                  <input
-                    type="checkbox"
-                    checked={yueRandSampler}
-                    onChange={(e) => setYueRandSampler(e.target.checked)}
-                  />
-                  Randomize
-                </label>
-                <label className="param">
-                  <span>Steps</span>
-                  <input
-                    className="model nodrag"
-                    type="number"
-                    min={1}
-                    max={150}
-                    value={yueSteps}
-                    onChange={(e) => setYueSteps(e.target.value)}
-                  />
-                </label>
-                <label className="builder-field">
-                  <span className="field-label">Comfy URL</span>
-                  <input
-                    className="model nodrag"
-                    value={aceComfyUrl}
-                    placeholder="http://127.0.0.1:8188"
-                    onChange={(e) => setAceComfyUrl(e.target.value)}
-                  />
-                </label>
-                <p className="hint">
-                  CFG stays 1, sampler dpm_2, scheduler sgm_uniform. Settings COMFY_URL only.
-                </p>
-              </div>
-            </details>
-          </div>
-        ) : (
           <>
         <label className="field-label" htmlFor="prompt">
-          {isAce ? "Style" : "Prompt"}
+          Prompt
         </label>
         <textarea
           id="prompt"
           className="prompt nodrag nowheel"
           rows={5}
           placeholder={
-            isAce
-              ? "Style / tags, arrangement…"
-              : isFrame
+            isFrame
               ? "What to change on the pinned frames…"
               : isAudio && modality === "voice"
               ? "Script to speak…"
@@ -1844,98 +1367,11 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           </p>
         ) : null}
           </>
-        )}
 
-        {!isFrame && !isStoryboard && !isYue2 ? (
+        {!isFrame && !isStoryboard ? (
           <details className="advanced nodrag">
             <summary>Advanced</summary>
             <div className="advanced-body">
-              {isAce ? (
-                <>
-                  <label className="param">
-                    <span>Seed</span>
-                    <input
-                      className="model nodrag"
-                      type="number"
-                      inputMode="numeric"
-                      placeholder={aceSeedRandomize ? "random" : "0"}
-                      value={seed}
-                      disabled={aceSeedRandomize}
-                      onChange={(e) => setSeed(e.target.value)}
-                    />
-                  </label>
-                  <label className="param check">
-                    <input
-                      type="checkbox"
-                      checked={aceSeedRandomize}
-                      onChange={(e) => setAceSeedRandomize(e.target.checked)}
-                    />
-                    Randomize
-                  </label>
-                  <label className="param">
-                    <span>Steps</span>
-                    <input
-                      className="model nodrag"
-                      type="number"
-                      min={1}
-                      max={150}
-                      value={aceSteps}
-                      onChange={(e) => setAceSteps(e.target.value)}
-                    />
-                  </label>
-                  <label className="param">
-                    <span>CFG</span>
-                    <input
-                      className="model nodrag"
-                      type="number"
-                      step="0.1"
-                      min={0}
-                      value={aceCfg}
-                      onChange={(e) => setAceCfg(e.target.value)}
-                    />
-                  </label>
-                  <label className="param">
-                    <span>Sampler</span>
-                    <select
-                      className="model nodrag"
-                      value={aceSampler}
-                      onChange={(e) => setAceSampler(e.target.value)}
-                    >
-                      {ACE_SAMPLERS.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="param">
-                    <span>Scheduler</span>
-                    <select
-                      className="model nodrag"
-                      value={aceScheduler}
-                      onChange={(e) => setAceScheduler(e.target.value)}
-                    >
-                      {ACE_SCHEDULERS.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="param">
-                    <span>Denoise</span>
-                    <input
-                      className="model nodrag"
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      max={1}
-                      value={aceDenoise}
-                      onChange={(e) => setAceDenoise(e.target.value)}
-                    />
-                  </label>
-                </>
-              ) : (
                 <>
                   <label className="param">
                     <span>Seed</span>
@@ -1994,7 +1430,6 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                     </label>
                   ) : null}
                 </>
-              )}
             </div>
           </details>
         ) : null}
@@ -2063,7 +1498,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
             onClick={onGenerate}
           >
             {phase === "preparing"
-              ? "Preparing clip for Aleph…"
+              ? "Preparing clip…"
               : loading
                 ? "Generating…"
                 : "Generate"}

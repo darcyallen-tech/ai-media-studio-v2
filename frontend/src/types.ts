@@ -47,7 +47,11 @@ export type ModelRow = {
     max_refs?: number;
     max_num_images?: number;
   };
-  requires_runware?: boolean;
+  requires_fal?: boolean;
+  pin_mode?: "timestamps" | "references" | "ordered";
+  pin_note?: string;
+  pins_required?: boolean;
+  max_pins?: number;
   supports_mask?: boolean;
   supports_region_boxes?: boolean;
 };
