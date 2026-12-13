@@ -252,6 +252,22 @@ def ffmpeg_trim_args(exe: str, src: Path, dest: Path, plan: TrimPlan) -> list[st
     ]
 
 
+def ffmpeg_accurate_frame_args(exe: str, src: Path, dest: Path, seconds: float) -> list[str]:
+    """Seek after the input so ffmpeg decodes to that source time, then take one frame."""
+    stamp = max(0.0, float(seconds))
+    return [
+        exe,
+        "-y",
+        "-i",
+        str(src),
+        "-ss",
+        f"{stamp:.6f}",
+        "-frames:v",
+        "1",
+        str(dest),
+    ]
+
+
 def find_ffmpeg() -> str | None:
     from app.video_prep import _find_ffmpeg
 
@@ -852,7 +868,10 @@ def ingest_local_clip(
     track_index: int | None = None,
     timeline: str = "",
     frame_still: bool = False,
+    source_seconds: float | None = None,
+    timecode: str = "",
     trim_runner: TrimRunner | None = None,
+    frame_runner: Callable[[Path, Path, float], None] | None = None,
 ) -> PullResult:
     """Copy a file the panel already read from Resolve. Does not call scriptapp()."""
     raw = str(path or "").strip()
@@ -890,6 +909,44 @@ def ingest_local_clip(
         "trimmed": False,
         "note": "",
     }
+    if source_seconds is not None and kind == "video":
+        dest = _dest_path(name, ".png")
+        try:
+            if frame_runner is not None:
+                frame_runner(src, dest, float(source_seconds))
+            else:
+                exe = find_ffmpeg()
+                if not exe:
+                    return PullResult(
+                        ok=False,
+                        code="no_ffmpeg",
+                        message=(
+                            "ffmpeg isn't available, so the playhead frame couldn't be read from the clip. "
+                            "Install ffmpeg (WinGet is fine) and try again."
+                        ),
+                    )
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                proc = subprocess.run(
+                    ffmpeg_accurate_frame_args(exe, src, dest, float(source_seconds)),
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                if proc.returncode != 0 or not dest.is_file() or dest.stat().st_size <= 0:
+                    dest.unlink(missing_ok=True)
+                    return PullResult(
+                        ok=False,
+                        code="no_frame",
+                        message="Couldn't read that frame from the clip. Park the playhead on the picture and try again.",
+                    )
+        except Exception as exc:
+            return PullResult(ok=False, code="no_frame", message=f"Couldn't read that frame ({exc}).")
+        when = (timecode or "").strip()
+        meta["note"] = f"Playhead frame at {when}." if when else "Playhead frame."
+        meta["record_frame"] = record_frame
+        row = _publish(dest, {"resolve": meta})
+        message = f"Grabbed the playhead frame{f' ({when})' if when else ''}."
+        return PullResult(ok=True, message=message, note=meta["note"], items=[row])
     if frame_still or kind in ("image", "svg"):
         dest = _copy_whole(src, name)
         meta["note"] = "Playhead frame." if frame_still else "Used the still image."

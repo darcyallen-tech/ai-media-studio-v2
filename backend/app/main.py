@@ -276,6 +276,8 @@ class ResolveIngestIn(BaseModel):
     track_index: int | None = None
     timeline: str | None = None
     frame_still: bool = False
+    source_seconds: float | None = None
+    timecode: str | None = None
 
 
 class SongNameIn(BaseModel):
@@ -2108,6 +2110,8 @@ def resolve_ingest(body: ResolveIngestIn) -> dict[str, Any]:
         track_index=body.track_index,
         timeline=body.timeline or "",
         frame_still=body.frame_still,
+        source_seconds=body.source_seconds,
+        timecode=body.timecode or "",
     ).as_dict()
 
 

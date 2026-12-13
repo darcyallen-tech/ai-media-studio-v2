@@ -86,7 +86,7 @@ The messages are split on purpose:
 1. One studio running. Resolve open, project and timeline open, playhead on a clip.
 2. Open the panel. Both dots green. Session shows a dollar amount (zero is fine).
 3. **Playhead frame**. A still appears under Source. In the full app's Library it is under Uploads. The panel does not need you to go there.
-4. **Selected clip**. The clip appears under Source.
+4. **Selected clip**. The clip appears under Source. **Playhead frame** reads the picture at the playhead, not the first frame of that clip. The message includes the timecode.
 5. Stay on **Edit**. Pick a model. The cost updates. Type a short change. **Generate**. The button becomes a progress bar. When it finishes, the still is in Results.
 6. If the model is a Nano Banana 3 layers, SVG, or perception model, the extra fields are on the form. Generate one and confirm the files show up in Results.
 7. Select the result. **To Media Pool**. In Resolve, the **AI Generated** bin has the file.

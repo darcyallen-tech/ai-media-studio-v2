@@ -12,7 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.resolve_adapter import describe_disconnected, describe_import_error  # noqa: E402
-from app.resolve_pull import ingest_local_clip  # noqa: E402
+from app.resolve_pull import ffmpeg_accurate_frame_args, ingest_local_clip  # noqa: E402
 from app.server import decide_listen_port, listener_from_ss, pid_from_netstat  # noqa: E402
 from app.spend_ledger import session_total  # noqa: E402
 
@@ -119,6 +119,36 @@ class IngestTests(unittest.TestCase):
         self.assertIn("playhead", result.message.lower())
         self.assertEqual(result.items[0]["resolve"]["record_frame"], 120)
         self.assertTrue(Path(result.items[0]["path"]).is_file())
+
+    def test_playhead_frame_seeks_into_the_source_instead_of_copying_the_first_frame(self):
+        args = ffmpeg_accurate_frame_args("ffmpeg", Path("clip.mov"), Path("out.png"), 97 / 24)
+        self.assertGreater(args.index("-ss"), args.index("-i"))
+        self.assertEqual(args[args.index("-frames:v") + 1], "1")
+        self.assertTrue(args[args.index("-ss") + 1].startswith("4.0416"))
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "clip.mov"
+            src.write_bytes(b"not a real movie")
+            seen: list[float] = []
+
+            def runner(path: Path, dest: Path, seconds: float) -> None:
+                seen.append(seconds)
+                from PIL import Image
+
+                Image.new("RGB", (4, 4), (10, 20, 30)).save(dest)
+
+            result = ingest_local_clip(
+                src,
+                clip_name="Living Room",
+                frame_still=True,
+                source_seconds=97 / 24,
+                timecode="01:00:33:01",
+                record_frame=87193,
+                frame_runner=runner,
+            )
+        self.assertTrue(result.ok)
+        self.assertAlmostEqual(seen[0], 97 / 24)
+        self.assertIn("01:00:33:01", result.message)
+        self.assertTrue(result.items[0]["path"].lower().endswith(".png"))
 
 
 class SessionSpendTests(unittest.TestCase):

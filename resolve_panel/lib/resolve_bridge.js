@@ -1,5 +1,7 @@
 "use strict";
 
+const math = require("./playhead_math");
+
 const NOTHING =
   "Nothing is selected on the timeline, and there's no clip under the playhead. Select a clip, or park the playhead on one, then try again.";
 
@@ -172,54 +174,81 @@ async function selectedClip(resolve) {
   return described;
 }
 
-async function playheadStill(resolve, destPath) {
+async function readVideoTracks(timeline) {
+  const count = numberOrNull(await call(timeline, "GetTrackCount", "video")) || 0;
+  const tracks = [];
+  for (let index = 1; index <= count; index += 1) {
+    const enabled = await call(timeline, "GetIsTrackEnabled", "video", index);
+    const rawItems = asList(await call(timeline, "GetItemListInTrack", "video", index));
+    const items = [];
+    for (const item of rawItems) {
+      const pool = await call(item, "GetMediaPoolItem");
+      const props = await clipProps(pool);
+      const file = fileFromProps(props);
+      items.push({
+        start: numberOrNull(await call(item, "GetStart")),
+        end: numberOrNull(await call(item, "GetEnd")),
+        leftOffset: numberOrNull(await call(item, "GetLeftOffset")),
+        sourceStartFrame: numberOrNull(await call(item, "GetSourceStartFrame")),
+        clipFps: math.parseFps(props.FPS, null),
+        name: String((await call(item, "GetName")) || ""),
+        clipId: String((await call(item, "GetUniqueId")) || ""),
+        path: file ? file.path : "",
+        proxy: !!(file && file.proxy),
+      });
+    }
+    tracks.push({ index, enabled: !(enabled === false || enabled === 0 || enabled === "0"), items });
+  }
+  return tracks;
+}
+
+async function playheadStill(resolve) {
   const ctx = await openProject(resolve);
   if (ctx.error) return { ok: false, message: ctx.error };
-  const fpsSetting = await call(ctx.timeline, "GetSetting", "timelineFrameRate");
-  const fps = numberOrNull(fpsSetting) || 24;
-  const timecode = await call(ctx.timeline, "GetCurrentTimecode");
-  const absolute = timecodeToFrame(timecode, fps);
-  if (absolute == null) {
+  const fps = math.parseFps(await call(ctx.timeline, "GetSetting", "timelineFrameRate"), 24);
+  const timecode = String((await call(ctx.timeline, "GetCurrentTimecode")) || "");
+  const startTimecode = String((await call(ctx.timeline, "GetStartTimecode")) || "");
+  const where = math.playheadRecordFrame({
+    timecode,
+    startTimecode,
+    startFrame: numberOrNull(await call(ctx.timeline, "GetStartFrame")),
+    fps,
+  });
+  if (!where || !timecode) {
     return { ok: false, message: "Resolve didn't report the playhead timecode. Click the timeline and try again." };
   }
-  const start = numberOrNull(await call(ctx.timeline, "GetStartFrame")) || 0;
-  const offset = Math.max(0, absolute - start);
-  let wrote = false;
-  const timelineResult = await call(ctx.timeline, "ExportFrame", offset, {
-    outputType: "file",
-    filePath: destPath,
-  });
-  if (timelineResult === true || (timelineResult && timelineResult.success)) wrote = true;
-  const current = await call(ctx.timeline, "GetCurrentVideoItem");
-  if (!wrote && current) {
-    const itemStart = numberOrNull(await call(current, "GetStart")) || 0;
-    const itemResult = await call(current, "ExportFrame", Math.max(0, absolute - itemStart), {
-      outputType: "file",
-      filePath: destPath,
-    });
-    if (itemResult === true || (itemResult && itemResult.success)) wrote = true;
-  }
-  if (!wrote) {
+  const tracks = await readVideoTracks(ctx.timeline);
+  const hit = math.clipAtPlayhead(tracks, where.relative, where.absolute);
+  if (!hit || !hit.item || !hit.item.path) {
     return {
       ok: false,
-      message:
-        "Couldn't grab the playhead frame. Frame export needs DaVinci Resolve Studio 21.1 or newer.",
+      message: "There's no video clip under the playhead. Park the playhead on a clip, then try again.",
     };
   }
-  const name = String((await call(current, "GetName")) || "Playhead");
-  const track = await call(current, "GetTrackTypeAndIndex");
+  const sample = math.sourceSample({
+    leftOffset: hit.item.leftOffset,
+    sourceStartFrame: hit.item.sourceStartFrame,
+    playheadFrame: hit.frame,
+    itemStart: hit.item.start,
+    timelineFps: fps,
+    clipFps: hit.item.clipFps,
+  });
   return {
     ok: true,
     payload: {
-      path: destPath,
-      label: name,
-      clip_name: name,
-      clip_id: String((await call(current, "GetUniqueId")) || ""),
-      record_frame: absolute,
-      track_index: Array.isArray(track) ? numberOrNull(track[1]) : null,
+      path: hit.item.path,
+      label: hit.item.name || "Playhead",
+      clip_name: hit.item.name || "Playhead",
+      clip_id: hit.item.clipId || "",
+      record_frame: where.absolute,
+      track_index: hit.trackIndex,
       timeline: String((await call(ctx.timeline, "GetName")) || ""),
       frame_still: true,
+      source_seconds: sample.sourceSeconds,
+      timecode,
+      fps: sample.clipFps,
     },
+    note: `Playhead ${timecode}.`,
   };
 }
 

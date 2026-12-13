@@ -333,10 +333,11 @@ app.whenReady().then(() => {
     await ensureBridge();
     if (resolveObj) {
       if (mode === "frame") {
-        const dest = path.join(os.tmpdir(), `aims-frame-${Date.now()}.png`);
-        const read = await bridge.playheadStill(resolveObj, dest);
+        const read = await bridge.playheadStill(resolveObj);
         if (!read.ok) return read;
-        return client.ingest(aims.port, read.payload);
+        const saved = await client.ingest(aims.port, read.payload);
+        if (saved.ok && read.note) saved.message = `${saved.message} ${read.note}`;
+        return saved;
       }
       const read = await bridge.selectedClip(resolveObj);
       if (!read.ok) return read;
