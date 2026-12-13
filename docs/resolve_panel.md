@@ -1,6 +1,6 @@
 # Resolve panel
 
-This is the panel that lives inside DaVinci Resolve Studio. The wide bar along the bottom is the layout to use. A button in the title bar switches it to a tall panel on the right. Minimize shrinks it to a small badge in the bottom-right corner.
+This is the panel that lives inside DaVinci Resolve Studio. The wide bar along the bottom is the layout it opens with. **Layout** switches it to a tall panel on the right and moves the window there. Click **Layout** again and it returns to the wide bar along the bottom. Minimize shrinks it to a small badge in the bottom-right corner. After you have used **Layout**, the panel remembers that choice. A saved size that does not match the layout is ignored.
 
 The full AI Media Studio window, with the canvas and the nodes, is still there. **Advanced** in the panel title bar opens it in the browser. Day to day, stay in the panel.
 
@@ -33,7 +33,7 @@ C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Workflow Integration Pl
 
 It also copies `WorkflowIntegration.node` from Resolve's own sample plugin. That file is how the panel talks to Resolve. It is not in the project. If the script cannot find it, in Resolve open **Help > Documentation > Developer > Workflow Integrations > Examples > SamplePlugin**, and copy `WorkflowIntegration.node` into the installed folder above.
 
-5. Start AI Media Studio once, with one Python. Leave it open. If a second copy is started, it should stop and tell you the first one is already on port 8000. Close the extra one.
+5. Start AI Media Studio once, with one Python. Leave it open. If port 8000 is already taken, the new one stops and names the program holding that port (for example Cursor.exe). Close that program, including a terminal inside Cursor that is still running an older `run_server.py`, then start this one again. Do not leave two copies running.
 6. Start Resolve Studio. Open a project and a timeline.
 7. Choose **Workspace > Workflow Integrations > AI Media Studio**.
 
@@ -64,6 +64,16 @@ When the panel was opened from the Resolve menu, it reads the timeline itself an
 The studio window's own pull still uses Python, so that one still needs **Preferences > System > General > External scripting using** set to **Local**, and **Save**. The free version of Resolve cannot do that.
 
 If the panel's Resolve dot is red, it could not load `WorkflowIntegration.node`. Pull then falls back to the Python path, and a missing module or a second studio will show up in the message.
+
+If a pull says the studio on port 8000 is an older version, or it used to say Method Not Allowed, the program listening on 8000 was started before this update. Close it and start `run_server.py` again. The panel will not keep talking to that older studio. **Advanced** opens the current one, on 8000 or 8001, not a stale copy.
+
+The Fal key is the one saved in Settings. It is stored in one place:
+
+```
+%LOCALAPPDATA%\AI Media Studio V2\secrets.json
+```
+
+On the first start, a key that was only in the project `.env`, or in an older `secrets.json` next to the project or under `AI Media Studio` without the "V2", is copied into that file. The panel, **Advanced**, and the main window all read that same file. The key is not printed in the log.
 
 The messages are split on purpose:
 

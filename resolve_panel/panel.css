@@ -105,6 +105,7 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-wrap: nowrap;
   gap: 12px;
   padding: 10px 12px 12px;
 }
@@ -165,6 +166,10 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
   align-items: center;
   flex-wrap: wrap;
 }
+body.layout-horizontal .tabs { flex-wrap: nowrap; }
+body.layout-horizontal .source { flex: 0 0 280px; }
+body.layout-horizontal .results { flex: 0 0 340px; }
+body.layout-horizontal .request { flex: 1 1 auto; min-width: 320px; }
 .pair button { flex: 1; }
 .pair button:hover, .actions button:hover { border-color: var(--orange); }
 

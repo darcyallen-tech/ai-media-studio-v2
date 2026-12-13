@@ -20,10 +20,12 @@ let bridgeState = {
 };
 let bridgeReady = null;
 let activeRequest = null;
+let applyingLayout = false;
 let windowState = {
   layout: "horizontal",
   pinned: false,
   restoreLayout: "horizontal",
+  layoutChosen: false,
   bounds: {},
 };
 
@@ -37,6 +39,15 @@ function loadState() {
     if (saved && typeof saved === "object") windowState = { ...windowState, ...saved };
   } catch (err) {
     windowState = windowState;
+  }
+  // A saved size from before the toggle resized the window is ignored.
+  // Until the layout button has been used, the panel opens as the bottom bar.
+  if (windowState.layout === "min") {
+    windowState.layout = windowState.restoreLayout === "vertical" ? "vertical" : "horizontal";
+  }
+  if (!windowState.layoutChosen) {
+    windowState.layout = "horizontal";
+    windowState.restoreLayout = "horizontal";
   }
 }
 
@@ -55,17 +66,33 @@ function workArea() {
   return screen.getDisplayMatching(mainWindow.getBounds()).workArea;
 }
 
-function applyBounds(nextLayout) {
+function placeWindow(nextLayout) {
+  if (!mainWindow) return;
   const area = workArea();
-  const saved = windowState.bounds[nextLayout];
-  const bounds = layout.clampBounds(saved || layout.defaultBounds(nextLayout, area), area);
-  mainWindow.setBounds(bounds);
-  const onTop = nextLayout === "min" || windowState.pinned;
-  mainWindow.setAlwaysOnTop(onTop);
-  mainWindow.setResizable(nextLayout !== "min");
+  const bounds = layout.boundsForLayout(nextLayout, area, windowState.bounds[nextLayout]);
+  applyingLayout = true;
   windowState.layout = nextLayout;
+  mainWindow.setResizable(true);
+  mainWindow.setMinimumSize(200, 64);
+  mainWindow.setBounds(bounds);
+  let got = mainWindow.getBounds();
+  if (Math.abs(got.width - bounds.width) > 40 || Math.abs(got.height - bounds.height) > 40) {
+    mainWindow.setSize(Math.round(bounds.width), Math.round(bounds.height));
+    mainWindow.setPosition(Math.round(bounds.x), Math.round(bounds.y));
+    got = mainWindow.getBounds();
+  }
+  mainWindow.setMinimumSize(
+    Math.min(got.width, nextLayout === "horizontal" ? 860 : 360),
+    Math.min(got.height, nextLayout === "horizontal" ? 420 : 480),
+  );
+  mainWindow.setAlwaysOnTop(nextLayout === "min" || windowState.pinned);
+  mainWindow.setResizable(nextLayout !== "min");
+  applyingLayout = false;
+  if (layout.shapeOk(nextLayout, got, area)) {
+    windowState.bounds[nextLayout] = got;
+  }
   saveState();
-  if (mainWindow.webContents) {
+  if (mainWindow.webContents && !mainWindow.webContents.isLoading()) {
     mainWindow.webContents.send("aims:layout-changed", {
       layout: nextLayout,
       pinned: windowState.pinned,
@@ -75,8 +102,10 @@ function applyBounds(nextLayout) {
 }
 
 function rememberBounds() {
-  if (!mainWindow) return;
+  if (applyingLayout || !mainWindow) return;
+  const area = workArea();
   const bounds = mainWindow.getBounds();
+  if (!layout.shapeOk(windowState.layout, bounds, area)) return;
   windowState.bounds[windowState.layout] = bounds;
   saveState();
 }
@@ -173,15 +202,18 @@ function normalizeModels(body) {
 
 function createWindow() {
   const previewLayout = process.env.AIMS_PANEL_LAYOUT;
-  if (previewLayout) windowState.layout = previewLayout;
-  const initial = layout.defaultBounds(windowState.layout, screen.getPrimaryDisplay().workArea);
-  const bounds = layout.clampBounds(windowState.bounds[windowState.layout] || initial, screen.getPrimaryDisplay().workArea);
+  if (previewLayout === "horizontal" || previewLayout === "vertical" || previewLayout === "min") {
+    windowState.layout = previewLayout;
+  }
+  const area = screen.getPrimaryDisplay().workArea;
+  const bounds = layout.boundsForLayout(windowState.layout, area, windowState.bounds[windowState.layout]);
   mainWindow = new BrowserWindow({
     ...bounds,
+    show: false,
     title: "AI Media Studio",
     frame: false,
-    transparent: true,
-    backgroundColor: "#00000000",
+    transparent: false,
+    backgroundColor: "#161616",
     alwaysOnTop: windowState.layout === "min" || windowState.pinned,
     resizable: windowState.layout !== "min",
     minimizable: false,
@@ -196,6 +228,10 @@ function createWindow() {
   });
   mainWindow.on("move", rememberBounds);
   mainWindow.on("resize", rememberBounds);
+  mainWindow.once("ready-to-show", () => {
+    placeWindow(windowState.layout);
+    mainWindow.show();
+  });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
   if (process.env.AIMS_PANEL_SHOT || process.env.AIMS_PANEL_SMOKE === "1") {
     mainWindow.webContents.on("did-finish-load", () => {
@@ -247,9 +283,11 @@ app.whenReady().then(() => {
 
   ipcMain.handle("aims:layout", async (event, next) => {
     if (!senderOk(event)) throw new Error("Unknown window");
-    if (next === "horizontal" || next === "vertical") {
-      windowState.restoreLayout = next;
-      applyBounds(next);
+    const target = next === "toggle" ? layout.nextLayout(windowState.layout) : next;
+    if (target === "horizontal" || target === "vertical") {
+      windowState.restoreLayout = target;
+      windowState.layoutChosen = true;
+      placeWindow(target);
     }
     return { layout: windowState.layout };
   });
@@ -265,13 +303,13 @@ app.whenReady().then(() => {
   ipcMain.handle("aims:minimize", async (event) => {
     if (!senderOk(event)) throw new Error("Unknown window");
     if (windowState.layout !== "min") windowState.restoreLayout = windowState.layout;
-    applyBounds("min");
+    placeWindow("min");
     return { layout: "min" };
   });
 
   ipcMain.handle("aims:restore", async (event) => {
     if (!senderOk(event)) throw new Error("Unknown window");
-    applyBounds(windowState.restoreLayout || "horizontal");
+    placeWindow(windowState.restoreLayout || "horizontal");
     return { layout: windowState.layout };
   });
 
@@ -390,6 +428,9 @@ app.whenReady().then(() => {
       });
       activeRequest = null;
       const body = response.body || {};
+      if (response.status === 404 || response.status === 405) {
+        return { ok: false, error: client.staleStudioMessage(aims.port) };
+      }
       if (response.status >= 400 || body.ok === false) {
         return { ok: false, error: body.error || body.detail || body.status || "Generate failed." };
       }

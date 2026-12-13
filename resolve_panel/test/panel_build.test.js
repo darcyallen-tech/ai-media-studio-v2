@@ -26,6 +26,36 @@ function json(res, body) {
   res.end(payload);
 }
 
+test("layout toggle round-trips between a wide bar and a tall side panel", () => {
+  const area = { x: 0, y: 0, width: 1600, height: 900 };
+  const saved = {};
+  let current = "horizontal";
+  let bounds = layout.boundsForLayout(current, area, saved[current]);
+  assert.ok(bounds.width > bounds.height);
+  assert.ok(bounds.width > 1400);
+  assert.ok(bounds.y + bounds.height > area.height - 30);
+
+  current = layout.nextLayout(current);
+  bounds = layout.boundsForLayout(current, area, saved[current]);
+  assert.equal(current, "vertical");
+  assert.ok(bounds.height > bounds.width);
+  assert.ok(bounds.x > 1000);
+
+  // The old bug stored the tall size under the horizontal slot.
+  saved.horizontal = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+  current = layout.nextLayout(current);
+  bounds = layout.boundsForLayout(current, area, saved.horizontal);
+  assert.equal(current, "horizontal");
+  assert.ok(bounds.width > 1400);
+  assert.ok(bounds.height < 560);
+  assert.ok(bounds.width > bounds.height);
+
+  current = layout.nextLayout(current);
+  bounds = layout.boundsForLayout(current, area, null);
+  assert.equal(current, "vertical");
+  assert.ok(bounds.height > bounds.width);
+});
+
 test("horizontal layout sits on the bottom and vertical sits on the right", () => {
   const area = { x: 0, y: 0, width: 1600, height: 900 };
   const wide = layout.defaultBounds("horizontal", area);
@@ -155,8 +185,8 @@ test("send from the panel targets the AI Generated bin and the playhead", async 
 });
 
 test("two running studios are reported instead of being treated as one", async () => {
-  const first = await listen((req, res) => json(res, { ok: true, app: "AI Media Studio V2", version: "a" }));
-  const second = await listen((req, res) => json(res, { ok: true, app: "AI Media Studio V2", version: "b" }));
+  const first = await listen((req, res) => json(res, { ok: true, app: "AI Media Studio V2", version: "a", panel_api: 1 }));
+  const second = await listen((req, res) => json(res, { ok: true, app: "AI Media Studio V2", version: "b", panel_api: 1 }));
   try {
     const found = await client.findAims([first.port, second.port]);
     assert.equal(found.ok, true);

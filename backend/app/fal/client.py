@@ -65,23 +65,26 @@ class FalClientError(RuntimeError):
 
 
 def get_fal_key() -> str:
-    # Prefer env (set from Settings / secrets_store on startup)
-    key = (os.environ.get("FAL_KEY") or os.environ.get("FAL_API_KEY") or "").strip()
-    if not key:
-        try:
-            from app.secrets_store import effective_fal_key
+    """The key saved in Settings wins over the process environment.
 
-            key = effective_fal_key()
-            if key:
-                os.environ["FAL_KEY"] = key
-        except Exception:
-            pass
-    if not key:
-        raise FalConfigError(
-            "FAL API key is not set. Open Settings (gear icon) and paste your key "
-            "from https://fal.ai/dashboard/keys"
-        )
-    return key
+    A long-running studio must re-read the secrets file. A key that was only
+    in the environment when the process started goes stale after Settings saves
+    a new one, and an empty environment must not hide a key that is already stored.
+    """
+    key = ""
+    try:
+        from app.secrets_store import effective_fal_key
+
+        key = (effective_fal_key() or "").strip()
+    except Exception:
+        key = (os.environ.get("FAL_KEY") or os.environ.get("FAL_API_KEY") or "").strip()
+    if key:
+        os.environ["FAL_KEY"] = key
+        return key
+    raise FalConfigError(
+        "FAL API key is not set. Open Settings (gear icon) and paste your key "
+        "from https://fal.ai/dashboard/keys"
+    )
 
 
 def _ensure_key_in_env() -> None:

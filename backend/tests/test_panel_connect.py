@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.resolve_adapter import describe_disconnected, describe_import_error  # noqa: E402
 from app.resolve_pull import ingest_local_clip  # noqa: E402
-from app.server import decide_listen_port  # noqa: E402
+from app.server import decide_listen_port, listener_from_ss, pid_from_netstat  # noqa: E402
 from app.spend_ledger import session_total  # noqa: E402
 
 
@@ -36,6 +36,33 @@ class PortDecisionTests(unittest.TestCase):
         )
         self.assertEqual(port, 8001)
         self.assertIn("another program", warning)
+
+    def test_the_message_names_the_program_holding_the_port(self):
+        port, warning = decide_listen_port(
+            8000,
+            port_open=lambda _port: True,
+            health=lambda _port: {"ok": True, "app": "AI Media Studio V2"},
+            port_owner=lambda _port: "Cursor.exe (pid 4242)",
+        )
+        self.assertIsNone(port)
+        self.assertIn("Cursor.exe (pid 4242)", warning)
+        self.assertIn("already running on port 8000", warning)
+
+    def test_netstat_matches_the_port_exactly(self):
+        text = "\n".join(
+            [
+                "TCP 127.0.0.1:18000 0.0.0.0:0 LISTENING 11",
+                "TCP 127.0.0.1:8000 0.0.0.0:0 LISTENING 4242",
+            ]
+        )
+        self.assertEqual(pid_from_netstat(text, 8000), 4242)
+        self.assertIsNone(pid_from_netstat(text, 80))
+
+    def test_ss_names_the_listener_without_its_command_line(self):
+        text = 'LISTEN 0 128 127.0.0.1:8000 0.0.0.0:* users:(("Cursor",pid=99,fd=8))'
+        pid, name = listener_from_ss(text, 8000)
+        self.assertEqual((pid, name), (99, "Cursor"))
+        self.assertIsNone(listener_from_ss(text, 18000)[0])
 
     def test_a_free_port_starts_there(self):
         port, warning = decide_listen_port(

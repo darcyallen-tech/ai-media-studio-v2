@@ -54,7 +54,7 @@ test("manifest, package, and panel use the same plugin id", () => {
 
 test("findAims uses 8000 when that port is AI Media Studio", async () => {
   const aims = await listen((req, res) => {
-    json(res, 200, { ok: true, app: "AI Media Studio V2", version: "2.0.0-rc5" });
+    json(res, 200, { ok: true, app: "AI Media Studio V2", version: "2.0.0-rc5", panel_api: 1 });
   });
   try {
     const found = await client.findAims([aims.port]);
@@ -72,7 +72,7 @@ test("findAims skips a different program on the first port", async () => {
     json(res, 200, { ok: true, app: "Not Studio" });
   });
   const aims = await listen((req, res) => {
-    json(res, 200, { ok: true, app: "AI Media Studio V2", version: "9" });
+    json(res, 200, { ok: true, app: "AI Media Studio V2", version: "9", panel_api: 1 });
   });
   try {
     const found = await client.findAims([other.port, aims.port]);
@@ -260,5 +260,38 @@ test("send does not call Resolve when there is no generated result", async () =>
     assert.equal(posts, 0);
   } finally {
     await close(aims.server);
+  }
+});
+
+test("an older studio is named instead of a raw method error", async () => {
+  const old = await listen((req, res) => {
+    if (req.url === "/health") {
+      json(res, 200, { ok: true, app: "AI Media Studio V2", version: "old" });
+      return;
+    }
+    res.writeHead(405, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ detail: "Method Not Allowed" }));
+  });
+  const current = await listen((req, res) => {
+    json(res, 200, { ok: true, app: "AI Media Studio V2", version: "new", panel_api: 1 });
+  });
+  try {
+    const onlyOld = await client.findAims([old.port]);
+    assert.equal(onlyOld.ok, false);
+    assert.equal(onlyOld.message, client.staleStudioMessage(old.port));
+    assert.match(onlyOld.message, /older version/);
+    assert.doesNotMatch(onlyOld.message, /Method Not Allowed/);
+
+    const skipped = await client.findAims([old.port, current.port]);
+    assert.equal(skipped.ok, true);
+    assert.equal(skipped.port, current.port);
+    assert.match(skipped.warning, /older version/);
+
+    const pulled = await client.ingest(old.port, { path: "C:\\clip.mov" });
+    assert.equal(pulled.ok, false);
+    assert.equal(pulled.message, client.staleStudioMessage(old.port));
+  } finally {
+    await close(old.server);
+    await close(current.server);
   }
 });

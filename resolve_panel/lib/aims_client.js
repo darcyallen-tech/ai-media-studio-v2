@@ -3,6 +3,7 @@
 const http = require("http");
 
 const APP_NAME = "AI Media Studio V2";
+const PANEL_API = 1;
 const PORTS = [8000, 8001];
 
 const NOT_RUNNING =
@@ -11,6 +12,10 @@ const WRONG_APP =
   "Port 8000 or 8001 is in use, but it isn't AI Media Studio. Close that other program, or start AI Media Studio.";
 const TWO_COPIES =
   "Two copies of AI Media Studio are running, on ports 8000 and 8001. Close one of them. This panel is using port 8000. A second copy is often a different Python, which is why a pull from the studio window says DaVinciResolveScript was not found.";
+
+function staleStudioMessage(port) {
+  return `The studio running on port ${port} is an older version. Close it and start run_server.py again.`;
+}
 const NO_RESULT =
   "There's no generated result yet. Make a still or a clip in the AI Media Studio window, then try again.";
 
@@ -78,20 +83,29 @@ function isAimsHealth(status, body) {
   return status >= 200 && status < 300 && !!body && body.ok === true && body.app === APP_NAME;
 }
 
+function isCurrentStudio(status, body) {
+  return isAimsHealth(status, body) && Number(body.panel_api) >= PANEL_API;
+}
+
 async function findAims(ports) {
   const list = ports && ports.length ? ports : PORTS;
   let sawOther = false;
   const found = [];
+  const stale = [];
   for (const port of list) {
     const url = `http://127.0.0.1:${port}/health`;
     try {
       const { status, body } = await requestJson(url, { timeoutMs: 1500 });
-      if (isAimsHealth(status, body)) {
+      if (isCurrentStudio(status, body)) {
         found.push({
           port,
           version: body.version ? String(body.version) : "",
           spend: body.session_spend || null,
         });
+        continue;
+      }
+      if (isAimsHealth(status, body)) {
+        stale.push(port);
         continue;
       }
       if (status) sawOther = true;
@@ -109,11 +123,13 @@ async function findAims(ports) {
       ports: [],
       warning: "",
       spend: null,
-      message: sawOther ? WRONG_APP : NOT_RUNNING,
+      message: stale.length ? staleStudioMessage(stale[0]) : sawOther ? WRONG_APP : NOT_RUNNING,
     };
   }
   const primary = found[0];
-  const warning = found.length > 1 ? TWO_COPIES : "";
+  const warning = [found.length > 1 ? TWO_COPIES : "", stale.length ? staleStudioMessage(stale[0]) : ""]
+    .filter(Boolean)
+    .join(" ");
   return {
     ok: true,
     port: primary.port,
@@ -287,6 +303,9 @@ async function ingest(port, payload) {
   } catch (err) {
     return { ok: false, message: "Couldn't reach AI Media Studio. Start it, then press Refresh.", link: null, items: [] };
   }
+  if (status === 404 || status === 405) {
+    return { ok: false, message: staleStudioMessage(port), link: null, items: [] };
+  }
   const message = messageFrom(body, "Couldn't pull that clip.");
   if (status >= 400 || !body || body.ok === false) {
     return { ok: false, message, link: null, items: [] };
@@ -394,9 +413,11 @@ async function getJson(port, pathAndQuery) {
 
 module.exports = {
   APP_NAME,
+  PANEL_API,
   PORTS,
   NOT_RUNNING,
   TWO_COPIES,
+  staleStudioMessage,
   NO_RESULT,
   requestJson,
   findAims,

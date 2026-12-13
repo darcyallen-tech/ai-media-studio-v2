@@ -65,8 +65,7 @@ function paintStatus(status) {
   const spend = status.spend || (aims.spend && aims.spend.label) || "$0.00";
   $("spend").textContent = `Session ${spend}`;
   $("pin").classList.toggle("on", !!status.pinned);
-  document.body.classList.toggle("layout-" + (status.layout || "horizontal"));
-  document.body.className = `layout-${status.layout || "horizontal"}` + (ui.generating ? " generating" : "") + (status.showCard ? " show-card" : "");
+  applyLayout(status.layout || "horizontal", status.showCard);
   $("pull-clip").disabled = !ui.connected || ui.generating;
   $("pull-frame").disabled = !ui.connected || ui.generating;
   if (aims.warning) setLog(aims.warning);
@@ -561,9 +560,8 @@ $("pin").addEventListener("click", async () => {
   $("pin").classList.toggle("on", on);
 });
 $("layout-toggle").addEventListener("click", async () => {
-  const next = document.body.classList.contains("layout-vertical") ? "horizontal" : "vertical";
-  await window.aims.setLayout(next);
-  applyLayout(next);
+  const result = await window.aims.setLayout("toggle");
+  applyLayout(result && result.layout);
 });
 $("minimize").addEventListener("click", async () => {
   ui.newCount = 0;

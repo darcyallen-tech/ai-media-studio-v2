@@ -564,6 +564,19 @@ def health() -> dict[str, Any]:
         },
         "v1_root": str(v1) if v1 else None,
         "session_spend": session_total(_PROCESS_STARTED),
+        "panel_api": 1,
+    }
+
+
+@app.get("/panel/health")
+def panel_health() -> dict[str, Any]:
+    """The Resolve panel uses this to ignore an older studio still bound to the port."""
+    body = health()
+    return {
+        "ok": True,
+        "app": body["app"],
+        "version": body["version"],
+        "panel_api": body["panel_api"],
     }
 
 
