@@ -43,6 +43,7 @@ import {
   hasLibraryPayload,
   inputPlan,
   maxRefImages,
+  nanoBananaCard,
   MASK_BOX_COLOR_NAMES,
   MASK_BOX_COLORS,
   modelSupportsMask,
@@ -192,6 +193,11 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const [musicLyrics, setMusicLyrics] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [numImages, setNumImages] = useState(1);
+  const [thinkingLevel, setThinkingLevel] = useState("medium");
+  const [numLayers, setNumLayers] = useState("4");
+  const [layerNotes, setLayerNotes] = useState("");
+  const [perceptionTask, setPerceptionTask] = useState("metric_depth");
+  const [perceptionTarget, setPerceptionTarget] = useState("");
   const [draft, setDraft] = useState(false);
   const [joinSource, setJoinSource] = useState(false);
   const [elements, setElements] = useState<PromptElement[]>([]);
@@ -210,6 +216,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
     [models, modelId],
   );
   const plan = inputPlan(modality, selectedModel, mode);
+  const nanoCard = nanoBananaCard(selectedModel);
   const durs = durationOptions(selectedModel);
   const aspects = selectedModel?.aspect_choices ?? [];
   const resolutions = resolutionOptions(selectedModel);
@@ -217,7 +224,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const voices = selectedModel?.voices ?? [];
   const promptRequired =
     modality !== "i2v" &&
-    !/upsample|remove-background|\/relight|\/upscale|\/hdr|alpha-gen|\/compositing|\/reframe/.test(
+    !/upsample|remove-background|layer-decomposition|dense-perception|\/relight|\/upscale|\/hdr|alpha-gen|\/compositing|\/reframe/.test(
       selectedModel?.endpoint || "",
     );
   const isAudio = mode === "audio";
@@ -645,6 +652,12 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       Number(selectedModel.size_limits?.max_num_images) || 1,
     );
     setNumImages((cur) => Math.min(Math.max(1, cur), Math.min(4, maxN)));
+    const card = nanoBananaCard(selectedModel);
+    setThinkingLevel(card === "svg" ? "medium" : "high");
+    setNumLayers("4");
+    setLayerNotes("");
+    setPerceptionTask("metric_depth");
+    setPerceptionTarget("");
   }, [selectedModel, isStoryboard]);
 
   useEffect(() => {
@@ -866,6 +879,24 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
       if (trayEls.length) extra.elements = trayEls;
       if (selectedModel?.supports_join_source && joinSource) {
         extra.join_with_source = true;
+      }
+      if (nanoCard === "svg" || nanoCard === "layers") {
+        extra.thinking_level = thinkingLevel;
+      }
+      if (nanoCard === "layers") {
+        extra.num_layers = Number(numLayers) || 4;
+        const lines = layerNotes
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean);
+        if (lines.length) extra.layers = lines;
+      }
+      if (nanoCard === "perception") {
+        extra.task = perceptionTask;
+        extra.thinking_level = "high";
+        if (perceptionTask === "instance_segmentation" && perceptionTarget.trim()) {
+          extra.target = perceptionTarget.trim();
+        }
       }
       if (isStoryboard && klingMp) {
         extra.multi_prompt = shotMultiPromptEntries(
@@ -1360,7 +1391,9 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                 >
                   {aspects.map((a) => (
                     <option key={a} value={a}>
-                      {a}
+                      {nanoCard === "layers" && a.toLowerCase() === "auto"
+                        ? "Match source"
+                        : a}
                     </option>
                   ))}
                 </select>
@@ -1548,6 +1581,85 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
                 </>
             </div>
           </details>
+        ) : null}
+
+        {nanoCard ? (
+          <div className="params nano-card">
+            {nanoCard === "svg" || nanoCard === "layers" ? (
+              <label className="param">
+                <span>Thinking</span>
+                <select
+                  className="model nodrag"
+                  value={thinkingLevel}
+                  onChange={(e) => setThinkingLevel(e.target.value)}
+                >
+                  <option value="minimal">Minimal</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+            ) : null}
+            {nanoCard === "layers" ? (
+              <label className="param">
+                <span>Layers</span>
+                <select
+                  className="model nodrag"
+                  value={numLayers}
+                  onChange={(e) => setNumLayers(e.target.value)}
+                >
+                  {["3", "4", "5", "6"].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {nanoCard === "perception" ? (
+              <label className="param">
+                <span>Task</span>
+                <select
+                  className="model nodrag"
+                  value={perceptionTask}
+                  onChange={(e) => setPerceptionTask(e.target.value)}
+                >
+                  <option value="metric_depth">Metric depth</option>
+                  <option value="surface_normals">Surface normals</option>
+                  <option value="instance_segmentation">Instance masks</option>
+                </select>
+              </label>
+            ) : null}
+            {nanoCard === "perception" && perceptionTask === "instance_segmentation" ? (
+              <label className="param nano-wide">
+                <span>What to separate</span>
+                <input
+                  className="model nodrag"
+                  value={perceptionTarget}
+                  placeholder="optional, for example person or chair"
+                  onChange={(e) => setPerceptionTarget(e.target.value)}
+                />
+              </label>
+            ) : null}
+            {nanoCard === "layers" ? (
+              <label className="param nano-wide">
+                <span>Layer notes</span>
+                <textarea
+                  className="prompt nodrag"
+                  rows={4}
+                  value={layerNotes}
+                  placeholder={"Optional. One line per layer, 3 to 6 lines.\nLine 1 is the clean background."}
+                  onChange={(e) => setLayerNotes(e.target.value)}
+                />
+              </label>
+            ) : null}
+            <p className="hint">
+              {nanoCard === "svg"
+                ? "Add reference stills if you want the SVG to follow them (up to 14). The card shows the PNG preview. Resolve gets that PNG, because it cannot import the SVG."
+                : nanoCard === "layers"
+                  ? "Auto aspect follows the source photo. Layer 0 is the clean background. Leave the notes blank to let the model decide."
+                  : "Each task saves one PNG map: depth, surface normals, or instance masks."}
+            </p>
+          </div>
         ) : null}
 
         <div className="prompt-actions">

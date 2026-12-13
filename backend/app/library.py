@@ -23,6 +23,7 @@ from app.config import (
 )
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
+SVG_EXTS = {".svg"}
 VIDEO_EXTS = {".mp4", ".mov", ".webm", ".m4v", ".avi", ".mkv"}
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".opus"}
 RAW_EXTS = {
@@ -117,11 +118,23 @@ def kind_for(path: Path) -> str | None:
     ext = path.suffix.lower()
     if ext in IMAGE_EXTS:
         return "image"
+    if ext in SVG_EXTS:
+        return "svg"
     if ext in VIDEO_EXTS:
         return "video"
     if ext in AUDIO_EXTS:
         return "audio"
     return None
+
+
+def _preview_rel(root: Path, path: Path) -> str | None:
+    """PNG saved beside an SVG with the same name, for the library thumbnail."""
+    if path.suffix.lower() != ".svg":
+        return None
+    preview = path.with_suffix(".png")
+    if not preview.is_file():
+        return None
+    return _safe_rel(root, preview)
 
 
 def is_raw_ext(path: str | Path) -> bool:
@@ -301,6 +314,13 @@ def _item(
     except OSError:
         return None
     q = f"source={quote(source)}&rel={quote(rel)}"
+    thumb_url = f"/library/thumb?{q}" if kind in ("image", "video") else None
+    if kind == "svg":
+        preview_rel = _preview_rel(root, path)
+        if preview_rel:
+            thumb_url = (
+                f"/library/file?source={quote(source)}&rel={quote(preview_rel)}"
+            )
     row: dict[str, Any] = {
         "id": f"{source}:{rel}",
         "name": path.name,
@@ -309,7 +329,7 @@ def _item(
         "path": str(path),
         "rel": rel,
         "url": f"/library/file?{q}",
-        "thumb_url": f"/library/thumb?{q}" if kind in ("image", "video") else None,
+        "thumb_url": thumb_url,
         "mtime": mtime,
         "size": size,
     }
@@ -475,7 +495,7 @@ def list_source(source: str, media_type: str | None = None) -> dict[str, Any]:
         row = _item(source=src, path=path, root=root, extra=extra)
         if row is None:
             continue
-        if want and row["kind"] != want:
+        if want and row["kind"] != want and not (want == "image" and row["kind"] == "svg"):
             continue
         items.append(row)
     if src == "resolve":

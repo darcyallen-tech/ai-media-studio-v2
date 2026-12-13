@@ -24,6 +24,7 @@ from app.fal.client import (
     subscribe,
     upload_file,
 )
+from app.fal.outputs import plan_output_files, save_planned_files
 from app.library import is_allowed_path
 from app.naming import job_media_dir, make_output_stem, timestamp_now, unique_path
 from app.pricing import extract_cost_usd_from_response, format_cost_label
@@ -418,6 +419,29 @@ def run_model(
     started = time.perf_counter()
     result = subscribe(endpoint, args)
     elapsed = time.perf_counter() - started
+    stamp = timestamp_now()
+    media_dir = job_media_dir(output_dir, stamp=stamp)
+    stem = make_output_stem("fal", endpoint.split("/")[-1], stamp=stamp, kind="fal")
+    planned = plan_output_files(result)
+    if planned is not None:
+        def _pull(url: str, dest: Path) -> None:
+            download_url(url, dest, timeout=900.0)
+
+        saved, save_errors = save_planned_files(planned, media_dir, stem, _pull)
+        if not saved:
+            detail = save_errors[0] if save_errors else "Fal finished but did not return a file."
+            raise FalClientError(detail)
+        exact = extract_cost_usd_from_response(result)
+        cost = format_cost_label(exact, estimate=exact is None) if exact is not None else ""
+        return {
+            "ok": True,
+            "paths": saved,
+            "cost": cost,
+            "duration_sec": round(elapsed, 3),
+            "model": schema.get("name") or endpoint,
+            "endpoint": endpoint,
+            "notes": [f"Ran {endpoint} from the full Fal catalog."] + save_errors,
+        }
     urls: list[str] = []
     _collect_urls(result, urls)
     seen: set[str] = set()
@@ -429,9 +453,6 @@ def run_model(
         outputs.append(url)
     if not outputs:
         raise FalClientError("Fal finished but did not return a file.")
-    stamp = timestamp_now()
-    media_dir = job_media_dir(output_dir, stamp=stamp)
-    stem = make_output_stem("fal", endpoint.split("/")[-1], stamp=stamp, kind="fal")
     saved: list[str] = []
     for index, url in enumerate(outputs, start=1):
         path = urlparse(url).path.lower()

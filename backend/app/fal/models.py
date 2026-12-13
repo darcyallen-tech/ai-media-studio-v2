@@ -3562,9 +3562,84 @@ def build_edit_arguments(
         if not str(args.get("prompt") or "").strip():
             args.pop("prompt", None)
         if "dense-perception" in ep:
-            args.setdefault("task", spec.extra_defaults.get("task") or "metric_depth")
+            from app.fal.outputs import clamp_perception_task, clamp_thinking
+
+            task = clamp_perception_task(
+                params.get("task")
+                if params.get("task") not in (None, "")
+                else other.get("task", spec.extra_defaults.get("task")),
+            )
+            args["task"] = task
+            args["thinking_level"] = clamp_thinking(
+                params.get("thinking_level")
+                if params.get("thinking_level") not in (None, "")
+                else other.get(
+                    "thinking_level", spec.extra_defaults.get("thinking_level")
+                ),
+                default="high",
+            )
+            target = params.get("target")
+            if target in (None, ""):
+                target = other.get("target")
+            if task == "instance_segmentation" and str(target or "").strip():
+                args["target"] = str(target).strip()
+            else:
+                args.pop("target", None)
         if "layer-decomposition" in ep:
-            args.setdefault("num_layers", spec.extra_defaults.get("num_layers") or 4)
+            from app.fal.outputs import (
+                LAYER_MAX,
+                LAYER_MIN,
+                clamp_num_layers,
+                clamp_thinking,
+                layer_descriptions,
+            )
+
+            descriptions = layer_descriptions(
+                params.get("layers")
+                if params.get("layers") not in (None, "")
+                else other.get("layers")
+            )
+            if descriptions and LAYER_MIN <= len(descriptions) <= LAYER_MAX:
+                args["layers"] = descriptions
+                args.pop("num_layers", None)
+                notes.append(
+                    f"Using {len(descriptions)} layer descriptions "
+                    "(layer 0 is the clean background)."
+                )
+            else:
+                if descriptions:
+                    notes.append(
+                        "Layer descriptions need 3 to 6 lines, so the layer count is used instead."
+                    )
+                raw_n = params.get("num_layers")
+                if raw_n in (None, ""):
+                    raw_n = other.get("num_layers", spec.extra_defaults.get("num_layers"))
+                count = clamp_num_layers(raw_n, default=4)
+                args["num_layers"] = count
+                args.pop("layers", None)
+            args["thinking_level"] = clamp_thinking(
+                params.get("thinking_level")
+                if params.get("thinking_level") not in (None, "")
+                else other.get(
+                    "thinking_level", spec.extra_defaults.get("thinking_level")
+                ),
+                default="high",
+            )
+            # Fal's "auto" drifts. Match the source still when the card says auto.
+            ar_now = str(args.get("aspect_ratio") or "").strip().lower()
+            if ar_now in ("", "auto"):
+                ratio = aspect_ratio_from_image(source_image_path)
+                allowed = tuple(
+                    a
+                    for a in (spec.allowed_aspect_ratios or ())
+                    if str(a).strip().lower() not in ("", "auto")
+                )
+                if ratio is not None and allowed:
+                    chosen = nearest_allowed_aspect_ratio(
+                        ratio, allowed, fallback="1:1"
+                    )
+                    args["aspect_ratio"] = chosen
+                    notes.append(f"aspect_ratio matched the source still → {chosen}.")
 
     return args, notes
 

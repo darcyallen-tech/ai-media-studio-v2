@@ -363,6 +363,40 @@
   justify-content: center;
 }
 
+.result-node .media.layer-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 8px;
+  align-content: start;
+  overflow: auto;
+}
+
+.result-node .media.layer-strip .result-drag {
+  width: auto;
+  height: auto;
+  min-height: 72px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.result-node .media.layer-strip img {
+  height: 120px;
+  width: 100%;
+}
+
+.layer-caption {
+  text-align: center;
+}
+
+.nano-card .nano-wide {
+  flex: 1 1 100%;
+}
+
+.nano-card .hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 .result-node .prompt-actions,
 .result-node .result-tools,
 .result-node .result-actions {
