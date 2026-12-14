@@ -162,14 +162,13 @@ export default function ToolNode({ data }: NodeProps<ToolFlowNode>) {
             )}
           </div>
         ) : (
-          <div
-            className="source-empty"
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
+            className="source-empty nodrag"
             onClick={data.onOpenLibrary}
           >
             Attach from Library
-          </div>
+          </button>
         )}
         <p className="hint" title={item?.path}>
           {item?.name || "No source"}
@@ -233,7 +232,7 @@ export default function ToolNode({ data }: NodeProps<ToolFlowNode>) {
           disabled={!modelId || !item?.path || loading}
           onClick={() => void onGenerate()}
         >
-          {loading ? "Working…" : "Generate"}
+          {loading ? "Working…" : data.title || "Run"}
         </button>
         <p className="estimate">{estimate}</p>
         {error ? (

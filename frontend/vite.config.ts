@@ -29,6 +29,7 @@ export default defineConfig({
       "/extract-frame": "http://127.0.0.1:8000",
       "/prepare-frame": "http://127.0.0.1:8000",
       "/draft-enhance": "http://127.0.0.1:8000",
+      "/fal": "http://127.0.0.1:8000",
       "/builder": "http://127.0.0.1:8000",
       "/director": "http://127.0.0.1:8000",
       "/shot-builder": "http://127.0.0.1:8000",

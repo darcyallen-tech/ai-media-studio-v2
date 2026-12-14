@@ -33,7 +33,7 @@ import {
   storyboardDurationChoices,
   storyboardRefItems,
 } from "./storyboard";
-import { readJson } from "./http";
+import { readJson, statusError } from "./http";
 import { toast } from "./toast";
 import CreativeEnhanceToggle from "./CreativeEnhanceToggle";
 import { useFalKey } from "./useFalKey";
@@ -74,19 +74,19 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "audio", label: "Audio" },
 ];
 
-const MODALITIES: Record<Mode, { id: string; label: string }[]> = {
+const MODALITIES: Record<Mode, { id: string; label: string; title?: string }[]> = {
   image: [
-    { id: "t2i", label: "T2I" },
-    { id: "i2i", label: "I2I" },
-    { id: "r2i", label: "R2I" },
+    { id: "t2i", label: "T2I", title: "Text to image" },
+    { id: "i2i", label: "I2I", title: "Image to image" },
+    { id: "r2i", label: "R2I", title: "Reference images to image" },
   ],
   video: [
-    { id: "t2v", label: "T2V" },
-    { id: "i2v", label: "I2V" },
-    { id: "r2v", label: "R2V" },
-    { id: "v2v", label: "V2V" },
-    { id: "bridge", label: "Bridge" },
-    { id: "extend", label: "Extend" },
+    { id: "t2v", label: "T2V", title: "Text to video" },
+    { id: "i2v", label: "I2V", title: "Image to video" },
+    { id: "r2v", label: "R2V", title: "Reference images to video" },
+    { id: "v2v", label: "V2V", title: "Video to video" },
+    { id: "bridge", label: "Bridge", title: "Bridge between two frames" },
+    { id: "extend", label: "Extend", title: "Extend a clip" },
   ],
   frame: [{ id: "frame", label: "Edit" }],
   storyboard: [{ id: "storyboard", label: "Board" }],
@@ -531,7 +531,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         : new URLSearchParams({ mode, modality });
     fetch(`/models?${qs}`, { signal: ac.signal })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`Models ${res.status}`);
+        if (!res.ok) throw new Error(statusError("Models", res.status));
         return res.json();
       })
       .then((body: { models?: ModelRow[]; default_id?: string; replacements?: { from_id: string; from_label: string; from_endpoint: string; to_id: string; to_label: string; to_endpoint: string }[] }) => {
@@ -1234,6 +1234,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
               type="button"
               role="tab"
               aria-selected={modality === item.id}
+              title={item.title || item.label}
               className={
                 modality === item.id ? "pill modality on" : "pill modality"
               }
@@ -1304,7 +1305,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         </select>
         ) : null}
         {catalogView === "curated" || isFrame || isStoryboard ? (
-          modelsError ? <p className="hint warn">{modelsError}</p> : null
+          modelsError ? <p className="hint warn" role="alert">{modelsError}</p> : null
         ) : (
           <p className="hint">
             Generate below still uses the curated model. Use “Run this Fal model” for the one you picked here.
@@ -1961,7 +1962,7 @@ function StoryboardPrompt({
   canEnhance: boolean;
   creativeEnhance: boolean;
   onCreativeEnhance: (v: boolean) => void;
-  hasFal: boolean;
+  hasFal: boolean | null;
   switchOffer: SwitchOffer | null;
   onSwitch: (offer: SwitchOffer) => void;
   elements: PromptElement[];
@@ -2070,7 +2071,7 @@ function StoryboardPrompt({
           ))
         )}
       </select>
-      {modelsError ? <p className="hint warn">{modelsError}</p> : null}
+      {modelsError ? <p className="hint warn" role="alert">{modelsError}</p> : null}
       {selectedModel?.notes ? <p className="hint">{selectedModel.notes}</p> : null}
       {durs.length || aspects.length || resolutions.length ? (
         <div className="params">

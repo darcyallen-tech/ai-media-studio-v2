@@ -1,17 +1,27 @@
 import { useEffect, useState } from "react";
 
-/** True when Settings has a Fal key. Enhance and generation both use it. */
-export function useFalKey(): boolean {
-  const [hasFal, setHasFal] = useState(false);
+/**
+ * null until /health answers. true when a Fal key is saved.
+ * false only when the API confirms the key is missing.
+ * A failed health check stays null so the UI does not claim the key is absent.
+ */
+export function useFalKey(): boolean | null {
+  const [hasFal, setHasFal] = useState<boolean | null>(null);
   useEffect(() => {
     const ac = new AbortController();
     const load = () => {
       fetch("/health", { signal: ac.signal })
         .then((res) => (res.ok ? res.json() : null))
         .then((body: { keys?: { fal?: boolean } } | null) => {
-          if (body) setHasFal(Boolean(body.keys?.fal));
+          if (!body || typeof body.keys?.fal !== "boolean") {
+            setHasFal(null);
+            return;
+          }
+          setHasFal(body.keys.fal);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!ac.signal.aborted) setHasFal(null);
+        });
     };
     load();
     const id = window.setInterval(load, 8000);

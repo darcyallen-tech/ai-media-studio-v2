@@ -127,6 +127,7 @@ import {
   type ToolNodeData,
 } from "./types";
 import "./App.css";
+import "./studio.css";
 
 type StudioNode =
   | Node<PromptNodeData, "prompt">
@@ -429,15 +430,26 @@ function StudioCanvas() {
   }, [theme]);
 
   useEffect(() => {
-    if (!settingsOpen && !guideOpen) return;
+    if (!settingsOpen && !guideOpen && !sideTab) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       setSettingsOpen(false);
       setGuideOpen(false);
+      setSideTab(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen, guideOpen]);
+  }, [settingsOpen, guideOpen, sideTab]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -944,7 +956,7 @@ function StudioCanvas() {
             id: `e-${resultId}-${compareId}`,
             source: resultId,
             target: compareId,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         );
@@ -1030,7 +1042,7 @@ function StudioCanvas() {
             id: "e-prompt-result",
             source: "prompt",
             target: RESULT_ID,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         );
@@ -1098,7 +1110,7 @@ function StudioCanvas() {
             id: "e-pin-edit-result",
             source: PIN_EDIT_PROMPT,
             target: PIN_EDIT_RESULT,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         );
@@ -1178,7 +1190,7 @@ function StudioCanvas() {
             id: "e-pin-edit-src-prompt",
             source: PIN_EDIT_SOURCE,
             target: PIN_EDIT_PROMPT,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           without,
         );
@@ -1318,7 +1330,7 @@ function StudioCanvas() {
             id: `e-${fromId}-${resultId}`,
             source: fromId,
             target: resultId,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         ),
@@ -1386,7 +1398,7 @@ function StudioCanvas() {
             id: `e-${parentId}-${id}`,
             source: parentId,
             target: id,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         ),
@@ -1437,7 +1449,7 @@ function StudioCanvas() {
               id: edgeId,
               source: id,
               target: "prompt",
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             next,
           );
@@ -1457,7 +1469,7 @@ function StudioCanvas() {
               id: "e-source-mask",
               source: SOURCE_ID,
               target: MASK_ID,
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             current,
           );
@@ -1527,7 +1539,7 @@ function StudioCanvas() {
             id: "e-mask-prompt",
             source: MASK_ID,
             target: "prompt",
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           next,
         );
@@ -1542,7 +1554,7 @@ function StudioCanvas() {
               id: "e-source-mask",
               source: SOURCE_ID,
               target: MASK_ID,
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             next,
           );
@@ -1627,7 +1639,7 @@ function StudioCanvas() {
           id: "e-builder-prompt",
           source: BUILDER_ID,
           target: "prompt",
-          style: { stroke: "#8aa4c2", strokeWidth: 2 },
+          style: { stroke: "var(--edge)", strokeWidth: 2 },
         },
         current,
       );
@@ -1670,7 +1682,7 @@ function StudioCanvas() {
           id: "e-director-prompt",
           source: DIRECTOR_ID,
           target: "prompt",
-          style: { stroke: "#8aa4c2", strokeWidth: 2 },
+          style: { stroke: "var(--edge)", strokeWidth: 2 },
         },
         current,
       );
@@ -1812,7 +1824,7 @@ function StudioCanvas() {
                 source: id,
                 target: HUB_ID,
                 label: role === "costume" ? "Costume" : undefined,
-                style: { stroke: "#8aa4c2", strokeWidth: 2 },
+                style: { stroke: "var(--edge)", strokeWidth: 2 },
               },
               eds,
             );
@@ -1829,7 +1841,7 @@ function StudioCanvas() {
             id: edgeId,
             source: id,
             target: "prompt",
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         );
@@ -2184,7 +2196,7 @@ function StudioCanvas() {
               id: edgeId,
               source: builderId,
               target: angleId,
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             current,
           );
@@ -2451,7 +2463,7 @@ function StudioCanvas() {
             source: id,
             target: HUB_ID,
             label: hubRoleFromId(id) === "costume" ? "Costume" : undefined,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         );
@@ -2506,7 +2518,7 @@ function StudioCanvas() {
             source: id,
             target: HUB_ID,
             label: hubRoleFromId(id) === "costume" ? "Costume" : undefined,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           next,
         );
@@ -2552,7 +2564,7 @@ function StudioCanvas() {
               id: "e-hub-prompt",
               source: HUB_ID,
               target: "prompt",
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             next,
           );
@@ -2574,7 +2586,7 @@ function StudioCanvas() {
                 id: lastEdge,
                 source: last.id,
                 target: "prompt",
-                style: { stroke: "#8aa4c2", strokeWidth: 2 },
+                style: { stroke: "var(--edge)", strokeWidth: 2 },
               },
               next,
             );
@@ -2589,7 +2601,7 @@ function StudioCanvas() {
               id: `e-hub-${first.id}`,
               source: HUB_ID,
               target: first.id,
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             next,
           );
@@ -2604,7 +2616,7 @@ function StudioCanvas() {
               id: edgeId,
               source: src,
               target: tgt,
-              style: { stroke: "#8aa4c2", strokeWidth: 2 },
+              style: { stroke: "var(--edge)", strokeWidth: 2 },
             },
             next,
           );
@@ -2727,7 +2739,7 @@ function StudioCanvas() {
             id: edgeId,
             source: builderId,
             target,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           current,
         );
@@ -4297,7 +4309,7 @@ function StudioCanvas() {
           {
             ...connection,
             label: src.startsWith("costume-") && tgt === HUB_ID ? "Costume" : undefined,
-            style: { stroke: "#8aa4c2", strokeWidth: 2 },
+            style: { stroke: "var(--edge)", strokeWidth: 2 },
           },
           eds,
         ),
@@ -4322,10 +4334,23 @@ function StudioCanvas() {
             aria-pressed={settingsOpen}
             onClick={() => {
               setGuideOpen(false);
+              setSideTab(null);
               setSettingsOpen((v) => !v);
             }}
           >
-            ⚙
+            <svg className="icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                d="M2.2 4.5h11.6M2.2 8h11.6M2.2 11.5h11.6"
+              />
+              <circle cx="5.2" cy="4.5" r="1.35" fill="currentColor" />
+              <circle cx="10.8" cy="8" r="1.35" fill="currentColor" />
+              <circle cx="6.4" cy="11.5" r="1.35" fill="currentColor" />
+            </svg>
+            Settings
           </button>
           <button
             type="button"
@@ -4335,6 +4360,7 @@ function StudioCanvas() {
             aria-pressed={guideOpen}
             onClick={() => {
               setSettingsOpen(false);
+              setSideTab(null);
               setGuideOpen((v) => !v);
             }}
           >
@@ -4389,14 +4415,22 @@ function StudioCanvas() {
           <button
             type="button"
             className={sideTab === "library" ? "library-toggle on" : "library-toggle"}
-            onClick={() => setSideTab((v) => (v === "library" ? null : "library"))}
+            onClick={() => {
+              setSettingsOpen(false);
+              setGuideOpen(false);
+              setSideTab((v) => (v === "library" ? null : "library"));
+            }}
           >
             Library
           </button>
           <button
             type="button"
             className={sideTab === "assets" ? "library-toggle on" : "library-toggle"}
-            onClick={() => setSideTab((v) => (v === "assets" ? null : "assets"))}
+            onClick={() => {
+              setSettingsOpen(false);
+              setGuideOpen(false);
+              setSideTab((v) => (v === "assets" ? null : "assets"));
+            }}
           >
             Assets
           </button>
@@ -4447,7 +4481,7 @@ function StudioCanvas() {
         snapGrid={snapGridFor(gridSnap) ?? [22, 22]}
         defaultEdgeOptions={{
           type: edgeType,
-          style: { stroke: "#8aa4c2", strokeWidth: 2 },
+          style: { stroke: "var(--edge)", strokeWidth: 2 },
         }}
         connectionLineType={
           edgeStyle === "straight"
@@ -4506,7 +4540,7 @@ function StudioCanvas() {
           variant={BackgroundVariant.Dots}
           gap={22}
           size={1.5}
-          color={theme === "night" ? "#3a4554" : "#c5c9d1"}
+          color={theme === "night" ? "#3a3a3a" : "#c8c8c2"}
         />
       </ReactFlow>
       <LibraryPanel
@@ -4520,7 +4554,7 @@ function StudioCanvas() {
       {toastMsg ? (
         <div
           className={toastMsg.error ? "toast error" : "toast"}
-          role="status"
+          role={toastMsg.error ? "alert" : "status"}
         >
           <span>{toastMsg.text}</span>
           {toastMsg.action ? (
@@ -4535,6 +4569,13 @@ function StudioCanvas() {
               {toastMsg.action.label}
             </button>
           ) : null}
+          <button
+            type="button"
+            className="toast-dismiss"
+            onClick={() => setToastMsg(null)}
+          >
+            Dismiss
+          </button>
         </div>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { EdgeStyle, GridSnap } from "./canvasPrefs";
 import type { ThemeName } from "./theme";
+import { statusError } from "./http";
 import { toast } from "./toast";
 
 type KeyRow = { set: boolean; mask: string };
@@ -93,6 +94,7 @@ export default function SettingsPanel({
   const [balances, setBalances] = useState<Record<string, BalanceRow>>({});
   const [balBusy, setBalBusy] = useState(false);
   const [spend, setSpend] = useState<SpendBody | null>(null);
+  const [spendError, setSpendError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retention, setRetention] = useState(90);
   const [retentionNever, setRetentionNever] = useState(false);
@@ -101,7 +103,7 @@ export default function SettingsPanel({
 
   async function loadSettings() {
     const res = await fetch("/settings");
-    if (!res.ok) throw new Error(`Settings ${res.status}`);
+    if (!res.ok) throw new Error(statusError("Settings", res.status));
     const body = (await res.json()) as SettingsBody;
     setSettings(body);
     setEnhanceModel(body.preferences?.enhance_model || "");
@@ -125,15 +127,16 @@ export default function SettingsPanel({
 
   async function loadSpend() {
     const res = await fetch("/settings/spend?granularity=month");
-    if (!res.ok) throw new Error(`Spend ${res.status}`);
+    if (!res.ok) throw new Error(statusError("Spend", res.status));
     setSpend((await res.json()) as SpendBody);
+    setSpendError(null);
   }
 
   async function loadBalances() {
     setBalBusy(true);
     try {
       const res = await fetch("/settings/balances");
-      if (!res.ok) throw new Error(`Balances ${res.status}`);
+      if (!res.ok) throw new Error(statusError("Balances", res.status));
       const body = (await res.json()) as {
         fal?: BalanceRow;
         xai?: BalanceRow;
@@ -156,7 +159,10 @@ export default function SettingsPanel({
     void loadSettings().catch((err: unknown) => {
       setError(err instanceof Error ? err.message : "Could not load settings.");
     });
-    void loadSpend().catch(() => undefined);
+    void loadSpend().catch((err: unknown) => {
+      setSpend(null);
+      setSpendError(err instanceof Error ? err.message : "Spend didn't load.");
+    });
     void loadBalances();
     void fetch("/enhance/models")
       .then((res) => (res.ok ? res.json() : null))
@@ -315,6 +321,7 @@ export default function SettingsPanel({
 
   return (
     <aside className="settings">
+      <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
       <header className="library-head">
         <h2>Settings</h2>
         <button type="button" className="ghost" onClick={onClose}>
@@ -322,7 +329,11 @@ export default function SettingsPanel({
         </button>
       </header>
 
-      {error ? <p className="hint warn">{error}</p> : null}
+      {error ? (
+        <p className="hint warn" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <section className="settings-sec">
         <h3>API keys</h3>
@@ -529,10 +540,18 @@ export default function SettingsPanel({
 
       <section className="settings-sec">
         <h3>Spend</h3>
-        <p className="hint">
-          This month {month?.month ?? "—"}:{" "}
-          <strong>{money(month?.total)}</strong> · {month?.count ?? 0} job(s)
-        </p>
+        {spendError ? (
+          <p className="hint warn" role="alert">
+            {spendError}
+          </p>
+        ) : spend ? (
+          <p className="hint">
+            This month {month?.month ?? "—"}:{" "}
+            <strong>{money(month?.total)}</strong> · {month?.count ?? 0} job(s)
+          </p>
+        ) : (
+          <p className="hint">Loading spend…</p>
+        )}
         <ul className="settings-list">
           {(month?.by_provider ?? []).map((p) => (
             <li key={p.provider}>
@@ -619,6 +638,7 @@ export default function SettingsPanel({
           Donate (optional)
         </button>
       </section>
+      </form>
     </aside>
   );
 }
