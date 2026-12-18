@@ -4,6 +4,7 @@ import AssetEditor from "./AssetEditor";
 import { beginLibraryDrag, endLibraryDrag, peekLibraryDrag } from "./libraryDrag";
 import { filesFromDataTransfer, importOsFiles } from "./osImport";
 import { openLightbox } from "./lightbox";
+import { statusError } from "./http";
 import { sendToResolve, toast } from "./toast";
 import { isAudioPath, isVideoPath } from "./media";
 import {
@@ -113,7 +114,7 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
     try {
       const qs = filter === "all" ? "" : `?type=${filter}`;
       const res = await fetch(`/library${qs}`);
-      if (!res.ok) throw new Error(`Library ${res.status}`);
+      if (!res.ok) throw new Error(statusError("Library", res.status));
       const body = (await res.json()) as {
         resolve?: LibraryBucket;
         uploads?: LibraryBucket;
@@ -133,7 +134,7 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
   async function reloadAssets() {
     try {
       const res = await fetch("/assets");
-      if (!res.ok) throw new Error(`Assets ${res.status}`);
+      if (!res.ok) throw new Error(statusError("Assets", res.status));
       const body = (await res.json()) as { items?: StudioAsset[] };
       setAssets(body.items ?? []);
       setError(null);
@@ -404,7 +405,7 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
         />
       </div>
 
-      {error ? <p className="hint warn">{error}</p> : null}
+      {error ? <p className="hint warn" role="alert">{error}</p> : null}
       {active?.note ? <p className="hint">{active.note}</p> : null}
       <p className="hint">
         Click or drag onto a Source, Character, or Scene node. Drop OS files
@@ -413,7 +414,11 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
 
       <div className="library-grid">
         {items.length === 0 ? (
-          <p className="hint">Nothing here yet.</p>
+          error ? null : (
+            <p className="hint empty-state">
+              Nothing in this section yet. Import a file, or generate on the canvas.
+            </p>
+          )
         ) : (
           items.map((item) => (
             <div
@@ -454,7 +459,12 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
                   void togglePin(item);
                 }}
               >
-                {item.pinned ? "📌" : "📍"}
+                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M8.2 1.4 13.6 6.2l-1.1.5-1.3 3.4-2.1-1.8L5.2 13.8l-.8-.9 3.9-5.5-2.1-1.8 1.4-3.4.6-.8z"
+                  />
+                </svg>
               </button>
               <div
                 className="library-thumb"
@@ -478,7 +488,6 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
                 )}
               </div>
               <span className="library-name">
-                {item.pinned ? "📌 " : ""}
                 {item.name}
               </span>
               <button
@@ -561,14 +570,18 @@ export default function LibraryPanel({ open, tab, onClose, onPick, onNewAsset }:
               New Prop
             </button>
           </div>
-          {error ? <p className="hint warn">{error}</p> : null}
+          {error ? <p className="hint warn" role="alert">{error}</p> : null}
           <p className="hint">
             Click a Character, Costume, or Scene to view angles, set primary, and
             regenerate. Drag onto a matching node to attach.
           </p>
           <div className="library-grid">
             {visibleAssets.length === 0 ? (
-              <p className="hint">No assets yet — New Character / Scene / Prop.</p>
+              error ? null : (
+                <p className="hint empty-state">
+                  No assets yet. Use New Character, Scene, or Prop above.
+                </p>
+              )
             ) : (
               visibleAssets.map((asset) => {
                 const item = assetToLibraryItem(asset);

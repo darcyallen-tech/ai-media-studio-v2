@@ -1,0 +1,583 @@
+/* Loaded after App.css so one token set replaces the lime/blue palette. */
+
+.app,
+html[data-theme="night"] .app,
+.react-flow,
+html[data-theme="night"] .react-flow {
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.topbar {
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.topbar-left,
+.topbar-right,
+.topbar-canvas {
+  gap: 6px;
+}
+
+.topbar-title {
+  margin-left: 8px;
+  padding-right: 8px;
+}
+
+.topbar h1,
+html[data-theme="night"] .topbar h1 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.topbar p,
+html[data-theme="night"] .topbar p {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.library-toggle,
+html[data-theme="night"] .library-toggle,
+.settings-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--bar);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: none;
+}
+
+.library-toggle svg {
+  display: block;
+  flex: none;
+}
+
+.library-toggle:hover:not(:disabled),
+.ghost:hover:not(:disabled),
+html[data-theme="night"] .ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.library-toggle.on,
+html[data-theme="night"] .library-toggle.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+.studio-node,
+html[data-theme="night"] .studio-node {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.node-header,
+html[data-theme="night"] .node-header {
+  background: var(--card-header);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.node-close,
+html[data-theme="night"] .node-close {
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.node-close:hover,
+html[data-theme="night"] .node-close:hover {
+  background: var(--line);
+  color: var(--text);
+}
+
+.node-handle,
+html[data-theme="night"] .node-handle {
+  background: var(--line-strong);
+  border-color: var(--card);
+}
+
+.prompt-node .node-body {
+  max-height: min(680px, calc(100vh - 150px));
+  overflow: auto;
+}
+
+.pill,
+.pill.mode,
+.pill.modality,
+html[data-theme="night"] .pill.mode,
+html[data-theme="night"] .pill.modality {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 28px;
+}
+
+.pill.mode.on,
+.pill.modality.on,
+html[data-theme="night"] .pill.mode.on,
+html[data-theme="night"] .pill.modality.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+.field-label,
+html[data-theme="night"] .field-label,
+.hint,
+html[data-theme="night"] .hint,
+.estimate,
+html[data-theme="night"] .estimate,
+.param,
+html[data-theme="night"] .param,
+.cam-sliders label,
+html[data-theme="night"] .cam-sliders label,
+.meta,
+html[data-theme="night"] .meta,
+.settings-sec h3,
+html[data-theme="night"] .settings-sec h3,
+.settings-field,
+html[data-theme="night"] .settings-field {
+  color: var(--muted);
+}
+
+.hint.warn,
+html[data-theme="night"] .hint.warn {
+  color: var(--danger);
+}
+
+.model,
+.prompt,
+textarea.prompt,
+select,
+.settings-field input,
+input.model,
+html[data-theme="night"] .model,
+html[data-theme="night"] .prompt,
+html[data-theme="night"] .ref-note,
+html[data-theme="night"] textarea.prompt,
+html[data-theme="night"] .settings-field input,
+html[data-theme="night"] select,
+html[data-theme="night"] input.model,
+html[data-theme="night"] .mask-box-list input {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+.advanced,
+html[data-theme="night"] .advanced,
+.element-tray,
+html[data-theme="night"] .element-tray {
+  background: var(--field);
+  border-color: var(--line);
+}
+
+.advanced summary,
+html[data-theme="night"] .advanced summary,
+.element-drop em,
+html[data-theme="night"] .element-drop em {
+  color: var(--muted);
+}
+
+.element-drop,
+html[data-theme="night"] .element-drop {
+  border-color: var(--line);
+}
+
+.element-drop span,
+html[data-theme="night"] .element-drop span {
+  color: var(--text);
+}
+
+.ghost,
+html[data-theme="night"] .ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.enhance:not(:disabled),
+html[data-theme="night"] .enhance:not(:disabled) {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.generate,
+html[data-theme="night"] .generate {
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--accent-ink);
+  font-weight: 650;
+  padding: 9px 14px;
+  min-height: 36px;
+}
+
+.generate:disabled,
+html[data-theme="night"] .generate:disabled,
+.ghost:disabled,
+.pill:disabled {
+  opacity: 0.45;
+}
+
+.library,
+.settings,
+html[data-theme="night"] .library,
+html[data-theme="night"] .settings {
+  top: 62px;
+  height: calc(100vh - 62px);
+  z-index: 24;
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.library.drop-hot {
+  border-left: 2px solid var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.panel-overlay,
+html[data-theme="night"] .panel-overlay {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.settings-form {
+  display: contents;
+}
+
+.library-head h2 {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.library-actions {
+  flex-wrap: wrap;
+}
+
+.library-card,
+html[data-theme="night"] .library-card,
+.guide-card,
+html[data-theme="night"] .guide-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.library-thumb,
+html[data-theme="night"] .library-thumb {
+  background: var(--field);
+  color: var(--muted);
+}
+
+.library-x,
+.library-pin {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+
+.library-pin.on,
+html[data-theme="night"] .library-pin.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  margin: 8px 0;
+  padding: 18px 10px;
+  text-align: center;
+}
+
+.guide-body,
+.guide-rail,
+.guide-pane-head,
+html[data-theme="night"] .guide-body,
+html[data-theme="night"] .guide-rail,
+html[data-theme="night"] .guide-pane-head {
+  border-color: var(--line);
+}
+
+.guide-rail {
+  width: 196px;
+}
+
+.guide-rail-btn,
+html[data-theme="night"] .guide-rail-btn {
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+.guide-rail-btn span,
+html[data-theme="night"] .guide-rail-btn span,
+.guide-id,
+html[data-theme="night"] .guide-id,
+.guide-sec-head h3,
+.guide-cols h4,
+.guide-mod,
+html[data-theme="night"] .guide-sec-head h3,
+html[data-theme="night"] .guide-cols h4,
+html[data-theme="night"] .guide-mod {
+  color: var(--muted);
+}
+
+.guide-rail-btn:hover,
+html[data-theme="night"] .guide-rail-btn:hover {
+  background: var(--card-header);
+}
+
+.guide-rail-btn.on,
+html[data-theme="night"] .guide-rail-btn.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.guide-rail-btn.on span,
+html[data-theme="night"] .guide-rail-btn.on span {
+  color: var(--accent-ink);
+}
+
+.guide-tagline,
+html[data-theme="night"] .guide-tagline {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--radius-sm);
+}
+
+.guide-mod,
+html[data-theme="night"] .guide-mod {
+  border-color: var(--line);
+}
+
+.settings-table th,
+.settings-table td,
+html[data-theme="night"] .settings-table th,
+html[data-theme="night"] .settings-table td {
+  border-bottom-color: var(--line);
+}
+
+.settings-field a,
+.settings-sec a,
+html[data-theme="night"] .settings-field a,
+html[data-theme="night"] .settings-sec a {
+  color: var(--text);
+  text-underline-offset: 2px;
+}
+
+.source-empty,
+html[data-theme="night"] .source-empty {
+  background: var(--field);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+button.source-empty {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+button.source-empty:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.source-preview img,
+.source-preview video,
+.media img,
+.media video,
+html[data-theme="night"] .source-preview img,
+html[data-theme="night"] .source-preview video,
+html[data-theme="night"] .media img,
+html[data-theme="night"] .media video {
+  background: var(--field);
+  border-color: var(--line);
+}
+
+.hub-row,
+.pin-row,
+.frame-jumps button,
+html[data-theme="night"] .hub-row,
+html[data-theme="night"] .pin-row,
+html[data-theme="night"] .frame-jumps button {
+  background: var(--field);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.mask-stage,
+html[data-theme="night"] .mask-stage {
+  border-color: var(--line);
+}
+
+.toast,
+html[data-theme="night"] .toast {
+  z-index: 40;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.toast.error,
+html[data-theme="night"] .toast.error {
+  background: var(--danger-wash);
+  border-color: var(--danger);
+  color: var(--text);
+}
+
+.toast-action,
+html[data-theme="night"] .toast-action,
+.toast-dismiss {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+.toast.error .toast-action,
+.toast.error .toast-dismiss {
+  border-color: var(--danger);
+}
+
+.crash-log,
+html[data-theme="night"] .crash-log {
+  background: var(--danger-wash);
+  border-color: var(--danger);
+  color: var(--text);
+}
+
+.react-flow__edge-path,
+html[data-theme="night"] .react-flow__edge-path {
+  stroke: var(--edge);
+}
+
+.req-badge,
+html[data-theme="night"] .req-badge {
+  color: var(--warn);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.pin-edit-banner,
+html[data-theme="night"] .pin-edit-banner {
+  color: var(--ok);
+}
+
+.comfy-status.on,
+html[data-theme="night"] .comfy-status.on {
+  color: var(--ok);
+}
+
+.comfy-status.off,
+html[data-theme="night"] .comfy-status.off {
+  color: var(--danger);
+}
+
+.layer-block,
+html[data-theme="night"] .layer-block {
+  border-top-color: var(--line);
+}
+
+.modal.asset-editor,
+html[data-theme="night"] .modal.asset-editor {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.slot-drop {
+  border-color: var(--line-strong);
+}
+
+.slot-drop.hot,
+html[data-theme="night"] .slot-drop.hot {
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+}
+
+.ref-chip,
+html[data-theme="night"] .ref-chip {
+  background: var(--card-header);
+  color: var(--text);
+}
+
+.ref-chip.pick-on,
+html[data-theme="night"] .ref-chip.pick-on {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 980px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .topbar-title {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .topbar-title h1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar-title p {
+    display: none;
+  }
+}

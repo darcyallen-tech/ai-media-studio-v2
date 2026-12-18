@@ -1,0 +1,54 @@
+/* Night values follow resolve_panel/panel.css.
+   Muted night text stays #9a9a9a (about 5.4:1 on a card).
+   Accent fills use dark ink: white on #ff5c2a is about 3.1:1. */
+
+:root {
+  color-scheme: light;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --canvas: #f3f3f1;
+  --bg: #f7f7f5;
+  --bar: #ffffff;
+  --panel: #f7f7f5;
+  --card: #ffffff;
+  --card-header: #f3f3f1;
+  --field: #ffffff;
+  --line: #d5d5d0;
+  --line-strong: #b9b9b2;
+  --text: #1c1c1c;
+  --muted: #4a4a46;
+  --accent: #ff5c2a;
+  --accent-ink: #1a120c;
+  --ok: #1c7a45;
+  --warn: #8a4b12;
+  --danger: #9d2c2c;
+  --danger-wash: #f8e8e6;
+  --edge: #8a8680;
+  --dot: #c8c8c2;
+  --shadow: 0 8px 22px rgba(20, 16, 12, 0.1);
+  --radius: 8px;
+  --radius-sm: 6px;
+}
+
+html[data-theme="night"] {
+  color-scheme: dark;
+  --canvas: #161616;
+  --bg: #161616;
+  --bar: #1c1c1c;
+  --panel: #1c1c1c;
+  --card: #262626;
+  --card-header: #1f1f1f;
+  --field: #111111;
+  --line: #3a3a3a;
+  --line-strong: #4a4a4a;
+  --text: #f3f3f3;
+  --muted: #9a9a9a;
+  --accent: #ff5c2a;
+  --accent-ink: #1a120c;
+  --ok: #3ddc97;
+  --warn: #f5c451;
+  --danger: #ff9b9b;
+  --danger-wash: #3a2222;
+  --edge: #8a8a8a;
+  --dot: #3a3a3a;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+}

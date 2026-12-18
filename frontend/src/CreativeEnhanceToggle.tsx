@@ -1,7 +1,7 @@
 type Props = {
   checked: boolean;
   onChange: (next: boolean) => void;
-  hasFal: boolean;
+  hasFal: boolean | null;
 };
 
 /** Next to Enhance. Default OFF. Without a Fal key, say why Enhance cannot run. */
@@ -10,6 +10,7 @@ export default function CreativeEnhanceToggle({
   onChange,
   hasFal,
 }: Props) {
+  if (hasFal === null) return null;
   if (!hasFal) {
     return (
       <p className="hint warn">

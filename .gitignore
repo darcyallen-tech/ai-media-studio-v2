@@ -51,6 +51,9 @@ preferences.json
 # Duplicate Model Guide export (canonical: frontend/public/)
 docs/model-guide/
 
+# Impeccable local critique snapshots (findings live in the PR, not the tree)
+.impeccable/
+
 # Local audit / working reports
 Audit Reports/
 **/AUDIT*.md

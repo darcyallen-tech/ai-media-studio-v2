@@ -1,6 +1,7 @@
+@import "./tokens.css";
+
 :root {
-  color-scheme: light;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
 }
 
 * {
@@ -14,20 +15,41 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #e8eaee;
-  color: #1c2530;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font);
 }
 
 html[data-theme="night"],
 html[data-theme="night"] body,
 html[data-theme="night"] #root {
-  color-scheme: dark;
-  background: #1a222c;
-  color: #e6ebf2;
+  background: var(--canvas);
+  color: var(--text);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, var(--card));
+  color: var(--text);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 button,
 select,
-textarea {
+textarea,
+input {
   font: inherit;
 }

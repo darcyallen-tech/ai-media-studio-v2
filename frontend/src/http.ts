@@ -31,6 +31,17 @@ export function extractPromptLoose(text: string): string {
   return "";
 }
 
+/** A failed load, in one sentence, with a next step. Never include a response body. */
+export function statusError(what: string, status: number): string {
+  if (status === 0 || status >= 500) {
+    return `${what} didn't load. The studio API isn't responding. Start it, then try again.`;
+  }
+  if (status === 404) {
+    return `${what} isn't available from this studio.`;
+  }
+  return `${what} didn't load (HTTP ${status}).`;
+}
+
 /** Short human error from a FastAPI / fetch body — never dump raw JSON. */
 export function errorFromBody(
   body: unknown,
@@ -54,6 +65,12 @@ export function errorFromBody(
 
 export async function readJson(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
+  if (/^<!doctype|^<html/i.test(text.trim())) {
+    return {
+      ok: false,
+      error: statusError("The studio", res.status >= 400 ? res.status : 502),
+    };
+  }
   if (!text.trim()) {
     return {
       ok: false,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { errorFromBody, readJson, statusError } from "./http";
 import type { GenerateResponse } from "./types";
 
 type FalRow = {
@@ -65,13 +66,10 @@ export default function FalBrowser({
       if (category) qs.set("category", category);
       fetch(`/fal/models?${qs}`, { signal: ac.signal })
         .then(async (res) => {
-          const body = (await res.json()) as {
-            models?: FalRow[];
-            categories?: string[];
-            matched?: number;
-            detail?: string;
-          };
-          if (!res.ok) throw new Error(body.detail || `Catalog ${res.status}`);
+          const body = await readJson(res);
+          if (!res.ok || body.ok === false) {
+            throw new Error(errorFromBody(body, statusError("The Fal catalog", res.status)));
+          }
           setRows(Array.isArray(body.models) ? body.models : []);
           setMatched(Number(body.matched) || 0);
           if (Array.isArray(body.categories) && body.categories.length) {
@@ -102,8 +100,10 @@ export default function FalBrowser({
     const qs = new URLSearchParams({ endpoint_id: endpoint });
     fetch(`/fal/models/schema?${qs}`, { signal: ac.signal })
       .then(async (res) => {
-        const body = (await res.json()) as { fields?: FalField[]; detail?: string };
-        if (!res.ok) throw new Error(body.detail || `Schema ${res.status}`);
+        const body = await readJson(res);
+        if (!res.ok || body.ok === false) {
+          throw new Error(errorFromBody(body, statusError("This model's form", res.status)));
+        }
         const next = Array.isArray(body.fields) ? body.fields : [];
         setFields(next);
         const seeded: Record<string, string> = {};
@@ -174,13 +174,9 @@ export default function FalBrowser({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ endpoint_id: endpoint, arguments: arguments_, files }),
       });
-      const body = (await res.json()) as GenerateResponse & { detail?: string };
-      if (!res.ok || !body.ok) {
-        setRunError(
-          body.error ||
-            (typeof body.detail === "string" ? body.detail : null) ||
-            "Fal run failed.",
-        );
+      const body = (await readJson(res)) as GenerateResponse & { detail?: string; error?: string };
+      if (!res.ok || body.ok === false) {
+        setRunError(errorFromBody(body, statusError("The Fal run", res.status)));
         return;
       }
       onGenerated(body);
@@ -196,8 +192,10 @@ export default function FalBrowser({
     setListError(null);
     try {
       const res = await fetch("/fal/models/refresh", { method: "POST" });
-      const body = (await res.json()) as { models?: FalRow[]; categories?: string[]; detail?: string; matched?: number };
-      if (!res.ok) throw new Error(body.detail || `Refresh ${res.status}`);
+      const body = await readJson(res);
+      if (!res.ok || body.ok === false) {
+        throw new Error(errorFromBody(body, statusError("The Fal catalog", res.status)));
+      }
       setRows(Array.isArray(body.models) ? body.models : []);
       setMatched(Number(body.matched) || 0);
       if (Array.isArray(body.categories)) setCategories(body.categories);
@@ -245,7 +243,7 @@ export default function FalBrowser({
           Refresh catalog
         </button>
       </div>
-      {listError ? <p className="hint warn">{listError}</p> : null}
+      {listError ? <p className="hint warn" role="alert">{listError}</p> : null}
       <label className="field-label" htmlFor="fal-model">
         Fal model {loadingList ? "(loading…)" : matched ? `(${matched} match${matched === 1 ? "" : "es"}, showing ${rows.length})` : ""}
       </label>
@@ -265,7 +263,7 @@ export default function FalBrowser({
       {rows.find((row) => row.endpoint_id === endpoint)?.description ? (
         <p className="hint">{rows.find((row) => row.endpoint_id === endpoint)?.description}</p>
       ) : null}
-      {schemaError ? <p className="hint warn">{schemaError}</p> : null}
+      {schemaError ? <p className="hint warn" role="alert">{schemaError}</p> : null}
       {fields.filter((field) => field.name !== "prompt" && field.name !== "text").map((field) => (
         <div key={field.name}>
           <label className="field-label" htmlFor={`fal-${field.name}`}>
@@ -318,7 +316,7 @@ export default function FalBrowser({
           {field.description ? <p className="hint">{field.description}</p> : null}
         </div>
       ))}
-      {runError ? <p className="hint warn">{runError}</p> : null}
+      {runError ? <p className="hint warn" role="alert">{runError}</p> : null}
       <button
         type="button"
         className="generate nodrag"
