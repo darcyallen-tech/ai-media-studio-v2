@@ -1,8 +1,16 @@
 # AI Media Studio V2 — release notes
 
-## Unreleased — Fal catalog (2026-12-18)
+## 2.0.0-rc6 (Windows, 2026-12-18)
 
-Version string stays **2.0.0-rc5** until Darcy picks `v2.0.0` or `v2.0.0-rc6`.
+Windows zip: `AIMediaStudioV2-2.0.0-rc6-windows.zip`. Everything since 2.0.0-rc5 is included (the earlier catalog sections below, previously marked "Unreleased", are part of this release).
+
+- **Fal-only cleanup and unified secrets store.** Local Comfy and Runware removed; music and Character Builder are cloud-only; Frame Editor runs on fal. The Fal key lives in one file, `%LOCALAPPDATA%\AI Media Studio V2\secrets.json`, and keys from `.env` or older secrets files are migrated there on startup, so the panel and the full app share the same key.
+- **DaVinci Resolve pull and Workflow Integration panel.** Pull timeline media straight into source nodes and send results back to the Media Pool ("AI Generated" bin) or the timeline at the playhead. The in-Resolve panel (Workspace > Workflow Integrations) is a roomy three-column bar at the bottom by default, with a vertical right-side layout toggle, stay-on-top pin, minimized badge, edit mask, Session/Library results, and **Playhead frame**, which grabs the frame under the playhead (accounting for trims, fps differences and drop-frame).
+- **Nano Banana 3 support.** Saves Nano Banana 3 SVG, layer, and perception outputs.
+- **Phase 6 UI revamp.** The full app (advanced mode) matches the panel's look: charcoal and orange, one set of buttons, chips and inputs, clear focus outlines, drawers that no longer slide under the toolbar, errors that say what to do, the full Fal catalog loading (1,463 models), and a tool button that shows the tool name.
+- **Dec 18 Fal catalog update and deprecation migrations.** Added Seedance 2.6, Muse Video 2, Muse Image 2, PixVerse V7, Kling 4.5 Preview, LTX 2.5 Layout to Render, Descript Lip Sync 2.5, Pixelcut Expand, Topaz 8-bit to 10-bit video, Happy Wan Prime 4K / 4K HDR, and Gemini 3.8 Flash TTS. Migrated the sunset Topaz image/video upscalers to `topaz/upscale/...` and `fal-ai/gemini-3.1-flash-tts` to `google/gemini-3.8-flash-tts`.
+
+### Fal catalog (2026-12-18)
 
 Added: Seedance 2.6 (T2V / I2V / R2V), Muse Video 2 (T2V / I2V / R2V / Edit / Extend), Muse Image 2 (T2I / Edit), PixVerse V7 (T2V / I2V / R2V), Kling 4.5 Preview (T2V / I2V / First→Last), LTX 2.5 Layout to Render, Descript Lip Sync 2.5, Pixelcut Expand, Topaz 8-bit to 10-bit video, Happy Wan Prime 4K / 4K HDR, Gemini 3.8 Flash TTS.
 
@@ -10,11 +18,11 @@ Migrated: `fal-ai/topaz/upscale/image` → `topaz/upscale/image/precision`. `fal
 
 Not wired: Kling 4.5 `draft-to-video` (needs a stored `draft_id`). `google/nano-banana-lite/edit` is not in the curated catalog; its required inputs are `prompt` and `image_urls`. No `mirelo-ai/sfx-v1*` or `sfx1.6` endpoints remain.
 
-## Unreleased — Phase 1 cleanup (2026-12-09)
+### Phase 1 cleanup (2026-12-09)
 
 Local Comfy (character builder and music) and Runware are gone. Music is cloud-only. Frame Editor runs on fal: LTX 2.5 Shot Edit (timed pins), Happy Wan and Happy Wan Prime (untimed reference stills), and Kling 4.0 Edit (first / middle / last stills). Catalog fixes: Mirelo SFX 2.0, MAI-Image-2.7, ElevenLabs Sound Effects V3, Ray 2 → Ray 3.2, Ray 2 reframe → Ray 3.2 reframe. Removed: ID-V2V, Mirage Avatar X, Luma Photon reframe, Juggernaut inpaint.
 
-## Unreleased — Fal catalog update (2026-10-03)
+### Fal catalog update (2026-10-03)
 
 Catalog entries after 2.0.0-rc5. Prices are the rates encoded in the Fal catalog.
 
