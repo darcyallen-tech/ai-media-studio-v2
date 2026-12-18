@@ -44,14 +44,27 @@ NOT_RUNNING_MSG = (
     "DaVinci Resolve isn't running. Open Resolve Studio, load a project, then try again."
 )
 SCRIPTING_DISABLED_MSG = (
-    "Resolve is open, but Studio scripting isn't enabled. In Resolve, open "
-    "Preferences → System → General and set External scripting to Local. "
-    "The free version of Resolve can't do this."
+    "Resolve is open, but external scripting is off or the preference was not saved. "
+    "In Resolve, open Preferences → System → General, set External scripting using to Local, "
+    "and click Save. Restart Resolve if a pull still fails. "
+    "The free version of Resolve can't do this. "
+    "The Resolve panel can pull and send without this setting when you open it from "
+    "Workspace → Workflow Integrations."
 )
 SCRIPTING_UNKNOWN_MSG = (
     "Couldn't connect to DaVinci Resolve. Open Resolve Studio with a project, "
-    "and set Preferences → System → General → External scripting to Local. "
+    "and set Preferences → System → General → External scripting using to Local, then click Save. "
     "The free version of Resolve doesn't include scripting."
+)
+MODULE_MISSING_MSG = (
+    "This copy of AI Media Studio can't load Resolve's scripting module "
+    "(DaVinciResolveScript). Close every other AI Media Studio window and any extra "
+    "python running run_server.py, so only one copy is running, then start it again. "
+    "Two copies often use different Pythons, and the one the panel reaches is the one "
+    "that can't see Resolve. "
+    "The Resolve panel can still pull and send on its own from "
+    "Workspace → Workflow Integrations. That path does not need this module or "
+    "the External scripting preference."
 )
 NO_PROJECT_MSG = (
     "No project is open in Resolve. Open or create a project, then try again."
@@ -75,12 +88,9 @@ def describe_disconnected(process_running: bool | None) -> ResolveFault:
 
 
 def describe_import_error(exc: BaseException) -> ResolveFault:
-    return ResolveFault(
-        "scripting_missing",
-        "Resolve Studio scripting isn't available. Install DaVinci Resolve Studio, "
-        "then set Preferences → System → General → External scripting to Local. "
-        f"(DaVinciResolveScript not found: {exc})",
-    )
+    detail = str(exc).strip()
+    message = MODULE_MISSING_MSG if not detail else f"{MODULE_MISSING_MSG} ({detail})"
+    return ResolveFault("scripting_missing", message)
 
 
 def _ensure_resolve_module_path() -> None:

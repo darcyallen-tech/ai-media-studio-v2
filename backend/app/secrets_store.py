@@ -41,6 +41,144 @@ def secrets_path() -> Path:
     return app_data_dir() / SECRETS_FILENAME
 
 
+_MIGRATED = False
+_FAL_NAMES = ("fal_key", "FAL_KEY", "fal", "FAL_API_KEY")
+_XAI_NAMES = ("xai_api_key", "XAI_API_KEY", "XAI_KEY")
+_ENV_KEY_NAMES = {"FAL_KEY", "FAL_API_KEY", "XAI_API_KEY", "XAI_KEY"}
+
+
+def _project_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _legacy_secret_files() -> list[Path]:
+    """Older places a key may have been saved. The stable file is not included."""
+    found: list[Path] = []
+    local = os.environ.get("LOCALAPPDATA")
+    roaming = os.environ.get("APPDATA")
+    if local:
+        found.append(Path(local) / "AI Media Studio" / SECRETS_FILENAME)
+        found.append(Path(local) / "ai-media-studio" / SECRETS_FILENAME)
+    if roaming:
+        found.append(Path(roaming) / APP_DIR_NAME / SECRETS_FILENAME)
+    root = _project_root()
+    found.append(root / SECRETS_FILENAME)
+    found.append(root / "data" / SECRETS_FILENAME)
+    found.append(Path.cwd() / SECRETS_FILENAME)
+    stable = secrets_path()
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for path in found:
+        try:
+            key = str(path.resolve())
+        except OSError:
+            key = str(path)
+        if key == str(stable) or key in seen:
+            continue
+        seen.add(key)
+        unique.append(path)
+    return unique
+
+
+def _env_files() -> list[Path]:
+    root = _project_root()
+    paths = [root / ".env", Path.cwd() / ".env"]
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for path in paths:
+        try:
+            key = str(path.resolve())
+        except OSError:
+            key = str(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(path)
+    return unique
+
+
+def _pick(data: dict[str, Any], names: tuple[str, ...]) -> str:
+    for name in names:
+        value = data.get(name)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def _read_json_file(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _env_file_values(path: Path) -> dict[str, str]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return {}
+    found: dict[str, str] = {}
+    for line in text.splitlines():
+        raw = line.strip()
+        if not raw or raw.startswith("#") or "=" not in raw:
+            continue
+        name, _, value = raw.partition("=")
+        name = name.strip()
+        if name not in _ENV_KEY_NAMES or name in found:
+            continue
+        cleaned = value.strip().strip('"').strip("'")
+        if cleaned:
+            found[name] = cleaned
+    return found
+
+
+def migrate_secrets() -> bool:
+    """Copy a missing key into the one stable secrets file. Never prints the key."""
+    global _MIGRATED
+    if _MIGRATED:
+        return False
+    _MIGRATED = True
+    current = _read_raw()
+    fal = str(current.get(_FAL) or "").strip()
+    xai = str(current.get(_XAI) or "").strip()
+    if fal and xai:
+        return False
+    changed = False
+    for path in _legacy_secret_files():
+        if not path.is_file():
+            continue
+        data = _read_json_file(path)
+        if not fal:
+            found = _pick(data, _FAL_NAMES)
+            if found:
+                fal = found
+                changed = True
+        if not xai:
+            found = _pick(data, _XAI_NAMES)
+            if found:
+                xai = found
+                changed = True
+    for path in _env_files():
+        if not path.is_file():
+            continue
+        values = _env_file_values(path)
+        if not fal:
+            found = values.get("FAL_KEY") or values.get("FAL_API_KEY") or ""
+            if found:
+                fal = found
+                changed = True
+        if not xai:
+            found = values.get("XAI_API_KEY") or values.get("XAI_KEY") or ""
+            if found:
+                xai = found
+                changed = True
+    if not changed:
+        return False
+    _write_raw({_FAL: fal, _XAI: xai})
+    return True
+
+
 def _read_raw() -> dict[str, Any]:
     path = secrets_path()
     if not path.is_file():
@@ -68,6 +206,7 @@ def _write_raw(data: dict[str, Any]) -> None:
 
 def load_secrets() -> dict[str, str]:
     """Return stored keys (may be empty strings)."""
+    migrate_secrets()
     raw = _read_raw()
     return {
         "fal_key": str(raw.get(_FAL) or "").strip(),

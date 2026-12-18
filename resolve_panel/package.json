@@ -1,0 +1,10 @@
+{
+  "name": "com.aims.studio.panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Media Studio panel for DaVinci Resolve Studio. Resolve supplies Electron. Do not npm install this folder to use the panel.",
+  "main": "main.js",
+  "scripts": {
+    "test": "node --test"
+  }
+}
