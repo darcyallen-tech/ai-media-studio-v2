@@ -647,7 +647,7 @@ SEEDANCE_R2V_ASPECTS: frozenset[str] = frozenset(
 
 
 def is_seedance_reference_endpoint(endpoint: str | None) -> bool:
-    """True for Seedance 2.0/2.5 reference-to-video (standard or fast)."""
+    """True for Seedance reference-to-video (2.0, 2.5, 2.6, fast)."""
     ep = (endpoint or "").strip().lower()
     if not ep:
         return False
@@ -659,9 +659,23 @@ def is_seedance_25_endpoint(endpoint: str | None) -> bool:
     return "seedance-2.5" in ep
 
 
+def is_seedance_26_endpoint(endpoint: str | None) -> bool:
+    ep = (endpoint or "").strip().lower()
+    return "seedance-2.6" in ep
+
+
 def seedance_duration_max(endpoint: str | None) -> int:
-    """2.5 allows up to 30s; 2.0/fast cap at 15."""
-    return 30 if is_seedance_25_endpoint(endpoint) else 15
+    """2.5 and 2.6 allow up to 30s; 2.0/fast cap at 15."""
+    if is_seedance_25_endpoint(endpoint) or is_seedance_26_endpoint(endpoint):
+        return 30
+    return 15
+
+
+def seedance_r2v_resolutions(endpoint: str | None) -> frozenset[str]:
+    """2.6 is 720p/1080p/4k. Earlier reference routes are 480p/720p."""
+    if is_seedance_26_endpoint(endpoint):
+        return frozenset({"720p", "1080p", "4k"})
+    return SEEDANCE_R2V_RESOLUTIONS
 
 
 def sanitize_seedance_r2v_arguments(
@@ -673,8 +687,8 @@ def sanitize_seedance_r2v_arguments(
     Allowlist + coerce types for Seedance R2V / fast R2V / V2V ref-edit.
 
     - Drop negative_prompt and any non-schema keys
-    - duration → str ("4".."15" or "auto" for 2.0; "4".."30" or "auto" for 2.5)
-    - resolution ∈ {480p, 720p}; map 1080p/4k → 720p
+    - duration → str ("4".."15" or "auto" for 2.0; "4".."30" or "auto" for 2.5 and 2.6)
+    - resolution ∈ {480p, 720p} before 2.6; 2.6 keeps 720p/1080p/4k
     - aspect_ratio default "auto" if missing/empty; never omit for this endpoint
     """
     if not is_seedance_reference_endpoint(endpoint):
@@ -715,12 +729,15 @@ def sanitize_seedance_r2v_arguments(
     else:
         out["duration"] = "5"
 
-    # Resolution: 480p | 720p only
+    # Resolution
+    allowed_res = seedance_r2v_resolutions(endpoint)
     res = str(raw.get("resolution") or "720p").strip().lower()
-    if res in ("1080p", "4k", "2k", "1080", "4k"):
+    if not is_seedance_26_endpoint(endpoint) and res in ("1080p", "4k", "2k", "2160p"):
         res = "720p"
-    if res not in ("480p", "720p"):
-        res = "720p"
+    if res == "2160p":
+        res = "4k"
+    if res not in allowed_res:
+        res = "720p" if "720p" in allowed_res else next(iter(allowed_res))
     out["resolution"] = res
 
     # Aspect: always send valid enum (docs accept auto)

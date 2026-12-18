@@ -224,7 +224,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const voices = selectedModel?.voices ?? [];
   const promptRequired =
     modality !== "i2v" &&
-    !/upsample|remove-background|layer-decomposition|dense-perception|\/relight|\/upscale|\/hdr|alpha-gen|\/compositing|\/reframe/.test(
+    !/upsample|remove-background|layer-decomposition|dense-perception|\/relight|\/upscale|\/hdr|alpha-gen|\/compositing|\/reframe|pixelcut\/expand|lipsync|bit-depth/.test(
       selectedModel?.endpoint || "",
     );
   const isAudio = mode === "audio";

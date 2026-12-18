@@ -3640,6 +3640,44 @@ def build_edit_arguments(
                     )
                     args["aspect_ratio"] = chosen
                     notes.append(f"aspect_ratio matched the source still → {chosen}.")
+    elif "muse-image-2" in ep:
+        args.pop("strength", None)
+        args.pop("negative_prompt", None)
+        requested = str(
+            params.get("aspect_ratio") or other.get("aspect_ratio") or ""
+        ).strip().lower()
+        if requested in ("", "auto", "match source", "match", "default"):
+            args.pop("image_size", None)
+            notes.append("image_size omitted so the edit can follow the still.")
+    elif "pixelcut/expand" in ep:
+        args.pop("prompt", None)
+        args.pop("strength", None)
+        args.pop("num_images", None)
+        args.pop("negative_prompt", None)
+        args.pop("image_size", None)
+        args.pop("aspect_ratio", None)
+        args.pop("resolution", None)
+        for side in ("left", "top", "right", "bottom"):
+            raw_side = params.get(side)
+            if raw_side in (None, ""):
+                raw_side = other.get(side, spec.extra_defaults.get(side, 256))
+            try:
+                pixels = int(raw_side)
+            except (TypeError, ValueError):
+                pixels = 256
+                notes.append(f"{side} was not a whole number; using 256.")
+            args[side] = max(0, min(2000, pixels))
+        if args["left"] + args["top"] + args["right"] + args["bottom"] <= 0:
+            for side in ("left", "top", "right", "bottom"):
+                args[side] = 256
+            notes.append("Expand needs pixels on at least one side. Using 256 px each side.")
+        fmt = str(
+            params.get("output_format")
+            or other.get("output_format")
+            or spec.default_output_format
+            or "png"
+        ).strip().lower()
+        args["output_format"] = "png" if fmt == "png" else "jpeg"
 
     return args, notes
 

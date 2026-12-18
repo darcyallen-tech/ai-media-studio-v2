@@ -103,6 +103,40 @@ MINIMAX_VOICES: list[str] = [
     "Exuberant_Girl",
 ]
 
+# Gemini 3.8 Flash TTS prebuilt voices (fal enum).
+GEMINI_TTS_VOICES: list[str] = [
+    "Kore",
+    "Aoede",
+    "Charon",
+    "Fenrir",
+    "Puck",
+    "Zephyr",
+    "Leda",
+    "Orus",
+    "Achernar",
+    "Achird",
+    "Algenib",
+    "Algieba",
+    "Alnilam",
+    "Autonoe",
+    "Callirrhoe",
+    "Despina",
+    "Enceladus",
+    "Erinome",
+    "Gacrux",
+    "Iapetus",
+    "Laomedeia",
+    "Pulcherrima",
+    "Rasalgethi",
+    "Sadachbia",
+    "Sadaltager",
+    "Schedar",
+    "Sulafat",
+    "Umbriel",
+    "Vindemiatrix",
+    "Zubenelgenubi",
+]
+
 # xAI Grok TTS stock voices (API expects lowercase ids)
 GROK_VOICES: list[str] = [
     "Eve",
@@ -652,6 +686,24 @@ VOICEOVER_MODELS: dict[str, AudioSpec] = {
         voice_provider="qwen",
         extra_defaults={"language": "Auto"},
     ),
+    "gemini 3.8 flash tts": AudioSpec(
+        key="gemini 3.8 flash tts",
+        label="Gemini 3.8 Flash TTS",
+        category="voiceover",
+        endpoint="google/gemini-3.8-flash-tts",
+        cost_estimate_usd=0.05,
+        notes=(
+            "Replaces fal-ai/gemini-3.1-flash-tts, removed 18 Dec 2026. "
+            "Spoken text is the prompt. Delivery notes go to style_instructions "
+            "and are not spoken. $0.045 per 1,000 characters of spoken text. "
+            "Default voice Kore."
+        ),
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="Kore",
+        voice_provider="gemini",
+        extra_defaults={},
+    ),
 }
 
 # --- Voice clone ---
@@ -715,6 +767,15 @@ _AUDIO_ALIASES = {
     "audio:mirelo sfx v1.5": "mirelo sfx 2.0",
     "mirelo-ai/sfx-v1.5/video-to-audio": "mirelo sfx 2.0",
     "mirelo sfx v1.5 (audio track · resolve a1)": "mirelo sfx 2.0",
+    "mirelo sfx v1": "mirelo sfx 2.0",
+    "mirelo-ai/sfx-v1/video-to-audio": "mirelo sfx 2.0",
+    "mirelo-ai/sfx-v1.0/video-to-audio": "mirelo sfx 2.0",
+    "mirelo-ai/sfx1.6/video-to-audio": "mirelo sfx 2.0",
+    "mirelo sfx 1.6": "mirelo sfx 2.0",
+    "sfx1.6": "mirelo sfx 2.0",
+    "fal-ai/gemini-3.1-flash-tts": "gemini 3.8 flash tts",
+    "gemini 3.1 flash tts": "gemini 3.8 flash tts",
+    "audio:gemini 3.1 flash tts": "gemini 3.8 flash tts",
 }
 
 _RETIRED_LOCAL_MUSIC = {
@@ -833,6 +894,8 @@ def estimate_audio_cost(
             per_char = 0.00003  # $0.03 / 1k input characters
         elif "turbo" in spec.key:
             per_char = 0.00005  # ~$0.05 / 1k
+        elif "gemini-3.8-flash-tts" in endpoint or spec.voice_provider == "gemini":
+            per_char = 0.000045  # $0.045 / 1k spoken characters
         elif "grok" in spec.key or "xai" in spec.endpoint:
             per_char = 0.000015  # $0.015 / 1k (fal xai/tts/v1)
         elif "minimax" in spec.key:
@@ -1469,6 +1532,28 @@ def build_voiceover_args(
             args.pop(key, None)
         return args
 
+    if spec.voice_provider == "gemini" or "gemini-3.8-flash-tts" in spec.endpoint:
+        spoken_voice = (voice or spec.default_voice or "Kore").strip()
+        if spoken_voice not in GEMINI_TTS_VOICES:
+            spoken_voice = spec.default_voice or "Kore"
+        args["prompt"] = body
+        args["voice"] = spoken_voice
+        if notes:
+            args["style_instructions"] = notes
+        for key in (
+            "text",
+            "voice_setting",
+            "stability",
+            "similarity_boost",
+            "speed",
+            "style",
+            "output_format",
+            "language",
+            "instruction",
+        ):
+            args.pop(key, None)
+        return args
+
     if spec.voice_provider == "grok" or "xai/tts" in spec.endpoint:
         # Grok: wrap spoken text with control tags derived from notes/speed.
         # Never inject delivery-notes prose into the payload.
@@ -1528,6 +1613,8 @@ def default_voices_for_model(spec: AudioSpec | None) -> list[str]:
         return MINIMAX_VOICES
     if spec.voice_provider == "qwen" or "qwen-audio" in spec.endpoint:
         return QWEN_VOICES
+    if spec.voice_provider == "gemini" or "gemini-3.8-flash-tts" in spec.endpoint:
+        return GEMINI_TTS_VOICES
     if spec.voice_provider == "grok" or "xai/tts" in spec.endpoint:
         return GROK_VOICES
     return ELEVENLABS_VOICES

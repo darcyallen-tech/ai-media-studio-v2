@@ -3458,6 +3458,62 @@ SEEDANCE_25_FLASH_VIDEO_REF_MULTIPLIER = 0.614
 # Published "roughly per second" for tiers we do not have a frame table for.
 SEEDANCE_25_ROUGH_PER_S = {"1080p": 1.164, "4k": 1.840, "2160p": 1.840}
 
+# Seedance 2.6 token rates, fal price line 18 Dec 2026.
+# 1080p and 4K frames are the 720p table scaled 1.5× and 3× (1920×1080, 3840×2160 at 16:9).
+SEEDANCE_26_TOKEN_USD_PER_1K = {"720p": 0.0226, "1080p": 0.0248, "4k": 0.0100}
+SEEDANCE_26_VIDEO_REF_TOKEN = {"720p": 0.0136, "1080p": 0.0148, "4k": 0.0062}
+
+
+def is_seedance_26_endpoint(endpoint: str | None) -> bool:
+    ep = (endpoint or "").strip().lower()
+    return "seedance-2.6" in ep or "seedance/2.6" in ep
+
+
+def is_seedance_26_spec(spec: VisionModelSpec | None) -> bool:
+    if spec is None:
+        return False
+    if is_seedance_26_endpoint(spec.endpoint):
+        return True
+    return "2.6" in (spec.key or "").lower() and "seedance" in (spec.key or "").lower()
+
+
+def _seedance_26_frame(resolution: str, aspect_ratio: str) -> tuple[int, int]:
+    ar = (aspect_ratio or "16:9").strip().lower()
+    if ar in ("auto", "default", "", "—", "none", "follows still"):
+        ar = "16:9"
+    base = _SEEDANCE_25_FRAMES.get(("720p", ar)) or _SEEDANCE_25_FRAMES[("720p", "16:9")]
+    res = (resolution or "720p").strip().lower()
+    if res in ("4k", "2160p"):
+        scale = 3.0
+    elif res == "1080p":
+        scale = 1.5
+    else:
+        scale = 1.0
+    return int(round(base[0] * scale)), int(round(base[1] * scale))
+
+
+def estimate_seedance_26_cost(
+    *,
+    duration_s: float,
+    resolution: str | None = "720p",
+    aspect_ratio: str | None = "16:9",
+    has_video_refs: bool = False,
+    input_video_duration_s: float = 0.0,
+) -> float:
+    """Seedance 2.6 token formula. Audio does not change the rate."""
+    res = (resolution or "720p").strip().lower()
+    if res in ("2160p", "4k"):
+        res = "4k"
+    elif res != "1080p":
+        res = "720p"
+    out_dur = max(0.5, float(duration_s or 5.0))
+    in_dur = max(0.0, float(input_video_duration_s or 0.0)) if has_video_refs else 0.0
+    table = SEEDANCE_26_VIDEO_REF_TOKEN if has_video_refs else SEEDANCE_26_TOKEN_USD_PER_1K
+    rate = table[res]
+    w, h = _seedance_26_frame(res, aspect_ratio or "16:9")
+    tokens = (h * w * (in_dur + out_dur) * 24.0) / 1024.0
+    return round(max(0.05, (tokens / 1000.0) * rate), 3)
+
 
 def is_seedance_25_endpoint(endpoint: str | None) -> bool:
     ep = (endpoint or "").strip().lower()
@@ -3698,6 +3754,15 @@ def estimate_vision_cost(
         if amt is not None:
             return float(amt)
 
+    if is_seedance_26_spec(spec):
+        return estimate_seedance_26_cost(
+            duration_s=secs,
+            resolution=resolution or spec.default_resolution or "720p",
+            aspect_ratio=aspect_ratio or spec.default_aspect or "16:9",
+            has_video_refs=bool(has_video_refs),
+            input_video_duration_s=float(input_video_duration_s or 0.0),
+        )
+
     # Seedance 2.5 — token formula (prefer over flat $/s tables)
     if is_seedance_25_spec(spec):
         return estimate_seedance_25_cost(
@@ -3896,6 +3961,7 @@ def build_vision_arguments(
         not text
         and not prompt_optional
         and "sync-lipsync" not in ep_early
+        and "descript/lipsync" not in ep_early
         and not getattr(spec, "supports_multi_prompt", False)
     ):
         raise ValueError(
@@ -3910,7 +3976,7 @@ def build_vision_arguments(
             args["seed"] = int(seed)
         except (TypeError, ValueError):
             pass
-    if "sync-lipsync" in spec.endpoint.lower():
+    if "sync-lipsync" in spec.endpoint.lower() or "descript/lipsync" in spec.endpoint.lower():
         args.pop("prompt", None)
 
     # --- Text → Image (no media uploads) ---
@@ -3982,6 +4048,17 @@ def build_vision_arguments(
             args["resolution"] = picked or (spec.default_resolution or "1MP")
             args.pop("num_images", None)
             args.pop("image_size", None)
+        elif "muse-image-2" in ep:
+            allowed = {str(a).lower(): str(a) for a in (spec.aspect_choices or ())}
+            raw_size = (aspect_ratio or spec.default_aspect or "landscape_16_9").strip()
+            mapped = map_t2i_image_size(raw_size) or raw_size
+            args["image_size"] = (
+                allowed.get(str(mapped).lower())
+                or allowed.get(raw_size.lower())
+                or spec.default_aspect
+                or "landscape_16_9"
+            )
+            args.pop("aspect_ratio", None)
         elif "muse-image" in ep:
             raw_ar = (aspect_ratio or spec.default_aspect or "16:9").strip()
             allowed = {str(a).lower(): str(a) for a in (spec.aspect_choices or ())}
@@ -4149,7 +4226,12 @@ def build_vision_arguments(
             args["aspect_ratio"] = "auto"
         res = resolution or spec.default_resolution or "720p"
         res_l = str(res).strip().lower()
-        if "reference-to-video" in ep and res_l in ("1080p", "4k", "2k"):
+        # 2.0 / 2.5 reference routes are 480p/720p. 2.6 accepts 1080p and 4k.
+        if (
+            "reference-to-video" in ep
+            and "seedance-2.6" not in ep
+            and res_l in ("1080p", "4k", "2k")
+        ):
             res = "720p"
         if res and spec.resolution_choices:
             picked = None
@@ -4186,6 +4268,16 @@ def build_vision_arguments(
                     picked = str(a)
                     break
             args["resolution"] = picked or str(res)
+        picked_res = str(args.get("resolution") or "").strip().lower()
+        if picked_res == "4k hdr":
+            if "/us/" in ep:
+                args["resolution"] = "1080p"
+                args.pop("hdr", None)
+            else:
+                args["resolution"] = "4k"
+                args["hdr"] = True
+        else:
+            args.pop("hdr", None)
         if getattr(spec, "omit_aspect_ratio", False):
             args.pop("aspect_ratio", None)
         elif aspect and aspect not in ("", "—"):
@@ -4266,6 +4358,24 @@ def build_vision_arguments(
                 args["reference_audio_urls"] = auds
             if last_frame_url and "minimax/h3-max/reference-to-video" in ep:
                 args["end_image_url"] = last_frame_url
+        elif "pixverse/v7" in ep and "reference" in ep:
+            def _named(urls: list[str], prefix: str, url_key: str, cap: int) -> list[dict[str, str]]:
+                named: list[dict[str, str]] = []
+                for index, url in enumerate(urls[:cap], start=1):
+                    named.append({url_key: url, "ref_name": f"{prefix}{index}"})
+                return named
+
+            if imgs:
+                args["image_references"] = _named(imgs, "Image", "image_url", 30)
+            if vids:
+                args["video_references"] = _named(vids, "Video", "video_url", 5)
+            if auds:
+                args["audio_references"] = _named(auds, "Audio", "audio_url", 5)
+        elif "muse-video-2" in ep and "reference-to-video" in ep:
+            if imgs:
+                args["reference_image_urls"] = imgs[: max(1, int(spec.max_refs or 20))]
+            if auds:
+                args["reference_audio_urls"] = auds[: max(1, int(spec.max_ref_audios or 5))]
         elif "image_urls" in (spec.image_field or "") or "seedance" in ep:
             # Seedance 2.0/2.5 R2V: image_urls + optional video_urls / audio_urls
             cap_i = max(1, int(spec.max_refs or 9))
@@ -4409,12 +4519,53 @@ def build_vision_arguments(
                 duration_seconds(duration or spec.default_duration)
             )
             args["resolution"] = "auto"
-        if "sync-lipsync" in ep:
+        if "muse-video-2/video-to-video" in ep:
+            src = args.get("video_urls")
+            clips: list[str] = []
+            if isinstance(src, str) and src.strip():
+                clips.append(src.strip())
+            elif isinstance(src, list):
+                clips.extend(str(u) for u in src if u)
+            for extra in ref_video_urls or []:
+                if extra and extra not in clips:
+                    clips.append(str(extra))
+            if not clips:
+                raise ValueError("Muse Video 2 edit needs a source video clip.")
+            args["video_urls"] = clips[:5]
+            stills = [u for u in (ref_urls or []) if u]
+            if image_url and image_url not in stills:
+                stills = [image_url] + stills
+            if stills:
+                args["reference_image_urls"] = stills[:20]
+            auds = [u for u in (ref_audio_urls or []) if u][:5]
+            if auds:
+                args["reference_audio_urls"] = auds
+        elif "layout-to-render" in ep:
+            stills = [u for u in (ref_urls or []) if u]
+            if image_url and image_url not in stills:
+                stills = [image_url] + stills
+            if not stills:
+                raise ValueError("LTX Layout to Render needs a look reference still.")
+            args["reference_image_url"] = stills[0]
+            args.pop("duration", None)
+            args.pop("resolution", None)
+            args.pop("generate_audio", None)
+        if "sync-lipsync" in ep or "descript/lipsync" in ep:
             auds = [u for u in (ref_audio_urls or []) if u]
             if not auds:
-                raise ValueError("sync-3 lipsync needs a dialogue audio clip.")
+                need = (
+                    "Descript Lip Sync needs a speech clip."
+                    if "descript/lipsync" in ep
+                    else "sync-3 lipsync needs a dialogue audio clip."
+                )
+                raise ValueError(need)
             args["audio_url"] = auds[0]
             args.pop("prompt", None)
+            if "descript/lipsync" in ep:
+                mode = str(args.get("sync_mode") or "silence").strip().lower()
+                if mode not in ("cut_off", "loop", "bounce", "silence", "remap"):
+                    mode = "silence"
+                args["sync_mode"] = mode
 
     elif spec.mode == "text_to_video":
         if getattr(spec, "omni_reference", False) or (
@@ -4518,10 +4669,11 @@ def build_vision_arguments(
 
     if getattr(spec, "omit_aspect_ratio", False):
         args.pop("aspect_ratio", None)
-    if "pixverse" in ep and "extend" in ep:
+    if "pixverse" in ep:
         if "generate_audio" in args:
             args["generate_audio_switch"] = bool(args.pop("generate_audio"))
-        args.pop("aspect_ratio", None)
+        if "extend" in ep or "image-to-video" in ep:
+            args.pop("aspect_ratio", None)
     if "happy-wan" in ep:
         if "generate_audio" in args:
             args["audio"] = bool(args.pop("generate_audio"))
@@ -4553,6 +4705,7 @@ _EXTEND_ORDER = (
     "veo 3.1 extend",
     "veo 3.1 fast extend",
     "gemini omni 1.2 extend",
+    "muse video 2 extend",
     "h3 max extend",
     "h3 max turbo extend",
     "happy wan prime extend",

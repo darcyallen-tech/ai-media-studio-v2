@@ -1,7 +1,7 @@
 {
   "title": "AI Media Studio V2 \u00b7 Model Guide",
   "version": "1.0",
-  "updated": "2026-08-27",
+  "updated": "2026-12-18",
   "app": "AI Media Studio V2",
   "note": "Catalog ids match GET /models. Drop this JSON next to the frontend or fetch it from /model-guide.json. Taglines are routing hints, not Fal marketing. Older sibling SKUs stay callable for existing jobs (endpoints kept) but are hidden from this current list.",
   "sections": [
@@ -10,6 +10,25 @@
       "label": "Text \u2192 Image",
       "blurb": "Generate a still from a prompt. Nail start/end frames here before you spend on video.",
       "models": [
+        {
+          "id": "vision:muse image 2 t2i",
+          "label": "Muse Image 2",
+          "modalities": [
+            "t2i"
+          ],
+          "tagline": "Best cheap instruction-following still",
+          "strengths": [
+            "$0.01 per image.",
+            "image_size presets, up to 10 images on fal."
+          ],
+          "weaknesses": [
+            "Not a photoreal replacement for Flux 3.1."
+          ],
+          "use_cases": [
+            "Posters and type",
+            "Quick stills"
+          ]
+        },
         {
           "id": "vision:flux 2 pro t2i",
           "label": "Flux 2 Pro",
@@ -334,6 +353,45 @@
       "label": "Image \u2192 Image",
       "blurb": "Edit a source still. Staging, wardrobe, sky, cleanup.",
       "models": [
+        {
+          "id": "studio:img:muse image 2 edit",
+          "label": "Muse Image 2 Edit",
+          "modalities": [
+            "i2i",
+            "r2i"
+          ],
+          "tagline": "Best cheap multi-still edit",
+          "strengths": [
+            "1\u201310 image_urls.",
+            "$0.01 per image."
+          ],
+          "weaknesses": [
+            "No mask."
+          ],
+          "use_cases": [
+            "Combine references",
+            "Small instruction edits"
+          ]
+        },
+        {
+          "id": "studio:img:pixelcut expand",
+          "label": "Pixelcut Expand",
+          "modalities": [
+            "i2i"
+          ],
+          "tagline": "Best outpaint / expand",
+          "strengths": [
+            "No prompt. 256 px on each side by default, up to 2000.",
+            "$0.02 per image."
+          ],
+          "weaknesses": [
+            "One still only. It continues the scene; it does not restyle it."
+          ],
+          "use_cases": [
+            "Widen a still",
+            "Add room around a subject"
+          ]
+        },
         {
           "id": "vision:gpt image 2.5 flare i2i",
           "label": "GPT Image 2.5 Flare (quality / speed)",
@@ -889,6 +947,84 @@
       "blurb": "Prompt to a clip. Native audio on most flagship models.",
       "models": [
         {
+          "id": "vision:seedance 2.6 t2v",
+          "label": "Seedance 2.6",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best long clip at 720p, 1080p, or 4K",
+          "strengths": [
+            "4\u201330s or auto, native audio.",
+            "Audio does not change the price.",
+            "720p about $0.49/s at 16:9."
+          ],
+          "weaknesses": [
+            "Token billing. 4K is the expensive tier."
+          ],
+          "use_cases": [
+            "Long single takes",
+            "4K text-to-video"
+          ]
+        },
+        {
+          "id": "vision:muse video 2 t2v",
+          "label": "Muse Video 2",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best $0.08/s audio clip",
+          "strengths": [
+            "4\u201330s at 720p with audio.",
+            "$0.08 per second."
+          ],
+          "weaknesses": [
+            "720p only."
+          ],
+          "use_cases": [
+            "Dialogue clips",
+            "Cheap motion tests"
+          ]
+        },
+        {
+          "id": "vision:pixverse v7 t2v",
+          "label": "PixVerse V7",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best when you need up to 60 seconds",
+          "strengths": [
+            "3\u201360s, up to 2K.",
+            "Optional audio at no extra charge."
+          ],
+          "weaknesses": [
+            "Audio starts off.",
+            "Picker shows common lengths; fal accepts any integer from 3 to 60."
+          ],
+          "use_cases": [
+            "Long social clips",
+            "2K text-to-video"
+          ]
+        },
+        {
+          "id": "vision:kling 4.5 preview t2v",
+          "label": "Kling 4.5 Preview",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best Kling preview, 3\u201345s",
+          "strengths": [
+            "1080p at $0.197/s.",
+            "480p is Draft Mode at $0.049/s."
+          ],
+          "weaknesses": [
+            "Draft-to-video is not wired. A 480p draft stays a preview."
+          ],
+          "use_cases": [
+            "Kling look tests",
+            "Longer Kling clips"
+          ]
+        },
+        {
           "id": "vision:flux 3 t2v",
           "label": "FLUX 3",
           "modalities": [
@@ -1210,6 +1346,45 @@
       "blurb": "Animate a start still. Best path for a character you already trust.",
       "models": [
         {
+          "id": "vision:seedance 2.6 i2v",
+          "label": "Seedance 2.6 I2V",
+          "modalities": [
+            "i2v"
+          ],
+          "tagline": "Best long image clip through 4K",
+          "strengths": [
+            "Optional end frame.",
+            "Aspect follows the still.",
+            "Same token rates as text-to-video."
+          ],
+          "weaknesses": [
+            "4K token cost climbs fast."
+          ],
+          "use_cases": [
+            "Still to a long move",
+            "End-frame control"
+          ]
+        },
+        {
+          "id": "vision:kling 4.5 preview i2v",
+          "label": "Kling 4.5 Preview I2V",
+          "modalities": [
+            "i2v"
+          ],
+          "tagline": "Best Kling start or end frame",
+          "strengths": [
+            "start_image_url plus optional end frame.",
+            "3\u201345s, 1080p or 480p draft."
+          ],
+          "weaknesses": [
+            "No aspect field. Draft conversion is not wired."
+          ],
+          "use_cases": [
+            "Animate a hero still",
+            "First-to-last on the bridge chip"
+          ]
+        },
+        {
           "id": "studio:vid:flux 3 i2v",
           "label": "FLUX 3 I2V",
           "modalities": [
@@ -1520,6 +1695,42 @@
       "blurb": "Lock subject/style from a pack of stills (and sometimes video/audio).",
       "models": [
         {
+          "id": "vision:seedance 2.6 reference",
+          "label": "Seedance 2.6 R2V",
+          "modalities": [
+            "r2v"
+          ],
+          "tagline": "Best reference clip at 1080p or 4K",
+          "strengths": [
+            "Cite @Image1, @Video1, @Audio1.",
+            "Video references use a lower token rate and bill input seconds."
+          ],
+          "weaknesses": [
+            "Up to 10 of each media type in this wiring."
+          ],
+          "use_cases": [
+            "Identity plus a motion clip"
+          ]
+        },
+        {
+          "id": "vision:pixverse v7 reference",
+          "label": "PixVerse V7 R2V",
+          "modalities": [
+            "r2v"
+          ],
+          "tagline": "Best named image and video references",
+          "strengths": [
+            "Sends image_references and video_references with ref_name.",
+            "Up to 60s and 2K."
+          ],
+          "weaknesses": [
+            "Reference-video seconds are billed with the output."
+          ],
+          "use_cases": [
+            "Subject plus a motion reference"
+          ]
+        },
+        {
           "id": "studio:vid:minimax h3 reference",
           "label": "MiniMax H3 Omni",
           "modalities": [
@@ -1733,6 +1944,64 @@
       "blurb": "Edit or retake an existing clip. Length usually follows the source.",
       "models": [
         {
+          "id": "vision:muse video 2 edit",
+          "label": "Muse Video 2 Edit",
+          "modalities": [
+            "v2v"
+          ],
+          "tagline": "Best cheap restyle of a clip",
+          "strengths": [
+            "Source goes out as video_urls.",
+            "$0.08/s input plus $0.08/s output.",
+            "720p."
+          ],
+          "weaknesses": [
+            "Prompt is required. Whole-clip changes work best."
+          ],
+          "use_cases": [
+            "Day to night",
+            "Keep the camera, change the look"
+          ]
+        },
+        {
+          "id": "vision:ltx 2.5 layout",
+          "label": "LTX 2.5 Layout to Render",
+          "modalities": [
+            "v2v"
+          ],
+          "tagline": "Best layout or playblast to a rendered look",
+          "strengths": [
+            "Needs the layout video, one look still, and a prompt.",
+            "About $0.15\u2013$0.30/s by the short side."
+          ],
+          "weaknesses": [
+            "The estimate uses $0.20/s. It is not a general video editor."
+          ],
+          "use_cases": [
+            "Clay render to a finished shot"
+          ]
+        },
+        {
+          "id": "vision:descript lipsync 2.5",
+          "label": "Descript Lip Sync 2.5",
+          "modalities": [
+            "v2v"
+          ],
+          "tagline": "Best single-speaker lip sync",
+          "strengths": [
+            "Video plus a speech clip. Prompt is not sent.",
+            "$0.08/s of output.",
+            "Length mismatch defaults to silence."
+          ],
+          "weaknesses": [
+            "One visible face. Not a multi-person sync."
+          ],
+          "use_cases": [
+            "Replace a line",
+            "Match a voiceover"
+          ]
+        },
+        {
           "id": "studio:vid:ray 3.2 v2v",
           "label": "Ray 3.2 V2V",
           "modalities": [
@@ -1938,6 +2207,25 @@
       "label": "Extend",
       "blurb": "Continue a clip. Prompt plus native audio on FLUX 3.",
       "models": [
+        {
+          "id": "vision:muse video 2 extend",
+          "label": "Muse Video 2 Extend",
+          "modalities": [
+            "extend"
+          ],
+          "tagline": "Best cheap continue-from-last-frame",
+          "strengths": [
+            "Returns only the new 4\u201330s clip.",
+            "$0.08/s of the source plus $0.08/s new.",
+            "Join with source stitches it on."
+          ],
+          "weaknesses": [
+            "720p. The source must be at least 4 seconds."
+          ],
+          "use_cases": [
+            "Continue a Muse clip"
+          ]
+        },
         {
           "id": "studio:vid:flux 3 extend",
           "label": "FLUX 3 Extend",
@@ -2152,6 +2440,26 @@
       "blurb": "TTS for listing reads and avatar scripts.",
       "models": [
         {
+          "id": "audio:gemini 3.8 flash tts",
+          "label": "Gemini 3.8 Flash TTS",
+          "modalities": [
+            "voiceover"
+          ],
+          "tagline": "Best Gemini speech",
+          "strengths": [
+            "Replaces the removed Gemini 3.1 Flash TTS.",
+            "$0.045 per 1,000 spoken characters.",
+            "Delivery notes are style instructions, not spoken text."
+          ],
+          "weaknesses": [
+            "30 prebuilt voices. Default Kore."
+          ],
+          "use_cases": [
+            "Narration",
+            "Two-style reads via the style field"
+          ]
+        },
+        {
           "id": "audio:minimax speech 2.8 hd",
           "label": "MiniMax Speech 2.8 HD",
           "modalities": [
@@ -2249,6 +2557,25 @@
       "label": "Upscale",
       "blurb": "Delivery polish. Image and video.",
       "models": [
+        {
+          "id": "tool:topaz-bit-depth",
+          "label": "Topaz 8-bit to 10-bit",
+          "modalities": [
+            "upscale"
+          ],
+          "tagline": "Best banding cleanup without a scale-up",
+          "strengths": [
+            "8-bit SDR to 10-bit SDR, source resolution kept.",
+            "About $2.40 for 10s up to 1080p at 30 fps."
+          ],
+          "weaknesses": [
+            "Not an upscaler. 4K sources cost more."
+          ],
+          "use_cases": [
+            "Sky gradients",
+            "Delivery masters with banding"
+          ]
+        },
         {
           "id": "tool:topaz-upscale-image",
           "label": "Topaz Upscale (image)",
@@ -4254,6 +4581,333 @@
       ],
       "use_cases": [
         "When Flux or Banana refuse a look"
+      ]
+    },
+    {
+      "id": "vision:muse image 2 t2i",
+      "label": "Muse Image 2",
+      "modalities": [
+        "t2i"
+      ],
+      "tagline": "Best cheap instruction-following still",
+      "strengths": [
+        "$0.01 per image.",
+        "image_size presets, up to 10 images on fal."
+      ],
+      "weaknesses": [
+        "Not a photoreal replacement for Flux 3.1."
+      ],
+      "use_cases": [
+        "Posters and type",
+        "Quick stills"
+      ]
+    },
+    {
+      "id": "studio:img:muse image 2 edit",
+      "label": "Muse Image 2 Edit",
+      "modalities": [
+        "i2i",
+        "r2i"
+      ],
+      "tagline": "Best cheap multi-still edit",
+      "strengths": [
+        "1\u201310 image_urls.",
+        "$0.01 per image."
+      ],
+      "weaknesses": [
+        "No mask."
+      ],
+      "use_cases": [
+        "Combine references",
+        "Small instruction edits"
+      ]
+    },
+    {
+      "id": "studio:img:pixelcut expand",
+      "label": "Pixelcut Expand",
+      "modalities": [
+        "i2i"
+      ],
+      "tagline": "Best outpaint / expand",
+      "strengths": [
+        "No prompt. 256 px on each side by default, up to 2000.",
+        "$0.02 per image."
+      ],
+      "weaknesses": [
+        "One still only. It continues the scene; it does not restyle it."
+      ],
+      "use_cases": [
+        "Widen a still",
+        "Add room around a subject"
+      ]
+    },
+    {
+      "id": "vision:seedance 2.6 t2v",
+      "label": "Seedance 2.6",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best long clip at 720p, 1080p, or 4K",
+      "strengths": [
+        "4\u201330s or auto, native audio.",
+        "Audio does not change the price.",
+        "720p about $0.49/s at 16:9."
+      ],
+      "weaknesses": [
+        "Token billing. 4K is the expensive tier."
+      ],
+      "use_cases": [
+        "Long single takes",
+        "4K text-to-video"
+      ]
+    },
+    {
+      "id": "vision:muse video 2 t2v",
+      "label": "Muse Video 2",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best $0.08/s audio clip",
+      "strengths": [
+        "4\u201330s at 720p with audio.",
+        "$0.08 per second."
+      ],
+      "weaknesses": [
+        "720p only."
+      ],
+      "use_cases": [
+        "Dialogue clips",
+        "Cheap motion tests"
+      ]
+    },
+    {
+      "id": "vision:pixverse v7 t2v",
+      "label": "PixVerse V7",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best when you need up to 60 seconds",
+      "strengths": [
+        "3\u201360s, up to 2K.",
+        "Optional audio at no extra charge."
+      ],
+      "weaknesses": [
+        "Audio starts off.",
+        "Picker shows common lengths; fal accepts any integer from 3 to 60."
+      ],
+      "use_cases": [
+        "Long social clips",
+        "2K text-to-video"
+      ]
+    },
+    {
+      "id": "vision:kling 4.5 preview t2v",
+      "label": "Kling 4.5 Preview",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best Kling preview, 3\u201345s",
+      "strengths": [
+        "1080p at $0.197/s.",
+        "480p is Draft Mode at $0.049/s."
+      ],
+      "weaknesses": [
+        "Draft-to-video is not wired. A 480p draft stays a preview."
+      ],
+      "use_cases": [
+        "Kling look tests",
+        "Longer Kling clips"
+      ]
+    },
+    {
+      "id": "vision:seedance 2.6 i2v",
+      "label": "Seedance 2.6 I2V",
+      "modalities": [
+        "i2v"
+      ],
+      "tagline": "Best long image clip through 4K",
+      "strengths": [
+        "Optional end frame.",
+        "Aspect follows the still.",
+        "Same token rates as text-to-video."
+      ],
+      "weaknesses": [
+        "4K token cost climbs fast."
+      ],
+      "use_cases": [
+        "Still to a long move",
+        "End-frame control"
+      ]
+    },
+    {
+      "id": "vision:kling 4.5 preview i2v",
+      "label": "Kling 4.5 Preview I2V",
+      "modalities": [
+        "i2v"
+      ],
+      "tagline": "Best Kling start or end frame",
+      "strengths": [
+        "start_image_url plus optional end frame.",
+        "3\u201345s, 1080p or 480p draft."
+      ],
+      "weaknesses": [
+        "No aspect field. Draft conversion is not wired."
+      ],
+      "use_cases": [
+        "Animate a hero still",
+        "First-to-last on the bridge chip"
+      ]
+    },
+    {
+      "id": "vision:seedance 2.6 reference",
+      "label": "Seedance 2.6 R2V",
+      "modalities": [
+        "r2v"
+      ],
+      "tagline": "Best reference clip at 1080p or 4K",
+      "strengths": [
+        "Cite @Image1, @Video1, @Audio1.",
+        "Video references use a lower token rate and bill input seconds."
+      ],
+      "weaknesses": [
+        "Up to 10 of each media type in this wiring."
+      ],
+      "use_cases": [
+        "Identity plus a motion clip"
+      ]
+    },
+    {
+      "id": "vision:pixverse v7 reference",
+      "label": "PixVerse V7 R2V",
+      "modalities": [
+        "r2v"
+      ],
+      "tagline": "Best named image and video references",
+      "strengths": [
+        "Sends image_references and video_references with ref_name.",
+        "Up to 60s and 2K."
+      ],
+      "weaknesses": [
+        "Reference-video seconds are billed with the output."
+      ],
+      "use_cases": [
+        "Subject plus a motion reference"
+      ]
+    },
+    {
+      "id": "vision:muse video 2 edit",
+      "label": "Muse Video 2 Edit",
+      "modalities": [
+        "v2v"
+      ],
+      "tagline": "Best cheap restyle of a clip",
+      "strengths": [
+        "Source goes out as video_urls.",
+        "$0.08/s input plus $0.08/s output.",
+        "720p."
+      ],
+      "weaknesses": [
+        "Prompt is required. Whole-clip changes work best."
+      ],
+      "use_cases": [
+        "Day to night",
+        "Keep the camera, change the look"
+      ]
+    },
+    {
+      "id": "vision:ltx 2.5 layout",
+      "label": "LTX 2.5 Layout to Render",
+      "modalities": [
+        "v2v"
+      ],
+      "tagline": "Best layout or playblast to a rendered look",
+      "strengths": [
+        "Needs the layout video, one look still, and a prompt.",
+        "About $0.15\u2013$0.30/s by the short side."
+      ],
+      "weaknesses": [
+        "The estimate uses $0.20/s. It is not a general video editor."
+      ],
+      "use_cases": [
+        "Clay render to a finished shot"
+      ]
+    },
+    {
+      "id": "vision:descript lipsync 2.5",
+      "label": "Descript Lip Sync 2.5",
+      "modalities": [
+        "v2v"
+      ],
+      "tagline": "Best single-speaker lip sync",
+      "strengths": [
+        "Video plus a speech clip. Prompt is not sent.",
+        "$0.08/s of output.",
+        "Length mismatch defaults to silence."
+      ],
+      "weaknesses": [
+        "One visible face. Not a multi-person sync."
+      ],
+      "use_cases": [
+        "Replace a line",
+        "Match a voiceover"
+      ]
+    },
+    {
+      "id": "vision:muse video 2 extend",
+      "label": "Muse Video 2 Extend",
+      "modalities": [
+        "extend"
+      ],
+      "tagline": "Best cheap continue-from-last-frame",
+      "strengths": [
+        "Returns only the new 4\u201330s clip.",
+        "$0.08/s of the source plus $0.08/s new.",
+        "Join with source stitches it on."
+      ],
+      "weaknesses": [
+        "720p. The source must be at least 4 seconds."
+      ],
+      "use_cases": [
+        "Continue a Muse clip"
+      ]
+    },
+    {
+      "id": "audio:gemini 3.8 flash tts",
+      "label": "Gemini 3.8 Flash TTS",
+      "modalities": [
+        "voiceover"
+      ],
+      "tagline": "Best Gemini speech",
+      "strengths": [
+        "Replaces the removed Gemini 3.1 Flash TTS.",
+        "$0.045 per 1,000 spoken characters.",
+        "Delivery notes are style instructions, not spoken text."
+      ],
+      "weaknesses": [
+        "30 prebuilt voices. Default Kore."
+      ],
+      "use_cases": [
+        "Narration",
+        "Two-style reads via the style field"
+      ]
+    },
+    {
+      "id": "tool:topaz-bit-depth",
+      "label": "Topaz 8-bit to 10-bit",
+      "modalities": [
+        "upscale"
+      ],
+      "tagline": "Best banding cleanup without a scale-up",
+      "strengths": [
+        "8-bit SDR to 10-bit SDR, source resolution kept.",
+        "About $2.40 for 10s up to 1080p at 30 fps."
+      ],
+      "weaknesses": [
+        "Not an upscaler. 4K sources cost more."
+      ],
+      "use_cases": [
+        "Sky gradients",
+        "Delivery masters with banding"
       ]
     }
   ]
