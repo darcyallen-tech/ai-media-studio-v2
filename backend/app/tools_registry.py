@@ -38,9 +38,13 @@ UPSCALERS: dict[str, ToolSpec] = {
         key="topaz",
         label="Topaz Upscale",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/image",
+        endpoint="topaz/upscale/image/precision",
         cost_estimate_usd=0.08,
-        notes="Professional Topaz image enhance (est. ~$0.08 up to 24MP).",
+        notes=(
+            "Topaz precision image enhance (Standard V2). "
+            "fal-ai/topaz/upscale/image sunsets 16 Jan 2027. "
+            "Est. $0.08 per started 24MP of output."
+        ),
         extra_defaults={"model": "Standard V2", "upscale_factor": 2, "output_format": "png"},
     ),
     "seedvr": ToolSpec(
@@ -131,10 +135,11 @@ VIDEO_UPSCALERS: dict[str, ToolSpec] = {
         key="topaz proteus",
         label="Topaz · Proteus (general upscale)",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes=(
-            "Topaz Proteus — best default general upscale for most listing clips. "
+            "Topaz Proteus on topaz/upscale/video/precision. "
+            "ten_bit_output is available and stays off unless a later control sets it. "
             "Est. ~$0.01/s ≤720p, ~$0.02/s →1080p, ~$0.08/s above 1080p (60fps ×2)."
         ),
         cost_per_second=0.02,
@@ -144,54 +149,53 @@ VIDEO_UPSCALERS: dict[str, ToolSpec] = {
         key="topaz artemis hq",
         label="Topaz · Artemis HQ (denoise+sharpen)",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes=(
             "Topaz Artemis HQ — denoise + sharpen for degraded / compressed sources. "
             "Prefer Video Denoise tool for pure noise cleanup without a big scale-up. "
-            "Est. ~$0.02/s @1080p on fal-ai/topaz/upscale/video."
+            "Est. ~$0.02/s @1080p on topaz/upscale/video/precision."
         ),
         cost_per_second=0.02,
-        extra_defaults={"model": "Artemis HQ", "upscale_factor": 2},
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 2},
     ),
     "topaz nyx": ToolSpec(
         key="topaz nyx",
         label="Topaz · Nyx (dedicated denoise)",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes=(
-            "Topaz Nyx — dedicated denoise family. For one-click high-ISO cleanup "
-            "with noise/compression sliders, use the Video Denoise tool. "
-            "Est. ~$0.02/s @1080p on fal-ai/topaz/upscale/video."
+            "Nyx is not on the precision endpoint, so this row runs Artemis High Quality. "
+            "For sliders, use the Video Denoise tool. "
+            "Est. ~$0.02/s @1080p on topaz/upscale/video/precision."
         ),
         cost_per_second=0.02,
-        extra_defaults={"model": "Nyx", "upscale_factor": 2},
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 2},
     ),
     "topaz starlight hq": ToolSpec(
         key="topaz starlight hq",
         label="Topaz · Starlight HQ (generative restore)",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/video",
-        cost_estimate_usd=0.25,
+        endpoint="topaz/upscale/video/generative",
+        cost_estimate_usd=1.20,
         notes=(
-            "Topaz Starlight HQ — generative diffusion restore/upscale. "
-            "Heavier; use when detail needs inventing, not just denoise. "
-            "Est. placeholder ~$0.04/s @1080p (fal does not list a per-model rate on this SKU)."
+            "Topaz Starlight HQ on the generative upscaler. "
+            "Est. $1.20 / 10s up to 1080p, $2.60 / 10s at 4K, same band as Starlight 2.7."
         ),
-        cost_per_second=0.04,
+        cost_per_second=0.12,
         extra_defaults={"model": "Starlight HQ", "upscale_factor": 2},
     ),
     "topaz gaia hq": ToolSpec(
         key="topaz gaia hq",
         label="Topaz · Gaia HQ (renders / CG)",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes=(
             "Topaz Gaia HQ — refined rendered / CG content. "
             "Gaia 2 is half price for animation/motion graphics at 2×. "
-            "Est. ~$0.02/s @1080p on fal-ai/topaz/upscale/video."
+            "Est. ~$0.02/s @1080p on topaz/upscale/video/precision."
         ),
         cost_per_second=0.02,
         extra_defaults={"model": "Gaia HQ", "upscale_factor": 2},
@@ -201,7 +205,7 @@ VIDEO_UPSCALERS: dict[str, ToolSpec] = {
         key="topaz video",
         label="Topaz · Proteus (legacy alias)",
         category="upscale",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes="Alias of Proteus for older sessions. Prefer Topaz · Proteus.",
         extra_defaults={"model": "Proteus", "upscale_factor": 2},
@@ -234,16 +238,53 @@ VIDEO_UPSCALERS: dict[str, ToolSpec] = {
     ),
     "topaz starlight gen": ToolSpec(
         key="topaz starlight gen",
-        label="Topaz · Starlight Precise 2.6 (generative)",
+        label="Topaz · Starlight 2.7 (generative)",
         category="upscale",
         endpoint="topaz/upscale/video/generative",
         cost_estimate_usd=1.20,
         cost_per_second=0.12,
         notes=(
-            "Topaz Starlight Precise 2.6 generative video restore/upscale. "
-            "Est. $1.20 / 10s ≤1080p · $2.60 / 10s 4K. Starlight Fast 2 is half."
+            "Topaz Starlight 2.7, the current generative default. "
+            "sharpness (1–5) and ten_bit_output exist on this endpoint; "
+            "they stay unset so Topaz keeps its own defaults. "
+            "Est. $1.20 / 10s up to 1080p · $2.60 / 10s at 4K."
         ),
-        extra_defaults={"model": "Starlight Precise 2.6", "upscale_factor": 2},
+        extra_defaults={"model": "Starlight 2.7", "upscale_factor": 2},
+    ),
+    "topaz starlight fast": ToolSpec(
+        key="topaz starlight fast",
+        label="Topaz · Starlight Fast 3 (generative)",
+        category="upscale",
+        endpoint="topaz/upscale/video/generative",
+        cost_estimate_usd=1.20,
+        cost_per_second=0.12,
+        notes=(
+            "Starlight Fast 3. Same price as Starlight 2.7 "
+            "($1.20 / 10s up to 1080p, $2.60 / 10s at 4K) and faster. "
+            "Starlight Fast 2 is the half-price model."
+        ),
+        extra_defaults={"model": "Starlight Fast 3", "upscale_factor": 2},
+    ),
+    "topaz bit depth": ToolSpec(
+        key="topaz bit depth",
+        label="Topaz · 8-bit to 10-bit SDR",
+        category="upscale",
+        endpoint="topaz/bit-depth/video",
+        cost_estimate_usd=1.92,
+        cost_per_second=0.24,
+        notes=(
+            "Turns 8-bit SDR video into 10-bit SDR (BT.709) and reduces banding. "
+            "Keeps the source resolution. At 30 fps, 10 seconds is about $2.40 up to 1080p "
+            "or $5.10 at 4K. Strength sliders stay on Topaz's defaults."
+        ),
+        extra_defaults={
+            "output_format": "mp4",
+            "quant_strength": 0.5,
+            "compression_strength": 0.5,
+            "noise_strength": 0,
+            "min_value_decrease": 0,
+            "max_value_increase": 0,
+        },
     ),
 }
 
@@ -254,64 +295,67 @@ VIDEO_DENOISE_MODELS: dict[str, ToolSpec] = {
         key="nyx",
         label="Nyx (dedicated denoise)",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.16,
-        notes="Default. Dedicated Topaz denoise — high-ISO / underexposed interiors.",
-        extra_defaults={"model": "Nyx", "upscale_factor": 1.0},
+        notes=(
+            "Nyx is not on topaz/upscale/video/precision. "
+            "This row runs Artemis High Quality for high-ISO interiors."
+        ),
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 1.0},
     ),
     "nyx fast": ToolSpec(
         key="nyx fast",
         label="Nyx Fast",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.14,
-        notes="Faster Nyx variant — good preview pass.",
-        extra_defaults={"model": "Nyx Fast", "upscale_factor": 1.0},
+        notes="Nyx Fast is not on the precision endpoint. This row runs Artemis High Quality.",
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 1.0},
     ),
     "nyx xl": ToolSpec(
         key="nyx xl",
         label="Nyx XL",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
-        notes="Heavier Nyx — stubborn grain / long night interiors.",
-        extra_defaults={"model": "Nyx XL", "upscale_factor": 1.0},
+        notes="Nyx XL is not on the precision endpoint. This row runs Artemis High Quality.",
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 1.0},
     ),
     "nyx hf": ToolSpec(
         key="nyx hf",
         label="Nyx HF",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
-        notes="Nyx high-frequency variant for fine grain.",
-        extra_defaults={"model": "Nyx HF", "upscale_factor": 1.0},
+        notes="Nyx HF is not on the precision endpoint. This row runs Artemis High Quality.",
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 1.0},
     ),
     "artemis hq": ToolSpec(
         key="artemis hq",
         label="Artemis HQ (denoise + sharpen)",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.16,
         notes="Denoise + sharpen for compressed / soft listing clips.",
-        extra_defaults={"model": "Artemis HQ", "upscale_factor": 1.0},
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 1.0},
     ),
     "artemis mq": ToolSpec(
         key="artemis mq",
         label="Artemis MQ",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.16,
         notes="Artemis medium quality — balance of speed and cleanup.",
-        extra_defaults={"model": "Artemis MQ", "upscale_factor": 1.0},
+        extra_defaults={"model": "Artemis Medium Quality", "upscale_factor": 1.0},
     ),
     "artemis lq": ToolSpec(
         key="artemis lq",
         label="Artemis LQ",
         category="denoise",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.14,
         notes="Artemis light / fast cleanup.",
-        extra_defaults={"model": "Artemis LQ", "upscale_factor": 1.0},
+        extra_defaults={"model": "Artemis Low Quality", "upscale_factor": 1.0},
     ),
 }
 
@@ -349,17 +393,17 @@ VIDEO_DEBLUR_MODELS: dict[str, ToolSpec] = {
         key="topaz artemis hq deblur",
         label="Topaz · Artemis HQ (deblur)",
         category="deblur",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes="Topaz Artemis HQ at 1× — sharpen/deblur compressed or soft clips.",
-        extra_defaults={"model": "Artemis HQ", "upscale_factor": 1.0},
+        extra_defaults={"model": "Artemis High Quality", "upscale_factor": 1.0},
         cost_per_second=0.02,
     ),
     "topaz proteus deblur": ToolSpec(
         key="topaz proteus deblur",
         label="Topaz · Proteus (deblur)",
         category="deblur",
-        endpoint="fal-ai/topaz/upscale/video",
+        endpoint="topaz/upscale/video/precision",
         cost_estimate_usd=0.20,
         notes="Topaz Proteus at 1× — general sharpen for listing clips.",
         extra_defaults={"model": "Proteus", "upscale_factor": 1.0},
@@ -1517,6 +1561,11 @@ def build_video_upscale_args(
         args.pop("upscale_factor", None)
         args.pop("scale", None)
     # Topaz video: model (from extra_defaults) + upscale_factor
+    elif "bit-depth" in ep:
+        args.pop("upscale_factor", None)
+        args.pop("target_resolution", None)
+        args.pop("model", None)
+        args.pop("scale", None)
     elif "topaz" in ep:
         factor = float(scale if scale is not None else args.get("upscale_factor") or 2.0)
         args["upscale_factor"] = max(1.0, min(4.0, factor))
@@ -1651,7 +1700,7 @@ def build_video_denoise_args(
     args = dict(spec.extra_defaults)
     args["video_url"] = video_url
     if "model" not in args:
-        args["model"] = "Nyx"
+        args["model"] = "Artemis High Quality"
     factor = float(upscale_factor if upscale_factor is not None else args.get("upscale_factor") or 1.0)
     args["upscale_factor"] = max(1.0, min(4.0, factor))
     # Only send controls when set (API defaults vary by model)

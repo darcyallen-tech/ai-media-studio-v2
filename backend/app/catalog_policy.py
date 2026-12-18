@@ -84,6 +84,10 @@ SUPERSEDED: dict[str, str] = {
     "fal-ai/lyria2": "google/lyria-3.5",
     "fal-ai/lyria3/pro": "google/lyria-3.5",
     "fal-ai/minimax-music/v2.6": "minimax/music-3",
+    # Removed 18 Dec 2026. The live Gemini Flash TTS id.
+    "fal-ai/gemini-3.1-flash-tts": "google/gemini-3.8-flash-tts",
+    # Sunsets 16 Jan 2027. Image precision is the faithful replacement.
+    "fal-ai/topaz/upscale/image": "topaz/upscale/image/precision",
 }
 
 

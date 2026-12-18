@@ -131,6 +131,18 @@ _MODEL_ALIASES: dict[str, str] = {
     "minimax speech 02 hd": "minimax-speech-hd",
     "minimax voice clone": "minimax-clone",
     "grok tts": "grok-tts",
+    "gemini 3.8 flash tts": "gemini-tts",
+    "seedance 2.6 t2v": "seedance-26-t2v",
+    "seedance 2.6 i2v": "seedance-26-i2v",
+    "seedance 2.6 reference": "seedance-26-r2v",
+    "muse video 2 t2v": "muse-video-2-t2v",
+    "muse image 2 t2i": "muse-image-2",
+    "muse image 2 edit": "muse-image-2-edit",
+    "pixverse v7 t2v": "pixverse-v7-t2v",
+    "kling 4.5 preview t2v": "kling-45-t2v",
+    "descript lipsync 2.5": "descript-lipsync",
+    "pixelcut expand": "pixelcut-expand",
+    "topaz bit depth": "topaz-bit-depth",
 }
 
 

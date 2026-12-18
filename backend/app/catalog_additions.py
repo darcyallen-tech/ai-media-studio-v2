@@ -67,7 +67,33 @@ KLING_FLASH_DUR = ("3", "5", "8", "10", "15", "20")
 
 HAPPY_ASPECTS = ("adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
 HAPPY_RES = ("480p", "720p", "1080p")
-HAPPY_DUR = ("5", "8", "10")
+# Non-US Prime only. "4k hdr" is a UI token: the payload sends resolution=4k and hdr=true.
+HAPPY_PRIME_RES = ("480p", "720p", "1080p", "4k", "4k hdr")
+HAPPY_DUR = ("5", "8", "10", "15", "30", "45")
+
+SEEDANCE26_DUR = ("auto",) + tuple(str(n) for n in range(4, 31))
+SEEDANCE26_ASPECTS = ("auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
+SEEDANCE26_RES = ("720p", "1080p", "4k")
+
+MUSE_VIDEO_ASPECTS = ("16:9", "9:16", "1:1", "4:3", "3:4", "21:9")
+MUSE_VIDEO_DUR = tuple(str(n) for n in range(4, 31))
+
+PIXVERSE_V7_RES = ("480p", "720p", "1080p", "2k")
+PIXVERSE_V7_DUR = ("3", "5", "8", "10", "15", "20", "30", "45", "60")
+PIXVERSE_V7_ASPECTS = ("16:9", "4:3", "3:2", "21:9", "1:1", "9:16", "3:4", "2:3")
+
+KLING45_DUR = ("3", "5", "8", "10", "15", "20", "30", "45")
+KLING45_RES = ("480p", "1080p")
+KLING45_ASPECTS = ("auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9")
+
+MUSE_IMAGE2_SIZES = (
+    "landscape_16_9",
+    "landscape_4_3",
+    "square_hd",
+    "square",
+    "portrait_4_3",
+    "portrait_16_9",
+)
 
 GEMINI_ASPECTS = ("16:9", "9:16")
 GEMINI_RES = ("360p", "720p", "1080p", "4k")
@@ -257,8 +283,81 @@ _LIVE_COST: dict[str, dict[str, Any]] = {
     "alibaba/happy-wan/prime/extend-video": {
         "cost_estimate_usd": 1.40,
         "cost_per_second": 0.28,
-        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+        "cost_per_second_by_resolution": {
+            "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51, "4k hdr": 0.59,
+        },
     },
+    "alibaba/happy-wan/prime/text-to-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {
+            "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51, "4k hdr": 0.59,
+        },
+    },
+    "alibaba/happy-wan/prime/image-to-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {
+            "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51, "4k hdr": 0.59,
+        },
+    },
+    "alibaba/happy-wan/prime/reference-to-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {
+            "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51, "4k hdr": 0.59,
+        },
+    },
+    "bytedance/seedance-2.6/text-to-video": {"cost_estimate_usd": 2.441, "cost_per_second": 0.488},
+    "bytedance/seedance-2.6/image-to-video": {"cost_estimate_usd": 2.441, "cost_per_second": 0.488},
+    "bytedance/seedance-2.6/reference-to-video": {"cost_estimate_usd": 2.441, "cost_per_second": 0.488},
+    "meta/muse-video-2/text-to-video": {"cost_estimate_usd": 0.40, "cost_per_second": 0.08},
+    "meta/muse-video-2/image-to-video": {"cost_estimate_usd": 0.40, "cost_per_second": 0.08},
+    "meta/muse-video-2/reference-to-video": {"cost_estimate_usd": 0.40, "cost_per_second": 0.08},
+    "meta/muse-video-2/continue-video": {
+        "cost_estimate_usd": 0.80,
+        "cost_per_second": 0.08,
+        "input_cost_per_second": 0.08,
+    },
+    "meta/muse-video-2/video-to-video": {
+        "cost_estimate_usd": 0.80,
+        "cost_per_second": 0.08,
+        "input_cost_per_second": 0.08,
+    },
+    "meta/muse-image-2": {"cost_estimate_usd": 0.01, "still_cost_by_resolution": {}},
+    "pixverse/v7/text-to-video": {
+        "cost_estimate_usd": 0.355,
+        "cost_per_second": 0.07104,
+        "cost_per_second_by_resolution": {
+            "480p": 0.03552, "720p": 0.07104, "1080p": 0.14208, "2k": 0.26640,
+        },
+    },
+    "pixverse/v7/image-to-video": {
+        "cost_estimate_usd": 0.355,
+        "cost_per_second": 0.07104,
+        "cost_per_second_by_resolution": {
+            "480p": 0.03552, "720p": 0.07104, "1080p": 0.14208, "2k": 0.26640,
+        },
+    },
+    "pixverse/v7/reference-to-video": {
+        "cost_estimate_usd": 0.355,
+        "cost_per_second": 0.07104,
+        "cost_per_second_by_resolution": {
+            "480p": 0.03552, "720p": 0.07104, "1080p": 0.14208, "2k": 0.26640,
+        },
+    },
+    "kling/v4.5-preview/text-to-video": {
+        "cost_estimate_usd": 0.985,
+        "cost_per_second": 0.197,
+        "cost_per_second_by_resolution": {"480p": 0.049, "1080p": 0.197},
+    },
+    "kling/v4.5-preview/image-to-video": {
+        "cost_estimate_usd": 0.985,
+        "cost_per_second": 0.197,
+        "cost_per_second_by_resolution": {"480p": 0.049, "1080p": 0.197},
+    },
+    "lightricks/ltx-2.5/layout-to-render": {"cost_estimate_usd": 1.00, "cost_per_second": 0.20},
+    "descript/lipsync/v2.5": {"cost_estimate_usd": 0.40, "cost_per_second": 0.08},
     "minimax/h3-max/camera-controls": {
         "cost_estimate_usd": 0.40,
         "cost_per_second": 0.08,
@@ -1350,9 +1449,10 @@ def install_vision_models(
             cost_estimate_usd=1.40,
             notes=(
                 "Returns only the new segment. Join with source stitches it onto the clip. "
-                "New seconds: $0.068/s at 480p, $0.14/s at 720p, $0.28/s at 1080p. "
-                "The source is also billed: $0.0408/s, $0.084/s, or $0.168/s at those sizes. "
-                "A 10s source plus 5s at 1080p is $3.08."
+                "New seconds: $0.068/s at 480p, $0.14 at 720p, $0.28 at 1080p, "
+                "$0.51 at 4K, $0.59 at 4K HDR. "
+                "The source is also billed: $0.0408/s, $0.084, $0.168, or $0.31 at 4K and 4K HDR. "
+                "A 10s source plus 5s at 1080p is $3.08. HDR is the 4K HDR resolution choice."
             ),
             video_field="video_url",
             omit_aspect_ratio=True,
@@ -1362,12 +1462,14 @@ def install_vision_models(
                 "480p": 0.0408,
                 "720p": 0.084,
                 "1080p": 0.168,
+                "4k": 0.31,
+                "4k hdr": 0.31,
             },
-            duration_choices=("5", "8", "10", "15"),
+            duration_choices=HAPPY_DUR,
             default_duration="5",
             aspect_choices=(),
             default_aspect="",
-            resolution_choices=HAPPY_RES,
+            resolution_choices=HAPPY_PRIME_RES,
             default_resolution="1080p",
             native_stereo_audio=True,
         ),
@@ -1470,8 +1572,562 @@ def install_vision_models(
         ),
     )
 
-    # Silence unused buckets that this installer does not fill directly.
-    _ = (i2i, r2i)
+    put(
+        t2i,
+        still(
+            key="muse image 2 t2i",
+            label="Muse Image 2 · Text→Image",
+            endpoint="meta/muse-image-2",
+            cost_estimate_usd=0.01,
+            notes=(
+                "Muse Image 2 stills, including type and diagrams. "
+                "$0.01 per image. Up to 10 images on fal; this app sends the batch you pick. "
+                "image_size presets, or a custom aspect such as 16:9."
+            ),
+            aspect_choices=MUSE_IMAGE2_SIZES,
+            default_aspect="landscape_16_9",
+            resolution_choices=(),
+            default_resolution="",
+            max_num_images=10,
+            extra_defaults={"num_images": 1, "output_format": "png"},
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="seedance 2.6 t2v",
+            label="Seedance 2.6 · Text→Video",
+            mode="text_to_video",
+            endpoint="bytedance/seedance-2.6/text-to-video",
+            cost_estimate_usd=2.44,
+            notes=(
+                "Seedance 2.6 text clip with native audio. 4–30s or auto, 720p/1080p/4K. "
+                "Audio does not change the price. Token rates: $0.0226/1k at 720p, "
+                "$0.0248 at 1080p, $0.0100 at 4K."
+            ),
+            supports_audio=True,
+            duration_as_int=False,
+            duration_choices=SEEDANCE26_DUR,
+            default_duration="5",
+            aspect_choices=SEEDANCE26_ASPECTS,
+            default_aspect="auto",
+            resolution_choices=SEEDANCE26_RES,
+            default_resolution="720p",
+            extra_defaults={"generate_audio": True},
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="muse video 2 t2v",
+            label="Muse Video 2 · Text→Video",
+            mode="text_to_video",
+            endpoint="meta/muse-video-2/text-to-video",
+            cost_estimate_usd=0.40,
+            notes=(
+                "Muse Video 2 text clip with audio. 4–30 seconds at 720p. "
+                "$0.08 per second. A 5s clip is $0.40."
+            ),
+            duration_choices=MUSE_VIDEO_DUR,
+            default_duration="5",
+            aspect_choices=MUSE_VIDEO_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+            native_stereo_audio=True,
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="pixverse v7 t2v",
+            label="PixVerse V7 · Text→Video",
+            mode="text_to_video",
+            endpoint="pixverse/v7/text-to-video",
+            cost_estimate_usd=0.36,
+            notes=(
+                "PixVerse V7 text clip, 3–60 seconds, up to 2K. "
+                "Audio is off unless you turn it on, and it does not add to the price. "
+                "$0.03552/s at 480p, $0.07104 at 720p, $0.14208 at 1080p, $0.26640 at 2K."
+            ),
+            supports_audio=True,
+            default_generate_audio=False,
+            duration_choices=PIXVERSE_V7_DUR,
+            default_duration="5",
+            aspect_choices=PIXVERSE_V7_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=PIXVERSE_V7_RES,
+            default_resolution="720p",
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="kling 4.5 preview t2v",
+            label="Kling 4.5 Preview · Text→Video",
+            mode="text_to_video",
+            endpoint="kling/v4.5-preview/text-to-video",
+            cost_estimate_usd=0.99,
+            notes=(
+                "Kling 4.5 Preview text clip, 3–45 seconds. 1080p is the final render. "
+                "480p is Draft Mode ($0.049/s). Turning that draft into 1080p needs a "
+                "draft_id from the same account within 14 days, which this app does not store. "
+                "1080p is $0.197/s."
+            ),
+            duration_choices=KLING45_DUR,
+            default_duration="5",
+            aspect_choices=KLING45_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=KLING45_RES,
+            default_resolution="1080p",
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="happy wan prime t2v",
+            label="Happy Wan Prime · Text→Video",
+            mode="text_to_video",
+            endpoint="alibaba/happy-wan/prime/text-to-video",
+            cost_estimate_usd=1.40,
+            notes=(
+                "Non-US Happy Wan Prime. Same prices as the US route, plus 4K and 4K HDR. "
+                "HDR requires 4K — pick 4K HDR in the resolution menu. "
+                "Duration 2–45s. Audio is on by default. "
+                "$0.51/s at 4K, $0.59/s at 4K HDR, before the temporary discount."
+            ),
+            supports_audio=True,
+            duration_choices=HAPPY_DUR,
+            default_duration="5",
+            aspect_choices=HAPPY_ASPECTS,
+            default_aspect="adaptive",
+            resolution_choices=HAPPY_PRIME_RES,
+            default_resolution="1080p",
+            native_stereo_audio=True,
+        ),
+    )
+
+    put(
+        i2v,
+        vid(
+            key="seedance 2.6 i2v",
+            label="Seedance 2.6 · Image→Video",
+            mode="image_to_video",
+            endpoint="bytedance/seedance-2.6/image-to-video",
+            cost_estimate_usd=2.44,
+            notes=(
+                "Animates a still, optional end frame. 4–30s or auto, 720p/1080p/4K, native audio. "
+                "Aspect is always auto — the still sets the frame. Same token rates as text-to-video."
+            ),
+            image_field="image_url",
+            supports_end_frame=True,
+            supports_audio=True,
+            omit_aspect_ratio=True,
+            duration_as_int=False,
+            duration_choices=SEEDANCE26_DUR,
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=SEEDANCE26_RES,
+            default_resolution="720p",
+            extra_defaults={"generate_audio": True},
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="muse video 2 i2v",
+            label="Muse Video 2 · Image→Video",
+            mode="image_to_video",
+            endpoint="meta/muse-video-2/image-to-video",
+            cost_estimate_usd=0.40,
+            notes=(
+                "Animates a still with audio. Needs a prompt and image_url. "
+                "4–30 seconds at 720p. $0.08/s. Aspect can follow the still."
+            ),
+            image_field="image_url",
+            duration_choices=MUSE_VIDEO_DUR,
+            default_duration="5",
+            aspect_choices=MUSE_VIDEO_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+            native_stereo_audio=True,
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="pixverse v7 i2v",
+            label="PixVerse V7 · Image→Video",
+            mode="image_to_video",
+            endpoint="pixverse/v7/image-to-video",
+            cost_estimate_usd=0.36,
+            notes=(
+                "Animates one still. The still sets the aspect ratio. "
+                "Prompt is optional on fal; this app still sends yours when you write one. "
+                "3–60 seconds, up to 2K. Audio is optional and does not change the price."
+            ),
+            image_field="image_url",
+            supports_audio=True,
+            default_generate_audio=False,
+            omit_aspect_ratio=True,
+            duration_choices=PIXVERSE_V7_DUR,
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=PIXVERSE_V7_RES,
+            default_resolution="720p",
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="kling 4.5 preview i2v",
+            label="Kling 4.5 Preview · Image→Video",
+            mode="image_to_video",
+            endpoint="kling/v4.5-preview/image-to-video",
+            cost_estimate_usd=0.99,
+            notes=(
+                "Start frame is start_image_url. Optional end frame. No aspect field. "
+                "3–45 seconds. 1080p is $0.197/s. 480p is Draft Mode ($0.049/s); "
+                "this app does not send the draft on to draft-to-video."
+            ),
+            image_field="start_image_url",
+            supports_end_frame=True,
+            omit_aspect_ratio=True,
+            duration_choices=KLING45_DUR,
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=KLING45_RES,
+            default_resolution="1080p",
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="happy wan prime i2v",
+            label="Happy Wan Prime · Image→Video",
+            mode="image_to_video",
+            endpoint="alibaba/happy-wan/prime/image-to-video",
+            cost_estimate_usd=1.40,
+            notes=(
+                "Non-US Prime image clip. Start still, optional last still. "
+                "4K and 4K HDR are on this route. The US route stops at 1080p."
+            ),
+            image_field="start_image_url",
+            supports_end_frame=True,
+            supports_audio=True,
+            duration_choices=HAPPY_DUR,
+            default_duration="5",
+            aspect_choices=HAPPY_ASPECTS,
+            default_aspect="adaptive",
+            resolution_choices=HAPPY_PRIME_RES,
+            default_resolution="1080p",
+            native_stereo_audio=True,
+        ),
+    )
+
+    put(
+        r2v,
+        vid(
+            key="seedance 2.6 reference",
+            label="Seedance 2.6 · Reference→Video",
+            mode="reference_to_video",
+            endpoint="bytedance/seedance-2.6/reference-to-video",
+            cost_estimate_usd=2.44,
+            notes=(
+                "Reference stills, videos, and audio. Cite them as @Image1, @Video1, @Audio1. "
+                "4–30s or auto, 720p/1080p/4K. With a video reference the token rate drops "
+                "to $0.0136/1k at 720p, $0.0148 at 1080p, and $0.0062 at 4K, and input seconds are billed."
+            ),
+            image_field="image_urls",
+            max_refs=10,
+            max_ref_videos=10,
+            max_ref_audios=10,
+            max_total_refs=30,
+            prompt_citation_style="at",
+            supports_audio=True,
+            duration_as_int=False,
+            duration_choices=SEEDANCE26_DUR,
+            default_duration="5",
+            aspect_choices=SEEDANCE26_ASPECTS,
+            default_aspect="auto",
+            resolution_choices=SEEDANCE26_RES,
+            default_resolution="720p",
+            extra_defaults={"generate_audio": True},
+        ),
+    )
+    put(
+        r2v,
+        vid(
+            key="muse video 2 reference",
+            label="Muse Video 2 · Reference→Video",
+            mode="reference_to_video",
+            endpoint="meta/muse-video-2/reference-to-video",
+            cost_estimate_usd=0.40,
+            notes=(
+                "Up to 20 reference stills and 5 audio clips. Cite @Image1 and @Audio1. "
+                "No reference-video field on this route. 4–30s at 720p. $0.08/s."
+            ),
+            image_field="reference_image_urls",
+            max_refs=20,
+            max_ref_audios=5,
+            prompt_citation_style="at",
+            duration_choices=MUSE_VIDEO_DUR,
+            default_duration="5",
+            aspect_choices=MUSE_VIDEO_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+            native_stereo_audio=True,
+        ),
+    )
+    put(
+        r2v,
+        vid(
+            key="pixverse v7 reference",
+            label="PixVerse V7 · Reference→Video",
+            mode="reference_to_video",
+            endpoint="pixverse/v7/reference-to-video",
+            cost_estimate_usd=0.36,
+            notes=(
+                "Named image, video, and audio references. The payload uses image_references, "
+                "video_references, and audio_references, each with a ref_name. "
+                "Cite them as @Image1, @Video1, @Audio1. At least one image or video. "
+                "Reference-video seconds are billed with the output. Up to 2K, 3–60s."
+            ),
+            image_field="image_references",
+            max_refs=30,
+            max_ref_videos=5,
+            max_ref_audios=5,
+            prompt_citation_style="at",
+            supports_audio=True,
+            default_generate_audio=False,
+            duration_choices=PIXVERSE_V7_DUR,
+            default_duration="5",
+            aspect_choices=("auto",) + PIXVERSE_V7_ASPECTS,
+            default_aspect="auto",
+            resolution_choices=PIXVERSE_V7_RES,
+            default_resolution="720p",
+        ),
+    )
+    put(
+        r2v,
+        vid(
+            key="happy wan prime r2v",
+            label="Happy Wan Prime · Reference→Video",
+            mode="reference_to_video",
+            endpoint="alibaba/happy-wan/prime/reference-to-video",
+            cost_estimate_usd=1.40,
+            notes=(
+                "Non-US Prime references, including 4K and 4K HDR. "
+                "Cite Image 1, Video 1, and Audio 1. Up to 50 stills."
+            ),
+            image_field="reference_image_urls",
+            omni_reference=True,
+            max_refs=50,
+            max_ref_videos=10,
+            max_ref_audios=10,
+            max_total_refs=50,
+            supports_audio=True,
+            duration_choices=HAPPY_DUR,
+            default_duration="5",
+            aspect_choices=HAPPY_ASPECTS,
+            default_aspect="adaptive",
+            resolution_choices=HAPPY_PRIME_RES,
+            default_resolution="1080p",
+            native_stereo_audio=True,
+        ),
+    )
+
+    put(
+        v2v,
+        vid(
+            key="muse video 2 edit",
+            label="Muse Video 2 · Edit Video",
+            mode="video_to_video",
+            endpoint="meta/muse-video-2/video-to-video",
+            cost_estimate_usd=0.80,
+            notes=(
+                "Restyles a clip. The source is sent as video_urls (up to 5 clips, 30s combined). "
+                "Optional reference stills and audio. Cite @Video1. "
+                "$0.08/s of input plus $0.08/s of output. 720p, 4–30s. The prompt is required."
+            ),
+            video_field="video_urls",
+            image_field="reference_image_urls",
+            max_refs=20,
+            max_ref_videos=4,
+            max_ref_audios=5,
+            prompt_citation_style="at",
+            duration_choices=MUSE_VIDEO_DUR,
+            default_duration="5",
+            aspect_choices=MUSE_VIDEO_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+            native_stereo_audio=True,
+            input_cost_per_second=0.08,
+        ),
+    )
+    put(
+        v2v,
+        vid(
+            key="ltx 2.5 layout",
+            label="LTX 2.5 · Layout to Render",
+            mode="video_to_video",
+            endpoint="lightricks/ltx-2.5/layout-to-render",
+            cost_estimate_usd=1.00,
+            notes=(
+                "Renders a layout or playblast in the look of one reference still. "
+                "Needs the layout video, that still, and a prompt. "
+                "Billed on the shorter output side: $0.15/s up to 720px, $0.20/s to 1080px, "
+                "$0.30/s to 1920px. This estimate uses $0.20/s."
+            ),
+            video_field="video_url",
+            max_refs=1,
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=(),
+            default_resolution="",
+        ),
+    )
+    put(
+        v2v,
+        vid(
+            key="descript lipsync 2.5",
+            label="Descript Lip Sync 2.5",
+            mode="video_to_video",
+            endpoint="descript/lipsync/v2.5",
+            cost_estimate_usd=0.40,
+            notes=(
+                "One visible face plus a replacement speech clip. "
+                "The prompt is not sent. When the lengths differ, the default is silence "
+                "(pad the shorter side). $0.08 per second of output."
+            ),
+            video_field="video_url",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=(),
+            default_resolution="",
+            extra_defaults={"sync_mode": "silence"},
+        ),
+    )
+
+    put(
+        bridge,
+        vid(
+            key="kling 4.5 preview bridge",
+            label="Kling 4.5 Preview · First→Last",
+            mode="bridge",
+            endpoint="kling/v4.5-preview/image-to-video",
+            cost_estimate_usd=0.99,
+            notes=(
+                "First and last stills on Kling 4.5 Preview. Both frames are required here. "
+                "1080p is $0.197/s. 480p is Draft Mode."
+            ),
+            first_frame_field="start_image_url",
+            last_frame_field="end_image_url",
+            requires_end_frame=True,
+            omit_aspect_ratio=True,
+            duration_choices=KLING45_DUR,
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=KLING45_RES,
+            default_resolution="1080p",
+        ),
+    )
+    put(
+        extend,
+        vid(
+            key="muse video 2 extend",
+            label="Muse Video 2 · Extend",
+            mode="extend",
+            endpoint="meta/muse-video-2/continue-video",
+            cost_estimate_usd=0.80,
+            notes=(
+                "Continues from the last frame and returns only the new clip. "
+                "Join with source stitches it on. The source must be at least 4 seconds; "
+                "only its last 30 seconds are sent. "
+                "$0.08/s of that input plus $0.08/s of the new clip. 720p, 4–30s."
+            ),
+            video_field="video_url",
+            returns_new_segment=True,
+            input_cost_per_second=0.08,
+            duration_choices=MUSE_VIDEO_DUR,
+            default_duration="5",
+            aspect_choices=MUSE_VIDEO_ASPECTS,
+            default_aspect="16:9",
+            resolution_choices=("720p",),
+            default_resolution="720p",
+            native_stereo_audio=True,
+        ),
+    )
+
+    put(
+        i2i,
+        vid(
+            key="muse image 2 edit i2i",
+            label="Muse Image 2 · Edit",
+            mode="image_to_image",
+            endpoint="meta/muse-image-2/edit",
+            cost_estimate_usd=0.01,
+            notes=(
+                "Muse Image 2 edit. 1–10 reference stills. $0.01 per image. "
+                "image_size presets, or a custom aspect."
+            ),
+            image_field="image_urls",
+            max_refs=9,
+            edit_model_key="muse image 2 edit",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=("Match source",) + MUSE_IMAGE2_SIZES,
+            default_aspect="Match source",
+            resolution_choices=(),
+            default_resolution="",
+            supports_audio=False,
+            max_num_images=10,
+        ),
+    )
+    put(
+        i2i,
+        vid(
+            key="pixelcut expand",
+            label="Pixelcut · Expand",
+            mode="image_to_image",
+            endpoint="pixelcut/expand",
+            cost_estimate_usd=0.02,
+            notes=(
+                "Outpaints one still. No prompt. Each side adds 256 px unless you change it. "
+                "$0.02 per image. Sides are 0–2000 px."
+            ),
+            image_field="image_url",
+            edit_model_key="pixelcut expand",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=(),
+            default_resolution="",
+            supports_audio=False,
+        ),
+    )
+
+    # r2i stays empty; image edits above cover multi-still Muse.
+    _ = r2i
 
 
 def install_image_edits(models: dict[str, Any]) -> None:
@@ -1803,5 +2459,55 @@ def install_image_edits(models: dict[str, Any]) -> None:
             cost_per_image=0.01,
             extra_defaults={"output_format": "png"},
             notes="Cuts the subject off the background. One still, no prompt. Also on the Remove background tool.",
+        )
+    )
+    put(
+        ImageEditModelSpec(
+            key="muse image 2 edit",
+            label="Image · Muse Image 2 (edit)",
+            endpoint="meta/muse-image-2/edit",
+            image_field="image_urls",
+            multi_image=True,
+            max_ref_images=10,
+            max_num_images=10,
+            aspect_ratio_param=None,
+            image_size_param="image_size",
+            allowed_resolutions=MUSE_IMAGE2_SIZES,
+            default_resolution="landscape_16_9",
+            default_output_format="png",
+            cost_per_image=0.01,
+            extra_defaults={"num_images": 1, "output_format": "png"},
+            notes=(
+                "Muse Image 2 edit. prompt plus 1–10 image_urls. "
+                "image_size is a preset. $0.01 per image."
+            ),
+        )
+    )
+    put(
+        ImageEditModelSpec(
+            key="pixelcut expand",
+            label="Image · Pixelcut Expand",
+            endpoint="pixelcut/expand",
+            image_field="image_url",
+            multi_image=False,
+            max_ref_images=1,
+            max_num_images=1,
+            aspect_ratio_param=None,
+            resolution_param=None,
+            allowed_resolutions=(),
+            default_resolution="",
+            default_output_format="png",
+            cost_per_image=0.02,
+            extra_defaults={
+                "left": 256,
+                "top": 256,
+                "right": 256,
+                "bottom": 256,
+                "output_format": "png",
+            },
+            notes=(
+                "Outpaints one still. No prompt. Defaults to 256 px on each side "
+                "(0–2000). $0.02 per expanded image."
+            ),
         )
     )
