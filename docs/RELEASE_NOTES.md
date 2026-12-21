@@ -1,5 +1,12 @@
 # AI Media Studio V2 — release notes
 
+## 2.0.0-rc7 (Windows, 2026-12-21)
+
+Windows zip: `AIMediaStudioV2-2.0.0-rc7-windows.zip`. Everything since 2.0.0-rc6 is included.
+
+- **More Text-to-SFX models.** The **SFX** kind now lists five models: ElevenLabs Sound Effects V3, Sonilo Text-to-SFX (updated to Fal's 0.5–180s range), Mirelo SFX 2.0 Text-to-Audio (one sample per run so it does not double-bill), Stable Audio 3 Small SFX, and CassetteAI Sound Effects.
+- **Video-to-SFX.** A new **Video SFX** kind in the backend, the main app, and the Resolve panel. Models: Mirelo SFX 2.0 Video-to-Audio (one sample per run), Sonilo Video-to-SFX, Kling Video-to-Audio, MMAudio V2 (the WAV is extracted with ffmpeg), and Sonilo Video+SFX Mix. The Resolve panel attaches the pulled clip automatically.
+
 ## 2.0.0-rc6 (Windows, 2026-12-18)
 
 Windows zip: `AIMediaStudioV2-2.0.0-rc6-windows.zip`. Everything since 2.0.0-rc5 is included (the earlier catalog sections below, previously marked "Unreleased", are part of this release).

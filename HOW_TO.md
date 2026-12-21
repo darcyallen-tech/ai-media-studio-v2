@@ -1,6 +1,6 @@
 # AI Media Studio V2 — How to
 
-**Version:** 2.0.0-rc6
+**Version:** 2.0.0-rc7
 
 Start from a zip on Windows. You pay fal / xAI for usage. This app is free.
 
