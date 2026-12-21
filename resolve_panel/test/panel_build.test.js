@@ -92,6 +92,41 @@ test("edit requests keep nano banana layer and perception fields", () => {
   assert.equal(tasks.nanoCard("x/svg-layering"), "svg");
 });
 
+test("audio kind chooses SFX or Video SFX models and attaches the clip", () => {
+  assert.deepEqual(tasks.catalogQuery("audio", null, "sfx"), { mode: "audio", modality: "sfx" });
+  assert.deepEqual(tasks.catalogQuery("audio", null, "video_sfx"), {
+    mode: "audio",
+    modality: "video_sfx",
+  });
+  const sources = {
+    frame: { path: "frame.png", kind: "image" },
+    clip: { path: "clip.mov", kind: "video" },
+  };
+  assert.equal(tasks.sourceFor("audio", sources, "sfx"), null);
+  assert.equal(tasks.sourceFor("audio", sources, "video_sfx").path, "clip.mov");
+  assert.match(tasks.missingSource("audio", null, "video_sfx"), /Video SFX/);
+  assert.equal(tasks.missingSource("audio", sources.clip, "video_sfx"), "");
+
+  const sfx = tasks.buildRequest(
+    "audio",
+    { id: "audio:elevenlabs sfx v3" },
+    { prompt: "glass break", duration: "5", audioKind: "sfx" },
+    sources.clip,
+  );
+  assert.equal(sfx.body.modality, "sfx");
+  assert.equal(sfx.body.slots.source_video, undefined);
+
+  const videoSfx = tasks.buildRequest(
+    "audio",
+    { id: "audio:mirelo sfx 2.0" },
+    { prompt: "footsteps", duration: "10", audioKind: "video_sfx" },
+    sources.clip,
+  );
+  assert.equal(videoSfx.body.mode, "audio");
+  assert.equal(videoSfx.body.modality, "video_sfx");
+  assert.equal(videoSfx.body.slots.source_video, "clip.mov");
+});
+
 test("upscale and extend pick the source the task needs", () => {
   const sources = {
     frame: { path: "frame.png", kind: "image" },

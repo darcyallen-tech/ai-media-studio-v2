@@ -250,6 +250,9 @@ function currentSource() {
   if (ui.task === "edit" || ui.task === "video") return images[0] || null;
   if (ui.task === "extend") return videos[0] || null;
   if (ui.task === "upscale") return images[0] || videos[0] || null;
+  if (ui.task === "audio" && ($("audio-kind").value || "") === "video_sfx") {
+    return videos[0] || null;
+  }
   return null;
 }
 
@@ -316,10 +319,15 @@ async function refreshLibrary(selectPath) {
 
 function sourceProblem() {
   const source = currentSource();
+  const audioKind = $("audio-kind").value || "music";
   if (ui.task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
   if (ui.task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
   if (ui.task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
-  if (ui.task !== "upscale" && !$("prompt").value.trim()) return "Enter a prompt first.";
+  if (ui.task === "audio" && audioKind === "video_sfx" && !source) {
+    return "Pull a clip first. Video SFX needs a video.";
+  }
+  const promptOptional = ui.task === "upscale" || (ui.task === "audio" && audioKind === "video_sfx");
+  if (!promptOptional && !$("prompt").value.trim()) return "Enter a prompt first.";
   if (!selectedModel()) return "Pick a model first.";
   return "";
 }

@@ -91,8 +91,11 @@ Default video model: Kling O3 Standard V2V edit.
 
 Music is cloud-only. A song name still names the saved file.
 
-| **SFX** | ElevenLabs Sound Effects V3, Sonilo Text-to-SFX |
+| **SFX** | ElevenLabs Sound Effects V3, Sonilo Text-to-SFX (0.5–180s), Mirelo SFX 2.0 Text-to-Audio, Stable Audio 3 Small SFX, CassetteAI Sound Effects |
+| **Video SFX** | Mirelo SFX 2.0 Video-to-Audio, Sonilo Video-to-SFX, Kling Video-to-Audio, MMAudio V2, Sonilo Video+SFX Mix. Needs a source clip. |
 | **Voiceover** | MiniMax Speech 2.8 HD, MiniMax Speech 2.6 HD, Grok TTS, ElevenLabs Eleven v3, ElevenLabs Turbo v2.5 |
+
+Stable Audio 2.5 stays on Music for longer beds. It is not duplicated on the SFX list.
 
 Instrumental is a toggle on music models that support it. Voice is a dropdown on TTS models that ship a voice list.
 

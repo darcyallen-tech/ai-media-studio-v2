@@ -343,6 +343,8 @@ AMBIENCE_MODELS: dict[str, AudioSpec] = {
 }
 
 # --- Text → Sound effects ---
+# Stable Audio 2.5 stays on Music / Ambience (same endpoint, longer beds).
+# It is not duplicated here; Stable Audio 3 Small SFX is the dedicated SFX SKU.
 SFX_MODELS: dict[str, AudioSpec] = {
     "elevenlabs sfx v3": AudioSpec(
         key="elevenlabs sfx v3",
@@ -360,6 +362,7 @@ SFX_MODELS: dict[str, AudioSpec] = {
         duration_default_s=5.0,
         cost_per_second=0.002,
         pricing_mode="per_sec",
+        max_prompt_chars=450,
         extra_defaults={
             "prompt_influence": 0.3,
             "output_format": "mp3_44100_128",
@@ -371,17 +374,78 @@ SFX_MODELS: dict[str, AudioSpec] = {
         label="Sonilo Text-to-SFX",
         category="sfx",
         endpoint="sonilo/v1.1/text-to-sound-effects",
-        cost_estimate_usd=0.02,
-        notes="Sonilo commercial-use text → SFX with duration control.",
+        cost_estimate_usd=0.0144,
+        notes=(
+            "Sonilo commercial-use text → SFX. Duration 0.5–180s (fal default 8s). "
+            "$0.0018/s. One sample."
+        ),
         supports_duration=True,
         duration_min_s=0.5,
-        duration_max_s=30.0,
-        duration_default_s=5.0,
+        duration_max_s=180.0,
+        duration_default_s=8.0,
         cost_per_second=0.0018,
         pricing_mode="per_sec",
         extra_defaults={
             "audio_format": "mp3",
         },
+    ),
+    "mirelo sfx 2.0 text": AudioSpec(
+        key="mirelo sfx 2.0 text",
+        label="Mirelo SFX 2.0 (Text-to-Audio)",
+        category="sfx",
+        endpoint="mirelo-ai/sfx2.0/text-to-audio",
+        cost_estimate_usd=0.45,
+        notes=(
+            "Text → SFX or ambience, 0.1–600s (default 30s). "
+            "$0.015/s per sample. The app always requests one sample."
+        ),
+        supports_duration=True,
+        duration_min_s=0.1,
+        duration_max_s=600.0,
+        duration_default_s=30.0,
+        cost_per_second=0.015,
+        pricing_mode="per_sec",
+        max_prompt_chars=2000,
+        extra_defaults={
+            "num_samples": 1,
+            "upload_audio_format": "wav",
+        },
+    ),
+    "stable audio 3 sfx": AudioSpec(
+        key="stable audio 3 sfx",
+        label="Stable Audio 3 Small SFX",
+        category="sfx",
+        endpoint="fal-ai/stable-audio-3/small/sfx/text-to-audio",
+        cost_estimate_usd=0.0206,
+        notes=(
+            "Stable Audio 3 Small SFX. Duration 1–120s (default 30s). "
+            "Est. $0.0206 per audio."
+        ),
+        supports_duration=True,
+        duration_min_s=1.0,
+        duration_max_s=120.0,
+        duration_default_s=30.0,
+        pricing_mode="flat_per_track",
+        extra_defaults={
+            "output_format": "mp3",
+        },
+    ),
+    "cassetteai sfx": AudioSpec(
+        key="cassetteai sfx",
+        label="CassetteAI Sound Effects",
+        category="sfx",
+        endpoint="cassetteai/sound-effects-generator",
+        cost_estimate_usd=0.01,
+        notes=(
+            "CassetteAI text → SFX. Duration is a required integer, 1–30s. "
+            "Est. $0.01 per generation. Returns WAV."
+        ),
+        supports_duration=True,
+        duration_min_s=1.0,
+        duration_max_s=30.0,
+        duration_default_s=5.0,
+        pricing_mode="flat_per_track",
+        extra_defaults={},
     ),
 }
 
@@ -397,10 +461,8 @@ VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
         endpoint="mirelo-ai/sfx2.0/video-to-audio",
         cost_estimate_usd=0.15,
         notes=(
-            "Default. Synced SFX track only. Optional text_prompt. "
-            "List price $0.015/s per sample (intro $0.010/s through 13 Dec 2026). "
-            "The app requests one sample. Speech in the source is kept. "
-            "Replaces SFX V1.5 (retires 15 Dec 2026)."
+            "Default. Synced SFX track only. Optional prompt. "
+            "$0.015/s. The app requests one sample. Speech in the source is kept."
         ),
         supports_duration=True,
         duration_min_s=1.0,
@@ -421,12 +483,13 @@ VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
         label="Sonilo Video-to-SFX (audio track)",
         category="video_sfx",
         endpoint="sonilo/v1.1/video-to-sound-effects",
-        cost_estimate_usd=0.15,
+        cost_estimate_usd=0.09,
         notes=(
             "Commercial-use video → matching SFX track. Optional prompt steers scenes. "
-            "Returns audio (and samples) for Resolve layering."
+            "Returns audio for Resolve layering. $0.009/s."
         ),
-        cost_per_second=0.01,
+        cost_per_second=0.009,
+        duration_default_s=10.0,
         extra_defaults={
             "audio_format": "mp3",
             "_max_file_mb": 250.0,
@@ -452,7 +515,7 @@ VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
             "background_music_prompt": "none, no music, silent background bed",
             "_prompt_field": "sound_effect_prompt",
             "_max_video_seconds": 20.0,
-            "_min_video_seconds": 2.0,
+            "_min_video_seconds": 3.0,
             "_max_file_mb": 100.0,
             "_output_kind": "audio",
         },
@@ -462,16 +525,16 @@ VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
         label="MMAudio V2 (muxed video)",
         category="video_sfx",
         endpoint="fal-ai/mmaudio-v2",
-        cost_estimate_usd=0.05,
+        cost_estimate_usd=0.008,
         notes=(
-            "Synced video→audio (prompt required). Duration 1–30s. "
-            "Returns video with audio muxed — not ideal for separate Resolve A1 tracks."
+            "Synced video→audio (prompt required). Duration 1–30s. $0.001/s. "
+            "Fal returns muxed video; the app extracts the audio track for Resolve."
         ),
         supports_duration=True,
         duration_min_s=1.0,
         duration_max_s=30.0,
         duration_default_s=8.0,
-        cost_per_second=0.002,
+        cost_per_second=0.001,
         max_prompt_chars=None,
         extra_defaults={
             "num_steps": 25,
@@ -491,12 +554,13 @@ VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
         label="Sonilo Video+SFX Mix (muxed video)",
         category="video_sfx",
         endpoint="sonilo/v1.1/video-to-video-sound-effects",
-        cost_estimate_usd=0.18,
+        cost_estimate_usd=0.09,
         notes=(
-            "Returns video with generated SFX mixed in; still prefers a separate "
-            "audio track when the API provides one."
+            "Returns video with generated SFX mixed in, plus a separate audio track "
+            "when Fal provides one. $0.009/s."
         ),
-        cost_per_second=0.012,
+        cost_per_second=0.009,
+        duration_default_s=10.0,
         extra_defaults={
             "audio_format": "mp3",
             "_prefer_video": True,
@@ -1085,6 +1149,11 @@ def build_music_args(
     return args
 
 
+def _clamp_duration(spec: AudioSpec, duration_s: float | None) -> float:
+    raw = spec.duration_default_s if duration_s is None else float(duration_s)
+    return float(max(spec.duration_min_s, min(spec.duration_max_s, raw)))
+
+
 def build_sfx_args(
     spec: AudioSpec,
     prompt: str,
@@ -1092,25 +1161,58 @@ def build_sfx_args(
     duration_s: float | None = None,
     loop: bool = False,
     seed: int | None = None,
+    negative_prompt: str | None = None,
 ) -> dict[str, Any]:
     args = dict(spec.extra_defaults)
     text = (prompt or "").strip()
-    if "sonilo" in spec.endpoint and "text-to-sound" in spec.endpoint:
+    if spec.max_prompt_chars is not None and text and len(text) > spec.max_prompt_chars:
+        text = text[: max(0, spec.max_prompt_chars - 1)].rstrip() + "…"
+    ep = (spec.endpoint or "").lower()
+    neg = (negative_prompt or "").strip()
+
+    if "sonilo" in ep and "text-to-sound" in ep:
         args["prompt"] = text
-        if duration_s is not None and spec.supports_duration:
-            d = float(max(spec.duration_min_s, min(spec.duration_max_s, duration_s)))
-            args["duration"] = d
-        # Sonilo does not use ElevenLabs loop flag
+        if spec.supports_duration:
+            args["duration"] = _clamp_duration(spec, duration_s)
         args.pop("loop", None)
         if seed is not None:
             args["seed"] = int(seed)
         return args
 
+    if "mirelo" in ep and "text-to-audio" in ep:
+        args["prompt"] = text
+        if spec.supports_duration:
+            args["duration"] = _clamp_duration(spec, duration_s)
+        # Fal defaults to 2 samples and bills per sample.
+        args["num_samples"] = 1
+        args.setdefault("upload_audio_format", "wav")
+        if neg:
+            args["negative_prompt"] = neg
+        if seed is not None:
+            args["seed"] = int(seed)
+        return args
+
+    if "stable-audio-3" in ep and "sfx" in ep:
+        args["prompt"] = text
+        if spec.supports_duration:
+            args["duration"] = _clamp_duration(spec, duration_s)
+        args.setdefault("output_format", "mp3")
+        if neg:
+            args["negative_prompt"] = neg
+        if seed is not None:
+            args["seed"] = int(seed)
+        return args
+
+    if "cassetteai" in ep and "sound-effects" in ep:
+        args["prompt"] = text
+        dur = _clamp_duration(spec, duration_s)
+        args["duration"] = int(round(dur))
+        args["duration"] = max(1, min(30, int(args["duration"])))
+        return args
+
     args["text"] = text
-    if duration_s is not None and spec.supports_duration:
-        d = float(duration_s)
-        d = max(spec.duration_min_s, min(spec.duration_max_s, d))
-        args["duration_seconds"] = d
+    if spec.supports_duration:
+        args["duration_seconds"] = _clamp_duration(spec, duration_s)
     args["loop"] = bool(loop)
     if seed is not None:
         # ElevenLabs / others may honor seed when present; ignored if unsupported
@@ -1158,6 +1260,8 @@ def build_video_sfx_args(
     *,
     prompt: str | None = None,
     duration_s: float | None = None,
+    seed: int | None = None,
+    negative_prompt: str | None = None,
 ) -> dict[str, Any]:
     """
     Build fal arguments for a video→SFX / video-to-audio endpoint.
@@ -1185,6 +1289,7 @@ def build_video_sfx_args(
         note = note[: max(0, max_chars - 1)].rstrip() + "…"
 
     ep = spec.endpoint.lower()
+    neg = (negative_prompt or "").strip()
 
     # --- MMAudio V2 ---
     if "mmaudio" in ep:
@@ -1197,6 +1302,10 @@ def build_video_sfx_args(
         if spec.supports_duration and dur is not None:
             d = float(max(spec.duration_min_s, min(spec.duration_max_s, float(dur))))
             args["duration"] = d
+        if neg:
+            args["negative_prompt"] = neg
+        if seed is not None:
+            args["seed"] = int(seed)
         return args
 
     # --- Mirelo SFX ---
@@ -1209,8 +1318,12 @@ def build_video_sfx_args(
         if dur is not None:
             d = float(max(1.0, min(float(spec.duration_max_s or 60.0), float(dur))))
             args["duration"] = d
-        # One sample keeps cost/latency predictable for RE tooling
-        args["num_samples"] = int(args.get("num_samples") or 1)
+        # Fal defaults to 2 samples and bills per sample.
+        args["num_samples"] = 1
+        if neg:
+            args["negative_prompt"] = neg
+        if seed is not None:
+            args["seed"] = int(seed)
         return args
 
     # --- Kling video-to-audio ---
