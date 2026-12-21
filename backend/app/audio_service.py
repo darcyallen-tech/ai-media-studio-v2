@@ -1,7 +1,8 @@
-"""Run Audio-tab utilities (music / SFX / voiceover) via fal."""
+"""Run Audio-tab utilities (music / SFX / video SFX / voiceover) via fal."""
 
 from __future__ import annotations
 
+import subprocess
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,10 +12,12 @@ from urllib.parse import urlparse
 from app.audio_registry import (
     MUSIC_MODELS,
     SFX_MODELS,
+    VIDEO_SFX_MODELS,
     VOICEOVER_MODELS,
     AudioSpec,
     build_music_args,
     build_sfx_args,
+    build_video_sfx_args,
     build_voiceover_args,
     estimate_audio_cost,
     find_audio,
@@ -35,6 +38,7 @@ ProgressCallback = Callable[[str], None]
 _REGISTRIES: dict[str, dict[str, AudioSpec]] = {
     "music": MUSIC_MODELS,
     "sfx": SFX_MODELS,
+    "video_sfx": VIDEO_SFX_MODELS,
     "voice": VOICEOVER_MODELS,
     "voiceover": VOICEOVER_MODELS,
 }
@@ -58,9 +62,11 @@ class AudioResult:
 
 
 def normalize_audio_modality(raw: str | None) -> str:
-    m = (raw or "").strip().lower()
+    m = (raw or "").strip().lower().replace("-", "_").replace(" ", "_")
     if m in ("voice", "tts", "voiceover"):
         return "voiceover"
+    if m in ("video_sfx", "vsfx", "video_to_sfx"):
+        return "video_sfx"
     if m in ("music", "sfx"):
         return m
     return m or "music"
@@ -74,9 +80,12 @@ def ui_audio_registries(modality: str | None) -> dict[str, dict[str, AudioSpec]]
         return {"music": MUSIC_MODELS}
     if want == "sfx":
         return {"sfx": SFX_MODELS}
+    if want == "video_sfx":
+        return {"video_sfx": VIDEO_SFX_MODELS}
     return {
         "music": MUSIC_MODELS,
         "sfx": SFX_MODELS,
+        "video_sfx": VIDEO_SFX_MODELS,
         "voiceover": VOICEOVER_MODELS,
     }
 
@@ -117,6 +126,7 @@ def duration_tokens(spec: AudioSpec) -> tuple[list[str], str]:
     hi = float(spec.duration_max_s or 0)
     default = float(spec.duration_default_s or lo or 5)
     ladder = (
+        0.1,
         0.5,
         1,
         2,
@@ -169,7 +179,12 @@ def _url_from_fileish(item: Any) -> str | None:
 def extract_audio_url(result: dict[str, Any]) -> str | None:
     if not isinstance(result, dict):
         return None
-    audio = result.get("audio") or result.get("audio_url") or result.get("output")
+    audio = (
+        result.get("audio")
+        or result.get("audio_file")
+        or result.get("audio_url")
+        or result.get("output")
+    )
     if isinstance(audio, list) and audio:
         for item in audio:
             u = _url_from_fileish(item)
@@ -207,12 +222,81 @@ def extract_audio_url(result: dict[str, Any]) -> str | None:
     return None
 
 
+_VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
+_AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".opus"}
+
+
+def extract_video_url(result: dict[str, Any]) -> str | None:
+    """Muxed video URL when a model returns picture+audio and no separate track."""
+    if not isinstance(result, dict):
+        return None
+    video = result.get("video") or result.get("video_url")
+    if isinstance(video, list) and video:
+        for item in video:
+            u = _url_from_fileish(item)
+            if u:
+                return u
+    u = _url_from_fileish(video)
+    if u:
+        return u
+    for key in ("videos", "outputs", "files"):
+        items = result.get(key)
+        if isinstance(items, list) and items:
+            for item in items:
+                u2 = _url_from_fileish(item)
+                if u2 and any(u2.lower().endswith(ext) for ext in _VIDEO_EXTS):
+                    return u2
+    url = result.get("url")
+    if isinstance(url, str) and url.strip():
+        lower = url.lower()
+        if any(lower.endswith(ext) for ext in _VIDEO_EXTS):
+            return url.strip()
+    return None
+
+
 def _extension_from_url(url: str, default: str = ".mp3") -> str:
     path = urlparse(url).path
     suffix = Path(path).suffix.lower()
-    if suffix in {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".opus"}:
+    if suffix in _AUDIO_EXTS or suffix in set(_VIDEO_EXTS):
         return suffix
     return default
+
+
+def _extract_audio_track(video_path: Path, dest: Path) -> bool:
+    """Pull a WAV stem out of a muxed clip so Resolve can layer it on A1."""
+    from app.video_prep import _find_ffmpeg
+
+    exe = _find_ffmpeg()
+    if not exe:
+        try:
+            import imageio_ffmpeg
+
+            exe = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            exe = None
+    if not exe:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(
+            [
+                exe,
+                "-y",
+                "-i",
+                str(video_path),
+                "-vn",
+                "-acodec",
+                "pcm_s16le",
+                str(dest),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0 and dest.is_file() and dest.stat().st_size > 0
 
 
 def _run_audio(
@@ -268,7 +352,8 @@ def _run_audio(
     metrics = format_render_metrics(render_s, cost_usd, cost_is_estimate=is_est)
     cost_lbl = format_cost_label(cost_usd, estimate=is_est)
     out_url = extract_audio_url(result)
-    if not out_url:
+    video_url = None if out_url else extract_video_url(result)
+    if not out_url and not video_url:
         return AudioResult(
             ok=False,
             status=f"{spec.label}: fal returned no audio.",
@@ -288,21 +373,48 @@ def _run_audio(
         stamp=stamp,
         fallback=make_output_stem(prompt_for_name, spec.key, stamp=stamp, kind=kind),
     )
-    dest = unique_path(media_dir, stem, _extension_from_url(out_url))
-    try:
-        download_url(out_url, dest, on_progress=progress)
-    except FalClientError as exc:
-        return AudioResult(
-            ok=False,
-            status=str(exc),
-            metrics_line=metrics,
-            cost_label=cost_lbl,
-            render_seconds=render_s,
-            model=spec.label,
-            model_key=spec.key,
-            endpoint=spec.endpoint,
-            job_kind=kind,
-        )
+    notes = [spec.notes] if spec.notes else []
+    if out_url:
+        dest = unique_path(media_dir, stem, _extension_from_url(out_url))
+        try:
+            download_url(out_url, dest, on_progress=progress)
+        except FalClientError as exc:
+            return AudioResult(
+                ok=False,
+                status=str(exc),
+                metrics_line=metrics,
+                cost_label=cost_lbl,
+                render_seconds=render_s,
+                model=spec.label,
+                model_key=spec.key,
+                endpoint=spec.endpoint,
+                job_kind=kind,
+            )
+    else:
+        video_dest = unique_path(media_dir, stem, _extension_from_url(video_url or "", ".mp4"))
+        try:
+            download_url(video_url or "", video_dest, on_progress=progress)
+        except FalClientError as exc:
+            return AudioResult(
+                ok=False,
+                status=str(exc),
+                metrics_line=metrics,
+                cost_label=cost_lbl,
+                render_seconds=render_s,
+                model=spec.label,
+                model_key=spec.key,
+                endpoint=spec.endpoint,
+                job_kind=kind,
+            )
+        audio_dest = unique_path(media_dir, stem, ".wav")
+        if _extract_audio_track(video_dest, audio_dest):
+            dest = audio_dest
+            notes.append("Extracted the audio track from the muxed video for Resolve.")
+        else:
+            dest = video_dest
+            notes.append(
+                "This model returned muxed video. ffmpeg was not available to extract a separate audio track."
+            )
     resolved = str(dest.resolve())
     return AudioResult(
         ok=True,
@@ -310,7 +422,7 @@ def _run_audio(
         status=f"{spec.label} OK. Saved {Path(resolved).name}. {metrics}.",
         metrics_line=metrics,
         cost_label=cost_lbl,
-        notes=[spec.notes] if spec.notes else [],
+        notes=notes,
         render_seconds=render_s,
         model=spec.label,
         model_key=spec.key,
@@ -337,6 +449,68 @@ def _music_image_url(spec: AudioSpec, extra: dict[str, Any]) -> str | None:
     return upload_file(file)
 
 
+def _optional_seed(raw: Any) -> int | None:
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _source_video_url(extra: dict[str, Any]) -> str | AudioResult:
+    direct = str(extra.get("video_url") or "").strip()
+    if direct.startswith("http://") or direct.startswith("https://"):
+        return direct
+    path = str(
+        extra.get("video_path") or extra.get("source_video") or direct or ""
+    ).strip()
+    if not path:
+        return AudioResult(ok=False, status="Attach a source clip for Video SFX.")
+    file = Path(path)
+    if not file.is_file():
+        return AudioResult(ok=False, status=f"Source clip not found: {path}")
+    from app.fal.client import upload_file
+
+    try:
+        return upload_file(file)
+    except FalClientError as exc:
+        return AudioResult(ok=False, status=str(exc))
+    except Exception as exc:
+        return AudioResult(ok=False, status=friendly_error(exc, context="Video SFX upload"))
+
+
+def _generate_video_sfx(
+    *,
+    spec: AudioSpec,
+    prompt: str,
+    duration_s: float | None,
+    extra: dict[str, Any],
+    output_dir: str | Path,
+) -> AudioResult:
+    uploaded = _source_video_url(extra)
+    if isinstance(uploaded, AudioResult):
+        return uploaded
+    args = build_video_sfx_args(
+        spec,
+        uploaded,
+        prompt=prompt,
+        duration_s=duration_s if spec.supports_duration else None,
+        seed=_optional_seed(extra.get("seed")),
+        negative_prompt=str(extra.get("negative_prompt") or ""),
+    )
+    use_dur = duration_s if duration_s and duration_s > 0 else spec.duration_default_s
+    est = estimate_audio_cost(spec, duration_s=use_dur)
+    return _run_audio(
+        spec=spec,
+        arguments=args,
+        output_dir=output_dir,
+        prompt_for_name=prompt or spec.key,
+        kind="video_sfx",
+        est_cost=est,
+    )
+
+
 def generate_audio(
     *,
     modality: str,
@@ -357,9 +531,13 @@ def generate_audio(
     dur = parse_duration_s(duration)
     if dur is None:
         dur = spec.duration_default_s
-    kind = spec.category if spec.category in ("music", "sfx", "voiceover") else "audio"
+    kind = (
+        spec.category
+        if spec.category in ("music", "sfx", "voiceover", "video_sfx")
+        else "audio"
+    )
 
-    if not text:
+    if spec.category != "video_sfx" and not text:
         return AudioResult(ok=False, status="Enter a prompt.")
 
     if spec.category == "music":
@@ -401,7 +579,14 @@ def generate_audio(
         )
 
     if spec.category == "sfx":
-        args = build_sfx_args(spec, text, duration_s=dur)
+        seed = _optional_seed(extra.get("seed"))
+        args = build_sfx_args(
+            spec,
+            text,
+            duration_s=dur,
+            seed=seed,
+            negative_prompt=str(extra.get("negative_prompt") or ""),
+        )
         est = estimate_audio_cost(spec, duration_s=dur)
         return _run_audio(
             spec=spec,
@@ -410,6 +595,15 @@ def generate_audio(
             prompt_for_name=text,
             kind="sfx",
             est_cost=est,
+        )
+
+    if spec.category == "video_sfx":
+        return _generate_video_sfx(
+            spec=spec,
+            prompt=text,
+            duration_s=dur,
+            extra=extra,
+            output_dir=output_dir,
         )
 
     if spec.category == "voiceover":
@@ -447,4 +641,6 @@ def estimate_audio_label(
         return format_audio_cost(spec, duration_s=None, text=prompt)
     if dur is None:
         dur = spec.duration_default_s if spec.supports_duration else spec.fixed_duration_s
+        if dur is None and spec.cost_per_second is not None:
+            dur = spec.duration_default_s or 10.0
     return format_audio_cost(spec, duration_s=dur, text=prompt)

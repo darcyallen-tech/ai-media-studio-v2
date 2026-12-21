@@ -46,7 +46,7 @@ function nanoExtra(endpoint, fields) {
   return null;
 }
 
-function sourceFor(task, sources) {
+function sourceFor(task, sources, audioKind) {
   const bag = sources || {};
   const rows = [bag.used, bag.frame, bag.clip].filter(Boolean);
   const images = rows.filter((row) => row.kind === "image" || row.kind === "svg");
@@ -55,13 +55,17 @@ function sourceFor(task, sources) {
   if (task === "video") return images[0] || null;
   if (task === "extend") return videos[0] || null;
   if (task === "upscale") return images[0] || videos[0] || null;
+  if (task === "audio" && audioKind === "video_sfx") return videos[0] || null;
   return null;
 }
 
-function missingSource(task, source) {
+function missingSource(task, source, audioKind) {
   if (task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
   if (task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
   if (task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
+  if (task === "audio" && audioKind === "video_sfx" && !source) {
+    return "Pull a clip first. Video SFX needs a video.";
+  }
   return "";
 }
 
@@ -101,6 +105,9 @@ function buildRequest(task, model, settings, source) {
   if (task === "edit" && source) slots.start_still = source.path;
   if (task === "video" && source) slots.start_still = source.path;
   if (task === "extend" && source) slots.source_video = source.path;
+  if (task === "audio" && input.audioKind === "video_sfx" && source) {
+    slots.source_video = source.path;
+  }
   if (input.maskPath) slots.mask = input.maskPath;
   const extra = nanoExtra(chosen.endpoint, input.nano) || {};
   const variations = Number(input.variations) || 1;

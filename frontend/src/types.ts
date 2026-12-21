@@ -801,7 +801,7 @@ export function inputPlan(
       maskOptional: mask,
     };
   }
-  if (modality === "v2v" || modality === "extend") {
+  if (modality === "v2v" || modality === "extend" || modality === "video_sfx") {
     const recast = (model?.endpoint || "")
       .toLowerCase()
       .includes("minimax/h3-max/recast");

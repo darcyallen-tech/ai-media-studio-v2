@@ -46,7 +46,7 @@ You do not need Node.js for these steps.
 - A green dot for **Resolve**, with the version and the project name.
 - **Session** and a dollar amount, which is what this studio process has spent since it started.
 - Source thumbnails after a pull, with a timecode on the still.
-- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab.
+- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. Audio **Kind** is Music, SFX, Video SFX, or Voice. Video SFX uses the pulled clip as the source.
 - A model list and a cost, from the same catalog the full app uses.
 - **Generate**, which turns into a progress bar. Click it again to stop waiting.
 - Results. **Session** shows files made since this studio was started, newest first. The one that just finished is selected, so **To Media Pool** sends that file. **Library** shows older files too. Pictures and video show a thumbnail. Audio shows a short name, not the long file name. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.

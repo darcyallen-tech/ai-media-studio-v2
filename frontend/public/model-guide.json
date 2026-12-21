@@ -2397,16 +2397,16 @@
       "blurb": "Whooshes, rooms, hits. Keep it short.",
       "models": [
         {
-          "id": "audio:elevenlabs sfx v2",
-          "label": "ElevenLabs SFX V2",
+          "id": "audio:elevenlabs sfx v3",
+          "label": "ElevenLabs Sound Effects V3",
           "modalities": [
             "sfx"
           ],
           "tagline": "Best default SFX",
           "strengths": [
-            "Text\u2192SFX 0.5\u201322s.",
+            "Text to SFX 0.5-30s.",
             "Optional seamless loop.",
-            "V2 SFX default."
+            "$0.002/s."
           ],
           "weaknesses": [
             "Not music."
@@ -2417,19 +2417,174 @@
         },
         {
           "id": "audio:sonilo text sfx",
-          "label": "Sonilo SFX",
+          "label": "Sonilo Text-to-SFX",
           "modalities": [
             "sfx"
           ],
           "tagline": "Best licensed SFX",
           "strengths": [
-            "Commercial-use claim + duration control."
+            "Commercial-use claim + duration 0.5-180s.",
+            "$0.0018/s."
           ],
           "weaknesses": [
             "Smaller voice than ElevenLabs."
           ],
           "use_cases": [
             "Licensed SFX beds"
+          ]
+        },
+        {
+          "id": "audio:mirelo sfx 2.0 text",
+          "label": "Mirelo SFX 2.0 (Text-to-Audio)",
+          "modalities": [
+            "sfx"
+          ],
+          "tagline": "Long SFX and ambience, up to 600s",
+          "strengths": [
+            "Duration 0.1-600s.",
+            "Always requests one sample so Fal does not double-bill."
+          ],
+          "weaknesses": [
+            "$0.015/s, more than ElevenLabs or Sonilo."
+          ],
+          "use_cases": [
+            "Long room tone",
+            "Designed one-shots"
+          ]
+        },
+        {
+          "id": "audio:stable audio 3 sfx",
+          "label": "Stable Audio 3 Small SFX",
+          "modalities": [
+            "sfx"
+          ],
+          "tagline": "Flat-price designed SFX",
+          "strengths": [
+            "Duration 1-120s.",
+            "$0.0206 per audio."
+          ],
+          "weaknesses": [
+            "Not a music model."
+          ],
+          "use_cases": [
+            "Cinematic hits",
+            "Short designed scenes"
+          ]
+        },
+        {
+          "id": "audio:cassetteai sfx",
+          "label": "CassetteAI Sound Effects",
+          "modalities": [
+            "sfx"
+          ],
+          "tagline": "Fast cheap one-shots",
+          "strengths": [
+            "1-30s integer duration.",
+            "$0.01 per generation. WAV out."
+          ],
+          "weaknesses": [
+            "Shorter than Sonilo or Mirelo."
+          ],
+          "use_cases": [
+            "Quick foley",
+            "UI and hit sounds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "video_sfx",
+      "label": "Video SFX",
+      "blurb": "Sync sound to a clip. Attach a source video.",
+      "models": [
+        {
+          "id": "audio:mirelo sfx 2.0",
+          "label": "Mirelo SFX 2.0 (audio track · Resolve A1)",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Best separate A1 track",
+          "strengths": [
+            "Returns an audio file, not muxed video.",
+            "Always requests one sample."
+          ],
+          "weaknesses": [
+            "$0.015/s per sample."
+          ],
+          "use_cases": [
+            "Foley under a locked picture cut"
+          ]
+        },
+        {
+          "id": "audio:sonilo video sfx",
+          "label": "Sonilo Video-to-SFX (audio track)",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Licensed video to SFX track",
+          "strengths": [
+            "Returns audio.url.",
+            "$0.009/s."
+          ],
+          "weaknesses": [
+            "Prompt is optional."
+          ],
+          "use_cases": [
+            "Commercial-use synced SFX"
+          ]
+        },
+        {
+          "id": "audio:kling video to audio",
+          "label": "Kling Video-to-Audio (audio + muxed)",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Short clips, audio plus muxed video",
+          "strengths": [
+            "$0.035 per video.",
+            "Returns a separate audio track."
+          ],
+          "weaknesses": [
+            "Typically 3-20s, 100 MB, prompt max 200 chars."
+          ],
+          "use_cases": [
+            "Short walkthrough foley"
+          ]
+        },
+        {
+          "id": "audio:mmaudio v2",
+          "label": "MMAudio V2 (muxed video)",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Cheap synced audio, muxed out",
+          "strengths": [
+            "$0.001/s.",
+            "The app extracts a WAV when ffmpeg is available."
+          ],
+          "weaknesses": [
+            "Fal returns video only."
+          ],
+          "use_cases": [
+            "Quick sync pass"
+          ]
+        },
+        {
+          "id": "audio:sonilo video sfx mix",
+          "label": "Sonilo Video+SFX Mix (muxed video)",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Muxed mix, still prefers the audio stem",
+          "strengths": [
+            "Returns audio plus muxed video.",
+            "$0.009/s."
+          ],
+          "weaknesses": [
+            "Muxed video is secondary to the audio track."
+          ],
+          "use_cases": [
+            "Preview mix plus A1 stem"
           ]
         }
       ]
@@ -4279,16 +4434,16 @@
       ]
     },
     {
-      "id": "audio:elevenlabs sfx v2",
-      "label": "ElevenLabs SFX V2",
+      "id": "audio:elevenlabs sfx v3",
+      "label": "ElevenLabs Sound Effects V3",
       "modalities": [
         "sfx"
       ],
       "tagline": "Best default SFX",
       "strengths": [
-        "Text\u2192SFX 0.5\u201322s.",
+        "Text to SFX 0.5-30s.",
         "Optional seamless loop.",
-        "V2 SFX default."
+        "$0.002/s."
       ],
       "weaknesses": [
         "Not music."
@@ -4299,19 +4454,87 @@
     },
     {
       "id": "audio:sonilo text sfx",
-      "label": "Sonilo SFX",
+      "label": "Sonilo Text-to-SFX",
       "modalities": [
         "sfx"
       ],
       "tagline": "Best licensed SFX",
       "strengths": [
-        "Commercial-use claim + duration control."
+        "Commercial-use claim + duration 0.5-180s."
       ],
       "weaknesses": [
         "Smaller voice than ElevenLabs."
       ],
       "use_cases": [
         "Licensed SFX beds"
+      ]
+    },
+    {
+      "id": "audio:mirelo sfx 2.0 text",
+      "label": "Mirelo SFX 2.0 (Text-to-Audio)",
+      "modalities": [
+        "sfx"
+      ],
+      "tagline": "Long SFX and ambience, up to 600s",
+      "strengths": [
+        "Always requests one sample."
+      ],
+      "weaknesses": [
+        "$0.015/s."
+      ],
+      "use_cases": [
+        "Long room tone"
+      ]
+    },
+    {
+      "id": "audio:stable audio 3 sfx",
+      "label": "Stable Audio 3 Small SFX",
+      "modalities": [
+        "sfx"
+      ],
+      "tagline": "Flat-price designed SFX",
+      "strengths": [
+        "$0.0206 per audio."
+      ],
+      "weaknesses": [
+        "Not a music model."
+      ],
+      "use_cases": [
+        "Cinematic hits"
+      ]
+    },
+    {
+      "id": "audio:cassetteai sfx",
+      "label": "CassetteAI Sound Effects",
+      "modalities": [
+        "sfx"
+      ],
+      "tagline": "Fast cheap one-shots",
+      "strengths": [
+        "$0.01 per generation."
+      ],
+      "weaknesses": [
+        "1-30s only."
+      ],
+      "use_cases": [
+        "Quick foley"
+      ]
+    },
+    {
+      "id": "audio:mirelo sfx 2.0",
+      "label": "Mirelo SFX 2.0 (audio track · Resolve A1)",
+      "modalities": [
+        "video_sfx"
+      ],
+      "tagline": "Best separate A1 track",
+      "strengths": [
+        "Always requests one sample."
+      ],
+      "weaknesses": [
+        "$0.015/s per sample."
+      ],
+      "use_cases": [
+        "Foley under picture"
       ]
     },
     {

@@ -93,6 +93,7 @@ const MODALITIES: Record<Mode, { id: string; label: string; title?: string }[]> 
   audio: [
     { id: "music", label: "Music" },
     { id: "sfx", label: "SFX" },
+    { id: "video_sfx", label: "Video SFX", title: "Video to sound effects" },
     { id: "voice", label: "Voice" },
   ],
 };
@@ -224,6 +225,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
   const voices = selectedModel?.voices ?? [];
   const promptRequired =
     modality !== "i2v" &&
+    modality !== "video_sfx" &&
     !/upsample|remove-background|layer-decomposition|dense-perception|\/relight|\/upscale|\/hdr|alpha-gen|\/compositing|\/reframe|pixelcut\/expand|lipsync|bit-depth/.test(
       selectedModel?.endpoint || "",
     );
@@ -1315,6 +1317,21 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
           <p className="hint">{selectedModel.notes}</p>
         ) : null}
 
+        {modality === "video_sfx" && plan.source ? (
+          <div className="source-row">
+            <button type="button" className="ghost nodrag" onClick={data.onAddSource}>
+              {data.source ? "Source attached" : "Add Source"}
+            </button>
+            {data.source ? (
+              <span className="hint" title={data.source.path}>
+                {data.source.name}
+              </span>
+            ) : (
+              <span className="hint warn">Needs a Source clip</span>
+            )}
+          </div>
+        ) : null}
+
         {isFrame && typeof FrameEdit !== "function" ? (
           <p className="hint warn" role="alert">
             Frame layout failed to load. Refresh the page or click Image.
@@ -1494,7 +1511,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
         <textarea
           id="prompt"
           className="prompt nodrag nowheel"
-          rows={5}
+          rows={modality === "video_sfx" ? 3 : 5}
           placeholder={
             isFrame
               ? "What to change on the pinned frames…"
@@ -1502,8 +1519,10 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
               ? "Script to speak…"
               : isAudio && modality === "sfx"
                 ? "Describe the sound…"
-                : isAudio
-                  ? "Style, mood, instruments…"
+                : isAudio && modality === "video_sfx"
+                  ? "Optional: steer the synced sound…"
+                  : isAudio
+                    ? "Style, mood, instruments…"
                   : (selectedModel?.endpoint || "").includes("fibo-edit-1.5")
                     ? "Edit instruction. <image_1> is the source; <image_2>… are refs."
                     : "Describe the still, clip, or track…"
@@ -1786,7 +1805,7 @@ function PromptNodeInner({ data }: NodeProps<PromptFlowNode>) {
               </span>
             ) : null}
           </div>
-        ) : !isLocked && !isFrame && plan.source ? (
+        ) : !isLocked && !isFrame && plan.source && modality !== "video_sfx" ? (
           <div className="source-row">
             <button type="button" className="ghost nodrag" onClick={data.onAddSource}>
               {data.source ? "Source attached" : "Add Source"}

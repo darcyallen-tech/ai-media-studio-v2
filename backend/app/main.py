@@ -1040,6 +1040,11 @@ def generate_endpoint(body: CreateStateIn) -> dict[str, Any]:
             still = str(body.slots.ref_images[0] or "").strip()
         if still:
             extra["image_path"] = still
+        source_video = (body.slots.source_video or "").strip()
+        if source_video:
+            extra["video_path"] = source_video
+        if body.params.negative_prompt:
+            extra["negative_prompt"] = body.params.negative_prompt
         audio = generate_audio(
             modality=body.modality,
             model_id=body.model_id,
