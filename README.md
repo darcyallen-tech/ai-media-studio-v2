@@ -2,7 +2,7 @@
 
 A free desktop app for stills, video, audio, and a clip Frame Editor. You work on a node canvas, pick a model, and generate. You bring your own API keys (fal for image, video, audio, and Frame Editor; optional xAI for prompt enhance). You pay those providers for usage. This app does not sell credits.
 
-Version **2.0.0-rc7**.
+Version **2.0.0-rc8**.
 
 **Windows** has a Release zip with an `.exe`. **macOS and Linux** run from source (no packaged binary yet).
 
@@ -16,9 +16,9 @@ Image catalog includes **Meta Muse Image** (T2I + Edit, ~$0.01) and **Bria Fibo 
 
 ## Windows (Release zip)
 
-Current package: **`AIMediaStudioV2-2.0.0-rc7-windows.zip`** (GitHub Releases). Music is cloud-only (ElevenLabs, Lyria, MiniMax, Sonilo, Stable Audio). Frame Editor runs on fal. Character Builder is cloud-only.
+Current package: **`AIMediaStudioV2-2.0.0-rc8-windows.zip`** (GitHub Releases). Music is cloud-only (ElevenLabs, Lyria, MiniMax, Sonilo, Stable Audio). Frame Editor runs on fal. Character Builder is cloud-only.
 
-1. Download the **2.0.0-rc7** Windows zip for this repo (GitHub Releases). Unzip it.
+1. Download the **2.0.0-rc8** Windows zip for this repo (GitHub Releases). Unzip it.
 2. Run `AIMediaStudioV2.exe` or `AMS_V2.bat`. Keep the `_internal` folder next to the exe.
 3. Open **Settings**, paste your keys, **Save keys**.
 4. Optional: install the DaVinci Resolve panel from the unzipped `resolve_panel` folder. Quit Resolve, then run `install.ps1` in that folder. Details are in [docs/resolve_panel.md](docs/resolve_panel.md).

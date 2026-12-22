@@ -1,7 +1,7 @@
 "use strict";
 
 (function (root) {
-  const PANEL_VERSION = "2.0.0-rc7";
+  const PANEL_VERSION = "2.0.0-rc8";
 
   function cleanVersion(value) {
     return String(value || "").trim();

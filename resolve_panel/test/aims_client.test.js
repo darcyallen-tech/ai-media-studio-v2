@@ -42,9 +42,9 @@ test("manifest, package, and panel use the same plugin id", () => {
   assert.match(xml, /<Id>com\.aims\.studio\.panel<\/Id>/);
   assert.match(xml, /<Name>AI Media Studio<\/Name>/);
   assert.match(xml, /<FilePath>main\.js<\/FilePath>/);
-  assert.match(xml, /<Version>2\.0\.0-rc7<\/Version>/);
+  assert.match(xml, /<Version>2\.0\.0-rc8<\/Version>/);
   assert.equal(pkg.name, "com.aims.studio.panel");
-  assert.equal(pkg.version, "2.0.0-rc7");
+  assert.equal(pkg.version, "2.0.0-rc8");
   assert.equal(pkg.main, "main.js");
   assert.match(main, /com\.aims\.studio\.panel/);
   assert.match(install, /com\.aims\.studio\.panel/);
