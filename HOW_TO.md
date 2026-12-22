@@ -10,7 +10,7 @@ Keys never belong in this file. Paste them only in Settings.
 
 ## 1. Unzip and run
 
-1. Unzip the folder so you can see `AIMediaStudioV2.exe`, `_internal\`, and `AMS_V2.bat`.
+1. Unzip the folder so you can see `AIMediaStudioV2.exe`, `_internal\`, `AMS_V2.bat`, and `resolve_panel\`.
 2. Double-click **AIMediaStudioV2.exe** (or **AMS_V2.bat**). Keep `_internal` next to the exe.
 3. A window titled **AI Media Studio V2** should open in a few seconds.
 
@@ -141,6 +141,8 @@ Reuse the same kitchen still for I2I, then I2V, without hunting the folder.
 ## 9. Optional: DaVinci Resolve
 
 Not required.
+
+**In-Resolve panel.** The Windows zip includes `resolve_panel`. Quit Resolve, open PowerShell in that folder, and run `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Then start Resolve Studio and choose **Workspace > Workflow Integrations > AI Media Studio**. If the panel says its version does not match the studio, close Resolve and run `install.ps1` again from the new zip. Full steps: [docs/resolve_panel.md](docs/resolve_panel.md).
 
 **Receive (From Resolve)**
 

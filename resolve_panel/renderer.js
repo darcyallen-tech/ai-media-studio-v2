@@ -28,7 +28,12 @@ const ui = {
   audioKind: "music",
   maskOn: false,
   estimateTimer: null,
+  panelVersion: (window.aimsVersion && window.aimsVersion.PANEL_VERSION) || "",
 };
+
+const audioPlayer = window.aimsAudioPlayer
+  ? window.aimsAudioPlayer.createPlayer()
+  : null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,6 +62,27 @@ function paintSources() {
   paintCard($("clip-card"), ui.clip, "Clip");
 }
 
+function audioKindApi() {
+  return window.aimsAudioKinds;
+}
+
+function currentAudioKind() {
+  const api = audioKindApi();
+  return api ? api.normalizeKind(ui.audioKind) : ui.audioKind || "music";
+}
+
+function paintVersion(status) {
+  const versionApi = window.aimsVersion;
+  const panelVersion = (status && status.panel_version) || ui.panelVersion || (versionApi && versionApi.PANEL_VERSION) || "";
+  ui.panelVersion = panelVersion;
+  $("panel-version").textContent = panelVersion ? `Panel ${panelVersion}` : "";
+  const notice = $("version-notice");
+  const backendVersion = status && status.aims && status.aims.ok ? status.aims.version : "";
+  const text = versionApi ? versionApi.mismatchNotice(panelVersion, backendVersion) : "";
+  notice.hidden = !text;
+  notice.textContent = text;
+}
+
 function paintStatus(status) {
   const aims = status.aims || {};
   const resolve = status.resolve || {};
@@ -76,6 +102,7 @@ function paintStatus(status) {
   applyLayout(status.layout || "horizontal", status.showCard);
   $("pull-clip").disabled = !ui.connected || ui.generating;
   $("pull-frame").disabled = !ui.connected || ui.generating;
+  paintVersion(status);
   if (aims.warning) setLog(aims.warning);
 }
 
@@ -115,7 +142,7 @@ function paintModelFields() {
   const variations = task === "image" || task === "edit" ? ["1", "2", "4"] : [];
   fillSelect($("variations"), variations, $("variations").value || "1");
   $("audio-field").hidden = !(model && model.supports_audio) || task !== "video";
-  $("audio-kind-field").hidden = task !== "audio";
+  paintAudioKindPills();
   $("duration-field").hidden = !(task === "video" || task === "extend" || task === "audio");
   $("aspect-field").hidden = !(task === "image" || task === "edit" || task === "video");
   const card = nanoCard(model);
@@ -126,6 +153,35 @@ function paintModelFields() {
   $("perception-target").hidden = card !== "perception" || $("perception").value !== "instance_segmentation";
   $("mask-toggle").hidden = task !== "edit";
   if (model) $("cost").textContent = ui.cost || "";
+}
+
+function paintAudioKindPills() {
+  const bar = $("audio-kind-pills");
+  const api = audioKindApi();
+  const kinds = (api && api.AUDIO_KINDS) || [];
+  bar.hidden = ui.task !== "audio";
+  bar.innerHTML = "";
+  if (ui.task !== "audio") return;
+  kinds.forEach((kind) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", kind.id === currentAudioKind() ? "true" : "false");
+    button.textContent = kind.label;
+    if (kind.title) button.title = kind.title;
+    button.className = kind.id === currentAudioKind() ? "on" : "";
+    button.addEventListener("click", async () => {
+      if (currentAudioKind() === kind.id) return;
+      ui.audioKind = kind.id;
+      paintAudioKindPills();
+      paintModelFields();
+      await loadModels();
+      if (kind.id === "video_sfx" && !currentSource()) {
+        setLog("Pull a clip first. Video SFX needs a video.");
+      }
+    });
+    bar.appendChild(button);
+  });
 }
 
 function paintModels() {
@@ -183,6 +239,106 @@ function showResults(selectPath) {
   paintResults();
 }
 
+function audioPathKey(item) {
+  const api = resultsApi();
+  return api ? api.pathKey(item && item.path) : String((item && item.path) || "");
+}
+
+function paintAudioCard(card, item) {
+  const playerApi = window.aimsAudioPlayer;
+  const wrap = document.createElement("div");
+  wrap.className = "audio-player";
+  const play = document.createElement("button");
+  play.type = "button";
+  play.className = "audio-play";
+  play.title = "Play";
+  play.textContent = "▶";
+  const seek = document.createElement("input");
+  seek.type = "range";
+  seek.className = "audio-seek";
+  seek.min = "0";
+  seek.max = "1000";
+  seek.value = "0";
+  seek.setAttribute("aria-label", "Playback position");
+  const time = document.createElement("span");
+  time.className = "audio-time";
+  time.textContent = "0:00/0:00";
+  wrap.appendChild(play);
+  wrap.appendChild(seek);
+  wrap.appendChild(time);
+  card.appendChild(wrap);
+
+  const key = audioPathKey(item);
+  wrap.dataset.path = key;
+  play.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    ui.selected = item;
+    $("result-name").textContent = displayName(item);
+    const url = playerApi ? playerApi.playableUrl(item, ui.base) : "";
+    if (!audioPlayer || !url) {
+      setLog("Couldn't play that audio. Start AI Media Studio, then try again.");
+      paintResults();
+      return;
+    }
+    audioPlayer.toggle(key, url);
+    paintSelection();
+    syncAudioPlayers();
+  });
+  seek.addEventListener("pointerdown", (event) => event.stopPropagation());
+  seek.addEventListener("click", (event) => event.stopPropagation());
+  seek.addEventListener("input", (event) => {
+    event.stopPropagation();
+    if (!audioPlayer) return;
+    const state = audioPlayer.state();
+    if (state.path !== key) return;
+    audioPlayer.seek(Number(seek.value) / 1000);
+  });
+}
+
+function syncAudioPlayers() {
+  const playerApi = window.aimsAudioPlayer;
+  const state = audioPlayer ? audioPlayer.state() : { path: "", playing: false, current: 0, duration: 0 };
+  document.querySelectorAll(".audio-player").forEach((wrap) => {
+    const active = wrap.dataset.path === state.path;
+    const play = wrap.querySelector(".audio-play");
+    const seek = wrap.querySelector(".audio-seek");
+    const time = wrap.querySelector(".audio-time");
+    const playing = active && state.playing;
+    if (play) {
+      play.classList.toggle("on", playing);
+      play.textContent = playing ? "❚❚" : "▶";
+      play.title = playing ? "Pause" : "Play";
+    }
+    const current = active ? state.current : 0;
+    const duration = active ? state.duration : 0;
+    if (seek && document.activeElement !== seek) {
+      seek.value = duration > 0 ? String(Math.round((current / duration) * 1000)) : "0";
+    }
+    if (time && playerApi) {
+      time.textContent = `${playerApi.formatTime(current)}/${playerApi.formatTime(duration)}`;
+    }
+  });
+}
+
+function paintSelection() {
+  const api = resultsApi();
+  document.querySelectorAll("#result-grid .card").forEach((card) => {
+    const selected = ui.selected && api && api.pathKey(ui.selected.path) === card.dataset.path;
+    card.classList.toggle("selected", !!selected);
+  });
+  $("result-name").textContent = ui.selected ? displayName(ui.selected) : "Select a result";
+  const locked = !ui.selected;
+  ["to-pool", "to-timeline", "use-source", "open-app"].forEach((id) => {
+    $(id).disabled = locked;
+  });
+}
+
+function selectResult(item) {
+  ui.selected = item;
+  paintSelection();
+}
+
 function paintResults() {
   const grid = $("result-grid");
   grid.innerHTML = "";
@@ -191,41 +347,49 @@ function paintResults() {
   $("scope-session").classList.toggle("on", ui.scope !== "library");
   $("scope-library").classList.toggle("on", ui.scope === "library");
   const api = resultsApi();
+  if (audioPlayer) audioPlayer.stopIfMissing(ui.results.map((item) => audioPathKey(item)));
   ui.results.forEach((item) => {
-    const button = document.createElement("button");
-    button.type = "button";
     const selected = ui.selected && api && api.pathKey(ui.selected.path) === api.pathKey(item.path);
     const audio = item.kind === "audio";
     const src = thumbSrc(item);
-    button.className = "card" + (selected ? " selected" : "") + (audio ? " audio" : "") + (!src && item.kind === "video" ? " video-fallback" : "");
+    const card = document.createElement(audio ? "div" : "button");
+    if (!audio) card.type = "button";
+    else {
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+    }
+    card.dataset.path = api ? api.pathKey(item.path) : String(item.path || "");
+    card.className = "card" + (selected ? " selected" : "") + (audio ? " audio" : "") + (!src && item.kind === "video" ? " video-fallback" : "");
     if (src && !audio) {
       const img = document.createElement("img");
       img.className = "thumb";
       img.alt = "";
       img.src = src;
-      button.appendChild(img);
+      card.appendChild(img);
     } else {
       const mark = document.createElement("span");
       mark.className = "mark-icon";
-      mark.textContent = audio ? "SFX" : item.kind === "video" ? "VIDEO" : (item.kind || "FILE").toUpperCase();
-      button.appendChild(mark);
+      mark.textContent = audio ? "AUDIO" : item.kind === "video" ? "VIDEO" : (item.kind || "FILE").toUpperCase();
+      card.appendChild(mark);
     }
+    if (audio) paintAudioCard(card, item);
     const label = document.createElement("span");
     label.className = "card-label";
     label.textContent = displayName(item);
-    button.appendChild(label);
-    button.addEventListener("click", () => {
-      ui.selected = item;
-      $("result-name").textContent = displayName(item);
-      paintResults();
-    });
-    grid.appendChild(button);
+    card.appendChild(label);
+    card.addEventListener("click", () => selectResult(item));
+    if (audio) {
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectResult(item);
+        }
+      });
+    }
+    grid.appendChild(card);
   });
-  $("result-name").textContent = ui.selected ? displayName(ui.selected) : "Select a result";
-  const locked = !ui.selected;
-  ["to-pool", "to-timeline", "use-source", "open-app"].forEach((id) => {
-    $(id).disabled = locked;
-  });
+  paintSelection();
+  syncAudioPlayers();
 }
 
 function paintGenerate() {
@@ -250,7 +414,7 @@ function currentSource() {
   if (ui.task === "edit" || ui.task === "video") return images[0] || null;
   if (ui.task === "extend") return videos[0] || null;
   if (ui.task === "upscale") return images[0] || videos[0] || null;
-  if (ui.task === "audio" && ($("audio-kind").value || "") === "video_sfx") {
+  if (ui.task === "audio" && currentAudioKind() === "video_sfx") {
     return videos[0] || null;
   }
   return null;
@@ -264,7 +428,7 @@ function catalogQuery() {
   if (ui.task === "edit") return { mode: "image", modality: "i2i" };
   if (ui.task === "video") return { mode: "video", modality: source ? "i2v" : "t2v" };
   if (ui.task === "extend") return { mode: "video", modality: "extend" };
-  if (ui.task === "audio") return { mode: "audio", modality: $("audio-kind").value || "music" };
+  if (ui.task === "audio") return { mode: "audio", modality: currentAudioKind() };
   return { mode: "image", modality: "t2i" };
 }
 
@@ -273,7 +437,7 @@ async function loadModels() {
   const source = currentSource();
   const pack = await window.aims.models({
     task: ui.task,
-    audioKind: $("audio-kind").value,
+    audioKind: currentAudioKind(),
     sourceKind: source && source.kind,
   });
   ui.models = (pack && pack.models) || [];
@@ -319,7 +483,7 @@ async function refreshLibrary(selectPath) {
 
 function sourceProblem() {
   const source = currentSource();
-  const audioKind = $("audio-kind").value || "music";
+  const audioKind = currentAudioKind();
   if (ui.task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
   if (ui.task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
   if (ui.task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
@@ -487,6 +651,8 @@ async function boot() {
   tabs();
   wireMask();
   wireBadgeDrag();
+  if (audioPlayer) audioPlayer.subscribe(() => syncAudioPlayers());
+  paintVersion({ panel_version: ui.panelVersion, aims: { ok: false } });
   if (!window.aims) {
     setLog("Open this panel from Resolve's Workspace menu.");
     return;
@@ -514,10 +680,9 @@ $("model").addEventListener("change", () => {
   paintModelFields();
   scheduleEstimate();
 });
-["aspect", "resolution", "duration", "variations", "audio-kind"].forEach((id) => {
+["aspect", "resolution", "duration", "variations"].forEach((id) => {
   $(id).addEventListener("change", () => {
-    if (id === "audio-kind") loadModels();
-    else scheduleEstimate();
+    scheduleEstimate();
   });
 });
 $("perception").addEventListener("change", paintModelFields);
@@ -568,7 +733,7 @@ $("generate").addEventListener("click", async () => {
       duration: $("duration").value,
       variations: Number($("variations").value) || 1,
       audioOn: $("audio-on").checked,
-      audioKind: $("audio-kind").value,
+      audioKind: currentAudioKind(),
       maskPath: await maskPath(),
       nano: {
         thinking: $("thinking").value,

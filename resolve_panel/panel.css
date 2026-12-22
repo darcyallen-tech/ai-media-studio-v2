@@ -101,6 +101,21 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
 .dot.ok { background: var(--green); }
 .dot.warn { background: var(--amber); }
 
+.panel-version {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.version-notice {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--amber);
+  background: #221c10;
+  border-bottom: 1px solid #3a3118;
+  font-size: 12px;
+}
+
 .columns {
   flex: 1;
   min-height: 0;
@@ -172,6 +187,47 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
   align-items: flex-end;
   background: #2c2c2c;
 }
+.card.audio {
+  height: 118px;
+  cursor: pointer;
+}
+.audio-player {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 24px;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  grid-template-rows: 22px 14px;
+  align-items: center;
+  gap: 2px 4px;
+}
+.audio-play {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #1a1a1a;
+  color: white;
+  font-size: 10px;
+  line-height: 20px;
+}
+.audio-play.on { border-color: var(--orange); color: var(--orange); }
+.audio-seek {
+  width: 100%;
+  min-width: 0;
+  height: 4px;
+  accent-color: var(--orange);
+}
+.audio-time {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
 .card .mark-icon {
   position: absolute;
   left: 8px;
@@ -210,6 +266,26 @@ body.layout-horizontal .request { flex: 1 1 auto; min-width: 320px; }
   border-radius: 6px;
 }
 .tabs button.on { background: var(--orange); color: white; }
+
+.kind-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kind-pills button {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.kind-pills button.on {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: white;
+}
 
 textarea, select, input[type="number"], input[type="text"], #perception-target, #layers {
   background: #111;

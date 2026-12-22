@@ -1,5 +1,11 @@
 # AI Media Studio V2 — release notes
 
+## Unreleased
+
+- **Resolve panel Audio kinds.** Music, SFX, Video SFX, and Voice are pills above Model, matching the main app.
+- **Resolve panel audio playback.** Session and Library audio results have a play/pause button, scrub bar, and elapsed / total time. Starting one result pauses any other.
+- **Windows zip includes the Resolve panel.** `packaging/build_windows.ps1` copies the plugin files plus `install.ps1` and `uninstall.ps1` into the package. The panel version matches the app (`2.0.0-rc7`) and warns when the installed plugin is out of date.
+
 ## 2.0.0-rc7 (Windows, 2026-12-21)
 
 Windows zip: `AIMediaStudioV2-2.0.0-rc7-windows.zip`. Everything since 2.0.0-rc6 is included.

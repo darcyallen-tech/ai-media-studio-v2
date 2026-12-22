@@ -21,6 +21,7 @@ Current package: **`AIMediaStudioV2-2.0.0-rc7-windows.zip`** (GitHub Releases). 
 1. Download the **2.0.0-rc7** Windows zip for this repo (GitHub Releases). Unzip it.
 2. Run `AIMediaStudioV2.exe` or `AMS_V2.bat`. Keep the `_internal` folder next to the exe.
 3. Open **Settings**, paste your keys, **Save keys**.
+4. Optional: install the DaVinci Resolve panel from the unzipped `resolve_panel` folder. Quit Resolve, then run `install.ps1` in that folder. Details are in [docs/resolve_panel.md](docs/resolve_panel.md).
 
 A window titled **AI Media Studio V2** opens (Microsoft Edge WebView2). If the window fails, install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and retry; the app can fall back to your default browser.
 
@@ -84,6 +85,7 @@ Packaged Windows app: Settings only (`%LOCALAPPDATA%\AI Media Studio V2\secrets.
       backend/          FastAPI
       frontend/         Vite + React canvas
       packaging/        Windows one-folder build
+      resolve_panel/    DaVinci Resolve Workflow Integration panel
       FEATURES.md
       HOW_TO.md
       run_server.py     production entry (SPA + API + window)

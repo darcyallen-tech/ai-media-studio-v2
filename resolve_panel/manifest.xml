@@ -3,7 +3,7 @@
   <Plugin>
     <Id>com.aims.studio.panel</Id>
     <Name>AI Media Studio</Name>
-    <Version>0.1.0</Version>
+    <Version>2.0.0-rc7</Version>
     <Description>Pull the selected clip or playhead frame into AI Media Studio, and send the latest result back.</Description>
     <FilePath>main.js</FilePath>
   </Plugin>
