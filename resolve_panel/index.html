@@ -41,8 +41,10 @@
         <span id="resolve-dot" class="dot"></span>
         <span id="resolve-label">Resolve</span>
         <span class="grow"></span>
+        <span id="panel-version" class="panel-version"></span>
         <span id="spend">Session $0.00</span>
       </div>
+      <p id="version-notice" class="version-notice" hidden></p>
 
       <div class="columns">
         <section class="col source">
@@ -64,6 +66,7 @@
 
         <section class="col request">
           <div id="tabs" class="tabs"></div>
+          <div id="audio-kind-pills" class="kind-pills" hidden role="tablist" aria-label="Audio kind"></div>
           <textarea id="prompt" rows="3" placeholder="What should this become?"></textarea>
           <div class="prompt-foot">
             <span id="prompt-count">0</span>
@@ -100,14 +103,6 @@
             <label id="resolution-field">Resolution <select id="resolution"></select></label>
             <label id="duration-field">Duration <select id="duration"></select></label>
             <label id="variations-field">Variations <select id="variations"></select></label>
-            <label id="audio-kind-field">Kind
-              <select id="audio-kind">
-                <option value="music">Music</option>
-                <option value="sfx">SFX</option>
-                <option value="video_sfx">Video SFX</option>
-                <option value="voiceover">Voice</option>
-              </select>
-            </label>
             <label id="audio-field" class="check"><input id="audio-on" type="checkbox" /> Audio</label>
           </div>
           <button id="generate" type="button">Generate</button>
@@ -134,6 +129,9 @@
       </div>
     </div>
     <script src="lib/results.js"></script>
+    <script src="lib/version.js"></script>
+    <script src="lib/audio_kinds.js"></script>
+    <script src="lib/audio_player.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

@@ -10,11 +10,19 @@ Resolve cannot really dock a plugin into the Edit page. The panel is its own win
 
 Quit Resolve completely first. Also close any AI Media Studio window, and any extra Python that is already running `run_server.py`. Two copies are the usual reason a pull says `DaVinciResolveScript` was not found.
 
+The Windows release zip includes a `resolve_panel` folder next to the exe. From a checkout, use the repo folder instead.
+
 1. Open PowerShell.
-2. Go to the project:
+2. Go to the panel folder:
 
 ```
 cd F:\Dev\ai-media-studio-v2\resolve_panel
+```
+
+From an unzipped release:
+
+```
+cd C:\path\to\AIMediaStudioV2\resolve_panel
 ```
 
 3. Run:
@@ -46,10 +54,11 @@ You do not need Node.js for these steps.
 - A green dot for **Resolve**, with the version and the project name.
 - **Session** and a dollar amount, which is what this studio process has spent since it started.
 - Source thumbnails after a pull, with a timecode on the still.
-- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. Audio **Kind** is Music, SFX, Video SFX, or Voice. Video SFX uses the pulled clip as the source.
+- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. On **Audio**, Music, SFX, Video SFX, and Voice pills sit above Model. Video SFX uses the pulled clip as the source.
+- The status line shows the panel version. If that version does not match the running studio, a short notice asks you to close Resolve and re-run `resolve_panel/install.ps1`.
 - A model list and a cost, from the same catalog the full app uses.
 - **Generate**, which turns into a progress bar. Click it again to stop waiting.
-- Results. **Session** shows files made since this studio was started, newest first. The one that just finished is selected, so **To Media Pool** sends that file. **Library** shows older files too. Pictures and video show a thumbnail. Audio shows a short name, not the long file name. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
+- Results. **Session** shows files made since this studio was started, newest first. The one that just finished is selected, so **To Media Pool** sends that file. **Library** shows older files too. Pictures and video show a thumbnail. Audio shows a short name, not the long file name, plus a play button, a scrub bar, and elapsed / total time. Playing one audio result pauses any other. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
 
 **Pin** keeps the panel above Resolve. **Layout** flips between the bottom bar and the right side. **–** shrinks it to the badge. The badge stays above other windows, shows a ring while a job is running, and a count of new results. Hover it for a small card. Click it, or **Restore panel**, to open the bar again. You can drag the badge.
 
@@ -106,6 +115,8 @@ Quit Resolve, then:
 cd F:\Dev\ai-media-studio-v2\resolve_panel
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
+
+From an unzipped release, run the same command in that package's `resolve_panel` folder.
 
 Start Resolve again. **AI Media Studio** is gone from **Workspace > Workflow Integrations**.
 

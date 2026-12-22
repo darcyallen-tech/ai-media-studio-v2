@@ -9,6 +9,7 @@ const layout = require("./lib/layout");
 const tasks = require("./lib/tasks");
 const bridge = require("./lib/resolve_bridge");
 const preview = require("./lib/preview");
+const panelVersion = require("./lib/version");
 
 const PLUGIN_ID = "com.aims.studio.panel";
 
@@ -273,12 +274,20 @@ app.whenReady().then(() => {
       });
       sample.pinned = windowState.pinned;
       sample.showCard = windowState.layout === "min";
+      sample.panel_version = panelVersion.PANEL_VERSION;
       return sample;
     }
     const aims = await studio();
     const host = await ensureBridge();
     const spend = aims.spend && aims.spend.label ? aims.spend.label : "$0.00";
-    return { aims, resolve: host, spend, layout: windowState.layout, pinned: windowState.pinned };
+    return {
+      aims,
+      resolve: host,
+      spend,
+      layout: windowState.layout,
+      pinned: windowState.pinned,
+      panel_version: panelVersion.PANEL_VERSION,
+    };
   });
 
   ipcMain.handle("aims:layout", async (event, next) => {
