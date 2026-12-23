@@ -323,9 +323,7 @@ def live_catalog(
         modalities = ["extend"]
         want_mode = "video"
     elif which == "video":
-        modalities = ["i2v", "t2v", "r2v", "bridge"]
-        if summary.get("clip"):
-            modalities.append("v2v")
+        modalities = ["i2v", "t2v", "r2v", "bridge", "v2v"]
         want_mode = "video"
     elif want_mod:
         modalities = [want_mod]

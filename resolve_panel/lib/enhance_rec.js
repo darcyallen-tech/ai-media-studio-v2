@@ -78,6 +78,19 @@ function audioKindForModel(model, fallback) {
   return fallback || "music";
 }
 
+function videoKindForModel(model, fallback) {
+  const row = model || {};
+  const mods = asList(row.modalities).map((item) => String(item).toLowerCase());
+  const modality = String(row.modality || "").toLowerCase();
+  if (mods.indexOf("v2v") >= 0 || modality === "v2v") return "v2v";
+  if (mods.indexOf("i2v") >= 0 || modality === "i2v") return "i2v";
+  if (mods.indexOf("t2v") >= 0 || modality === "t2v") return "t2v";
+  const required = asList(row.required_slots);
+  if (required.indexOf("source_video") >= 0) return "v2v";
+  if (required.indexOf("start_still") >= 0) return "i2v";
+  return fallback || "t2v";
+}
+
 function preserveSlots(slots) {
   const bag = slots || {};
   return {
@@ -94,9 +107,14 @@ function switchState(state, rec, catalog) {
   const target = models.find((row) => row.id === (rec && rec.id)) || null;
   const nextTask = (rec && rec.tab) || tabForModel(target, current.task);
   const nextKind = nextTask === "audio" ? audioKindForModel(target, current.audioKind) : current.audioKind;
+  const nextVideo =
+    nextTask === "video"
+      ? videoKindForModel(target, (rec && rec.modality) || current.videoKind)
+      : current.videoKind;
   return {
     task: nextTask || current.task,
     audioKind: nextKind,
+    videoKind: nextVideo || current.videoKind || "t2v",
     modelId: (rec && rec.id) || current.modelId,
     prompt: current.prompt || "",
     slots: preserveSlots(current.slots),
@@ -112,6 +130,7 @@ function switchState(state, rec, catalog) {
     chipText,
     tabForModel,
     audioKindForModel,
+    videoKindForModel,
     preserveSlots,
     switchState,
   };

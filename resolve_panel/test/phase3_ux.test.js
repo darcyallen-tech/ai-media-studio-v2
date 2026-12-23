@@ -210,7 +210,7 @@ test("inline model hints stay single-line summaries of catalog inputs", () => {
   assert.match(flux, /Needs Start image/);
   assert.match(flux, /up to 8 refs/);
 
-  const kling = hints.inputHint(catalog[3], "video", "music");
+  const kling = hints.inputHint(catalog[3], "video", "music", "i2v");
   assert.match(kling, /Start \+ End frame/);
 
   const sfx = hints.inputHint(catalog[5], "audio", "sfx");

@@ -210,6 +210,23 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
   height: 100%;
   object-fit: cover;
 }
+.slot.video-fallback {
+  display: flex;
+  align-items: flex-end;
+  background: #2c2c2c;
+}
+.slot .video-badge {
+  position: absolute;
+  left: 6px;
+  top: 18px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: white;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
 body.drop-target #shell {
   outline: 2px solid var(--orange);
   outline-offset: -2px;

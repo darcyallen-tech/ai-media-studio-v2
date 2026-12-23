@@ -512,6 +512,8 @@ def _dispatch_vision(
         last_frame = end
     elif modality == "extend" or modality == "v2v":
         source_video = src_vid
+        if modality == "v2v":
+            image_path = start
     elif modality in ("i2i", "r2i", "i2v", "r2v", "region"):
         image_path = start
         if modality in ("i2v", "r2v"):
@@ -539,6 +541,8 @@ def _dispatch_vision(
     # attached still must not be dropped just because there is no source slot.
     if "svg-layering" in (entry.endpoint or "").lower():
         ref_for_run = ([start] if start else []) + list(refs)
+    elif modality == "v2v" and start:
+        ref_for_run = [start] + [path for path in refs if path != start]
 
     extra = dict(p.extra or {})
     if entry.supports_mask and slots.mask and _file_ok(slots.mask):
