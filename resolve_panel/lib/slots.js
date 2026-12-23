@@ -147,6 +147,65 @@ function placeItem(slots, plan, item, target) {
   return writeSlot(slots, spec, item);
 }
 
+function itemStored(slots, item) {
+  if (!item || !item.path) return false;
+  const bag = cloneSlots(slots);
+  const rows = [bag.start_still, bag.end_still, bag.source_video].concat(bag.ref_images || []);
+  return rows.some((row) => row && row.path === item.path);
+}
+
+function pasteIntoSlots(slots, plan, item) {
+  if (!item) {
+    return { slots: cloneSlots(slots), placed: false, reason: "The clipboard had no image." };
+  }
+  if (isVideo(item)) {
+    return {
+      slots: cloneSlots(slots),
+      placed: false,
+      reason: "Paste a still image. Drop a video onto the Clip slot.",
+    };
+  }
+  const imagePlan = (plan || []).filter((spec) => spec.accepts === "image");
+  if (!imagePlan.length) {
+    return {
+      slots: cloneSlots(slots),
+      placed: false,
+      reason: "This task has no image slot. Switch to Image, Edit, or Video, then paste again.",
+    };
+  }
+  let target = imagePlan.find((spec) => !readSlot(slots, spec)) || imagePlan[0];
+  const next = placeItem(slots, plan, item, target);
+  if (!itemStored(next, item)) {
+    return {
+      slots: next,
+      placed: false,
+      reason: "Couldn't place that image in a source slot.",
+    };
+  }
+  return { slots: next, placed: true, slot: target, reason: "" };
+}
+
+function visiblePlan(plan, slots) {
+  const rows = plan || [];
+  const shown = [];
+  let addedEmptyRef = false;
+  rows.forEach((spec) => {
+    if (spec.role !== "ref_images") {
+      shown.push(spec);
+      return;
+    }
+    if (readSlot(slots, spec)) {
+      shown.push(spec);
+      return;
+    }
+    if (!addedEmptyRef) {
+      shown.push(spec);
+      addedEmptyRef = true;
+    }
+  });
+  return shown;
+}
+
 function reorderSlots(slots, fromSpec, toSpec) {
   if (!fromSpec || !toSpec) return cloneSlots(slots);
   const next = cloneSlots(slots);
@@ -221,6 +280,9 @@ function normalizeModel(row) {
     clearSlot,
     firstEmpty,
     placeItem,
+    itemStored,
+    pasteIntoSlots,
+    visiblePlan,
     reorderSlots,
     slotPaths,
     primarySource,

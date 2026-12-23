@@ -47,7 +47,7 @@ test("layout toggle round-trips between a wide bar and a tall side panel", () =>
   bounds = layout.boundsForLayout(current, area, saved.horizontal);
   assert.equal(current, "horizontal");
   assert.ok(bounds.width > 1400);
-  assert.ok(bounds.height < 560);
+  assert.ok(bounds.height <= 320);
   assert.ok(bounds.width > bounds.height);
 
   current = layout.nextLayout(current);
@@ -62,7 +62,10 @@ test("horizontal layout sits on the bottom and vertical sits on the right", () =
   const side = layout.defaultBounds("vertical", area);
   const badge = layout.defaultBounds("min", area);
   assert.ok(wide.y > 400);
+  assert.ok(wide.height >= 270 && wide.height <= 320);
   assert.ok(wide.width > 1400);
+  assert.equal(badge.width, 80);
+  assert.equal(badge.height, 80);
   assert.ok(side.x > 1000);
   assert.ok(side.height > 800);
   assert.ok(badge.x > side.x);

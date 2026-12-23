@@ -58,6 +58,7 @@
           <div class="pair">
             <button id="pull-clip" type="button">Selected clip</button>
             <button id="pull-frame" type="button">Playhead frame</button>
+            <button id="graded-toggle" class="chip on" type="button" title="Pull the graded timeline clip, including compound and Fusion clips">Graded</button>
           </div>
         </section>
 
@@ -125,6 +126,13 @@
             <button id="open-app" type="button">Open in app</button>
           </div>
         </section>
+      </div>
+    </div>
+    <div id="preview-overlay" hidden>
+      <div class="preview-stage">
+        <button id="preview-close" type="button" title="Close preview">×</button>
+        <img id="preview-image" alt="" hidden />
+        <video id="preview-video" controls autoplay muted loop hidden></video>
       </div>
     </div>
     <script src="lib/results.js"></script>

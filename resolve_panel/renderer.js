@@ -31,6 +31,8 @@ const ui = {
   pollTimer: null,
   enhanceUndo: { original: "", prompt: "", canUndo: false },
   dragSlot: null,
+  gradedClip: true,
+  pulling: false,
   panelVersion: (window.aimsVersion && window.aimsVersion.PANEL_VERSION) || "",
 };
 
@@ -69,7 +71,7 @@ function paintSources() {
   const api = slotsApi();
   const strip = $("slot-strip");
   strip.innerHTML = "";
-  const plan = currentPlan();
+  const plan = api && api.visiblePlan ? api.visiblePlan(currentPlan(), ui.slots) : currentPlan();
   plan.forEach((spec) => {
     const item = api ? api.readSlot(ui.slots, spec) : null;
     const card = document.createElement("div");
@@ -467,7 +469,10 @@ function paintResults() {
     label.className = "card-label";
     label.textContent = displayName(item);
     card.appendChild(label);
-    card.addEventListener("click", () => selectResult(item));
+    card.addEventListener("click", () => {
+      selectResult(item);
+      if (!audio) openPreview(item);
+    });
     card.addEventListener("dragstart", (event) => {
       event.dataTransfer.setData("application/x-aims-item", JSON.stringify(item));
       event.dataTransfer.effectAllowed = "copy";
@@ -541,10 +546,15 @@ function paintActions() {
     : !ui.connected || ui.generating
       ? "AI Media Studio is offline."
       : "";
-  $("pull-clip").disabled = !!pullReason;
-  $("pull-frame").disabled = !!pullReason;
+  $("pull-clip").disabled = !!pullReason || ui.pulling;
+  $("pull-frame").disabled = !!pullReason || ui.pulling;
   $("pull-clip").title = pullReason || (ui.resolveInside ? "Pull the selected clip" : "Resolve is disconnected. Pull will try the studio.");
-  $("pull-frame").title = pullReason || (ui.resolveInside ? "Grab the playhead frame" : "Resolve is disconnected. Pull will try the studio.");
+  $("pull-frame").title = pullReason || (ui.resolveInside ? "Grab the graded playhead frame" : "Resolve is disconnected. Pull will try the studio.");
+  const graded = $("graded-toggle");
+  if (graded) {
+    graded.classList.toggle("on", ui.gradedClip !== false);
+    graded.disabled = !!pullReason || ui.pulling;
+  }
   paintGenerate();
   const generateReason = $("generate").title;
   $("action-hint").textContent = ui.generating ? "" : generateReason === "Generate" ? "" : generateReason;
@@ -669,7 +679,7 @@ function applyLayout(layout, showCard) {
 function cardFromItem(item, extra) {
   return {
     name: (item.resolve && item.resolve.clip_name) || item.name,
-    kind: item.kind,
+    kind: item.kind || "",
     path: item.path,
     thumb_url: item.thumb_url,
     url: item.url,
@@ -712,8 +722,14 @@ function rememberPull(mode, result) {
 }
 
 async function pull(mode) {
-  setLog(mode === "frame" ? "Grabbing the playhead frame…" : "Pulling the selected clip…");
-  const result = await window.aims.pull(mode);
+  const frame = mode === "frame";
+  const graded = !frame && ui.gradedClip !== false;
+  ui.pulling = true;
+  paintActions();
+  setLog(frame ? "Grabbing the graded playhead frame…" : graded ? "Rendering the graded clip…" : "Pulling the selected clip…");
+  const result = await window.aims.pull({ mode: frame ? "frame" : "selection", graded });
+  ui.pulling = false;
+  paintActions();
   setLog((result && result.message) || "Pull failed.");
   if (result && result.ok) rememberPull(mode, result);
 }
@@ -724,8 +740,6 @@ async function importDroppedFile(file) {
   if (path) {
     const result = await window.aims.importPath(path);
     if (result && result.item) return cardFromItem(result.item);
-    if (result && result.message) setLog(result.message);
-    return null;
   }
   const buffer = await file.arrayBuffer();
   const result = await window.aims.importBytes({
@@ -803,11 +817,14 @@ function wireDropPaste() {
         if (!file) return;
         const card = await importDroppedFile(file);
         if (card) {
+          if (!card.kind) card.kind = "image";
           const api = slotsApi();
-          ui.slots = api.placeItem(ui.slots, currentPlan(), card, null);
+          const placed = api.pasteIntoSlots(ui.slots, currentPlan(), card);
+          ui.slots = placed.slots;
           paintSources();
           paintActions();
-          setLog("Pasted an image into the source slots.");
+          loadModels();
+          setLog(placed.placed ? "Pasted an image into the source slots." : placed.reason || "Couldn't place that image in a source slot.");
         }
         return;
       }
@@ -852,6 +869,67 @@ function wireMask() {
   });
 }
 
+function fullSrc(item) {
+  if (!item) return "";
+  const raw = item.url || item.thumb_url || item.thumb || "";
+  if (!raw) return thumbSrc(item);
+  if (raw.indexOf("data:") === 0 || raw.indexOf("http") === 0) return raw;
+  if (raw.indexOf("/") === 0 && ui.base) return ui.base + raw;
+  return thumbSrc(item);
+}
+
+function closePreview() {
+  const overlay = $("preview-overlay");
+  const video = $("preview-video");
+  overlay.hidden = true;
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+  $("preview-image").removeAttribute("src");
+}
+
+function openPreview(item) {
+  if (!item || item.kind === "audio") return;
+  const src = fullSrc(item);
+  if (!src) return;
+  const image = $("preview-image");
+  const video = $("preview-video");
+  const isVideo = item.kind === "video";
+  image.hidden = isVideo;
+  video.hidden = !isVideo;
+  if (isVideo) {
+    image.removeAttribute("src");
+    video.src = src;
+    const play = video.play();
+    if (play && play.catch) play.catch(() => {});
+  } else {
+    video.pause();
+    video.removeAttribute("src");
+    image.src = src;
+  }
+  $("preview-overlay").hidden = false;
+}
+
+function wirePreview() {
+  $("preview-close").addEventListener("click", (event) => {
+    event.preventDefault();
+    closePreview();
+  });
+  $("preview-overlay").addEventListener("click", (event) => {
+    if (event.target === $("preview-overlay")) closePreview();
+  });
+}
+
+function wireBadgeHover() {
+  const badge = $("badge");
+  badge.addEventListener("mouseenter", () => {
+    if (window.aims && window.aims.badgeHover) window.aims.badgeHover(true);
+  });
+  badge.addEventListener("mouseleave", () => {
+    if (window.aims && window.aims.badgeHover) window.aims.badgeHover(false);
+  });
+}
+
 function wireBadgeDrag() {
   const button = $("badge-button");
   let start = null;
@@ -867,8 +945,11 @@ function wireBadgeDrag() {
     start.x = event.screenX;
     start.y = event.screenY;
   });
-  window.addEventListener("pointerup", () => {
-    if (start && !start.moved) window.aims.restore();
+  window.addEventListener("pointerup", async () => {
+    if (start && !start.moved) {
+      const result = await window.aims.restore();
+      applyLayout((result && result.layout) || "horizontal");
+    }
     start = null;
   });
 }
@@ -1006,7 +1087,9 @@ async function boot() {
   tabs();
   wireMask();
   wireBadgeDrag();
+  wireBadgeHover();
   wireDropPaste();
+  wirePreview();
   paintSources();
   if (audioPlayer) audioPlayer.subscribe(() => syncAudioPlayers());
   paintVersion({ panel_version: ui.panelVersion, aims: { ok: false } });
@@ -1083,6 +1166,10 @@ $("undo-enhance").addEventListener("click", () => {
 $("generate").addEventListener("click", () => runGenerate());
 $("pull-clip").addEventListener("click", () => pull("selection"));
 $("pull-frame").addEventListener("click", () => pull("frame"));
+$("graded-toggle").addEventListener("click", () => {
+  ui.gradedClip = ui.gradedClip === false;
+  paintActions();
+});
 $("refresh").addEventListener("click", () => refreshAll());
 $("add-file").addEventListener("click", async () => {
   const result = await window.aims.browse();
@@ -1117,8 +1204,8 @@ $("minimize").addEventListener("click", async () => {
 });
 $("badge-restore").addEventListener("click", async () => {
   ui.newCount = 0;
-  await window.aims.restore();
-  applyLayout("horizontal");
+  const result = await window.aims.restore();
+  applyLayout((result && result.layout) || "horizontal");
   paintGenerate();
 });
 $("close").addEventListener("click", () => window.aims.close());
@@ -1133,6 +1220,15 @@ $("scope-library").addEventListener("click", () => {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    if (!$("preview-overlay").hidden) {
+      closePreview();
+      return;
+    }
+    if (ui.pulling && window.aims && window.aims.cancelRender) {
+      window.aims.cancelRender();
+      setLog("Stopping the graded clip render…");
+      return;
+    }
     if (ui.generating && window.aims) {
       window.aims.cancel();
       ui.generating = false;
@@ -1169,6 +1265,11 @@ async function send(destination) {
 
 if (window.aims && window.aims.onLayout) {
   window.aims.onLayout((payload) => applyLayout(payload.layout, payload.showCard));
+}
+if (window.aims && window.aims.onPullProgress) {
+  window.aims.onPullProgress((info) => {
+    if (info && info.message) setLog(info.message);
+  });
 }
 
 boot();
