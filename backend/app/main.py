@@ -346,6 +346,8 @@ class EnhanceIn(BaseModel):
     instrumental: bool | None = None
     lyrics: str | None = None
     notes: str | None = None
+    tab: str | None = None
+    media: dict[str, Any] | None = None
 
 
 class CreateStateIn(BaseModel):
@@ -890,6 +892,8 @@ def enhance_endpoint(body: EnhanceIn) -> dict[str, Any]:
         instrumental=body.instrumental,
         lyrics=body.lyrics,
         notes=body.notes,
+        tab=body.tab or "",
+        media=body.media if isinstance(body.media, dict) else None,
     )
 
 

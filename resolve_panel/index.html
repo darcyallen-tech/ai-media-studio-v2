@@ -47,6 +47,11 @@
       </div>
       <p id="status-hint" class="status-hint" hidden></p>
       <p id="version-notice" class="version-notice" hidden></p>
+      <div id="timeline-warn" class="timeline-warn" hidden>
+        <span id="timeline-warn-text"></span>
+        <button id="timeline-keep" type="button">Keep</button>
+        <button id="timeline-clear" type="button">Clear sources</button>
+      </div>
 
       <div class="columns">
         <section class="col source">
@@ -74,6 +79,11 @@
             <button id="undo-enhance" type="button" hidden>Undo</button>
             <button id="enhance" type="button">Enhance prompt</button>
           </div>
+          <div id="enhance-rec" class="suggest-chip" hidden>
+            <span id="enhance-rec-text"></span>
+            <button id="enhance-rec-switch" type="button">Switch</button>
+            <button id="enhance-rec-dismiss" type="button" title="Dismiss">×</button>
+          </div>
           <textarea id="negative" rows="2" hidden placeholder="What to leave out"></textarea>
           <div id="mask-box" hidden>
             <canvas id="mask" width="280" height="100"></canvas>
@@ -97,6 +107,7 @@
             <select id="model"></select>
             <span id="cost"></span>
           </div>
+          <p id="model-hint" class="model-hint" hidden></p>
           <div class="settings">
             <label id="aspect-field">Aspect <select id="aspect"></select></label>
             <label id="resolution-field">Resolution <select id="resolution"></select></label>
@@ -106,7 +117,10 @@
           </div>
           <button id="generate" type="button">Generate</button>
           <p id="action-hint" class="action-hint"></p>
-          <p id="log"></p>
+          <div class="log-row">
+            <p id="log"></p>
+            <div id="error-switch" class="error-switch" hidden></div>
+          </div>
         </section>
 
         <section class="col results">
@@ -141,6 +155,10 @@
     <script src="lib/audio_player.js"></script>
     <script src="lib/slots.js"></script>
     <script src="lib/panel_ux.js"></script>
+    <script src="lib/model_hints.js"></script>
+    <script src="lib/error_switch.js"></script>
+    <script src="lib/timeline_watch.js"></script>
+    <script src="lib/enhance_rec.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

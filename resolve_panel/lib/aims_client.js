@@ -161,12 +161,16 @@ function linkFromItem(item) {
   const track = finiteInt(resolve.track_index);
   const clipId = resolve.clip_id ? String(resolve.clip_id) : "";
   const clipName = resolve.clip_name ? String(resolve.clip_name) : "";
-  if (frame == null && track == null && !clipId && !clipName) return null;
+  const timeline = resolve.timeline ? String(resolve.timeline) : "";
+  const project = resolve.project ? String(resolve.project) : "";
+  if (frame == null && track == null && !clipId && !clipName && !timeline && !project) return null;
   return {
     record_frame: frame,
     track_index: track,
     clip_id: clipId,
     clip_name: clipName,
+    timeline,
+    project,
   };
 }
 

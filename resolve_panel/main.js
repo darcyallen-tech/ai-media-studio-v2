@@ -593,9 +593,10 @@ app.whenReady().then(() => {
     if (!aims.ok) return { models: [], default_id: "" };
     const source = query && query.sourceKind ? { kind: query.sourceKind } : null;
     const spec = tasks.catalogQuery((query && query.task) || "image", source, query && query.audioKind);
+    if (query && query.modality && spec.mode !== "tool") spec.modality = query.modality;
     const pathAndQuery =
       spec.mode === "tool"
-        ? `/tools?category=upscale&kind=${encodeURIComponent(spec.kind || "image")}`
+        ? `/tools?category=upscale&kind=${encodeURIComponent((query && query.kind) || spec.kind || "image")}`
         : `/models?${client.queryString({ mode: spec.mode, modality: spec.modality })}`;
     const response = await client.getJson(aims.port, pathAndQuery);
     return {

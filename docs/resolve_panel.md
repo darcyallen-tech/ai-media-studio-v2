@@ -61,8 +61,10 @@ You do not need Node.js for these steps.
 - Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. On **Audio**, Music, SFX, Video SFX, and Voice pills sit above Model. Video SFX uses the pulled clip as the source.
 - The status line shows the panel version. If that version does not match the running studio, a short notice asks you to close Resolve and re-run `resolve_panel/install.ps1`.
 - **Refresh** re-checks AIMS, Resolve, the model list, and the library. If AIMS was offline and then comes up, the panel reloads models and the library on its own.
-- A model list and a cost, from the same catalog the full app uses.
-- **Generate**, which turns into a progress bar. Click it again to stop waiting.
+- A model list and a cost, from the same catalog the full app uses. Under Model, a single-line hint names the inputs that model needs (Start, End, refs, clip, or text only) and a short catalog note. Hover the line for the full note.
+- **Enhance prompt** can suggest another catalog model when the attached stills, end frame, or clip fit that model better. The suggestion sits under the prompt as `Try <Model> — <reason>` with **Switch** and **×**. Switch keeps the enhanced prompt and the source slots. **Undo** still restores the original prompt.
+- **Generate**, which turns into a progress bar. Click it again to stop waiting. If Fal returns a content-policy or input-mismatch error, one or two **Switch to <Model>** chips appear beside the message. Switch keeps the prompt and compatible slots so you can retry.
+- If you change the Resolve project or timeline while pulled sources are still loaded, a short banner says the timeline changed. **Keep** dismisses it. **Clear sources** empties the slots. **To Timeline** names the timeline it is placing onto, and notes when the result was generated on a different one.
 - Results. **Session** shows files made since this studio was started, newest first. The one that just finished is selected, so **To Media Pool** sends that file. **Library** shows older files too. Pictures and video show a thumbnail. Click a picture or video thumbnail to open a larger preview; Esc or a click outside closes it. Audio shows a short name, not the long file name, plus a play button, a scrub bar, and elapsed / total time. Playing one audio result pauses any other. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. Audio goes on the first free unlocked audio track. Video and stills go on the first free unlocked video track above V1, preferring V2. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
 
 **Pin** keeps the panel above Resolve. **Layout** flips between the bottom bar and the right side. **–** shrinks it to a small transparent badge around the **AI** pill. The badge stays above other windows, shows a ring while a job is running, and a count of new results. Hover it for a small card. Click it, or **Restore panel**, to open the layout you minimized from. You can drag the badge.
@@ -111,7 +113,8 @@ The messages are split on purpose:
 12. **Pin**, then click around Resolve. The panel stays on top. Pin again and it can go behind.
 13. **Advanced**. The browser opens the full studio.
 14. Close the studio. The AIMS dot goes red and the buttons stop. Press **Refresh**, or wait: the panel starts AIMS again if it launched it, then reloads models. Do not start a second copy. The second one should refuse and name port 8000.
-15. If the Fal key is missing, the status area says so. **Enhance prompt** can be undone with **Undo**. Ctrl+Enter starts Generate. Esc cancels waiting or closes the extra prompt fields.
+15. If the Fal key is missing, the status area says so. **Enhance prompt** can be undone with **Undo**. If Enhance suggests another model, **Switch** keeps the rewritten prompt. Ctrl+Enter starts Generate. Esc cancels waiting or closes the extra prompt fields.
+16. Pull a frame, then switch timeline in Resolve. The panel should warn that the sources are from the old timeline. **Keep** leaves them. **Clear sources** removes them.
 
 ## Remove it
 

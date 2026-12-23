@@ -34,6 +34,12 @@ const ui = {
   gradedClip: true,
   pulling: false,
   panelVersion: (window.aimsVersion && window.aimsVersion.PANEL_VERSION) || "",
+  enhanceRec: null,
+  resolveProject: "",
+  resolveTimeline: "",
+  sourceContext: null,
+  timelineDismissed: "",
+  generateContext: null,
 };
 
 const audioPlayer = window.aimsAudioPlayer
@@ -50,8 +56,151 @@ function uxApi() {
   return window.aimsPanelUx;
 }
 
+function recApi() {
+  return window.aimsEnhanceRec;
+}
+
+function hintApi() {
+  return window.aimsModelHints;
+}
+
+function errorApi() {
+  return window.aimsErrorSwitch;
+}
+
+function timelineApi() {
+  return window.aimsTimelineWatch;
+}
+
 function setLog(text) {
   $("log").textContent = text || "";
+  paintErrorSwitch(text);
+}
+
+function paintErrorSwitch(message) {
+  const box = $("error-switch");
+  if (!box) return;
+  box.innerHTML = "";
+  const api = errorApi();
+  const pack = api
+    ? api.switchChips(message, ui.models, ui.modelId, currentSettings(), ui.slots)
+    : { chips: [] };
+  const chips = pack.chips || [];
+  box.hidden = !chips.length;
+  chips.forEach((chip) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = chip.text;
+    button.addEventListener("click", () => switchToModel(chip.id, chip.label));
+    box.appendChild(button);
+  });
+}
+
+function currentSettings() {
+  return {
+    aspect: $("aspect") && $("aspect").value,
+    duration: $("duration") && $("duration").value,
+    resolution: $("resolution") && $("resolution").value,
+  };
+}
+
+function paintEnhanceRec() {
+  const box = $("enhance-rec");
+  const rec = ui.enhanceRec;
+  if (!box) return;
+  if (!rec) {
+    box.hidden = true;
+    return;
+  }
+  const api = recApi();
+  $("enhance-rec-text").textContent = api ? api.chipText(rec) : `Try ${rec.label || rec.id}`;
+  $("enhance-rec-text").title = $("enhance-rec-text").textContent;
+  box.hidden = false;
+}
+
+function paintModelHint() {
+  const hint = $("model-hint");
+  if (!hint) return;
+  const api = hintApi();
+  const pack = api ? api.modelHint(selectedModel(), ui.task, currentAudioKind()) : { text: "", title: "" };
+  hint.hidden = !pack.text;
+  hint.textContent = pack.text || "";
+  hint.title = pack.title || pack.text || "";
+}
+
+function paintTimelineWarn(status) {
+  const box = $("timeline-warn");
+  const api = timelineApi();
+  if (!box || !api) return;
+  const change = api.detectChange(ui.sourceContext, status || { resolve: { project: ui.resolveProject, timeline: ui.resolveTimeline } }, ui.slots);
+  const key = change ? api.dismissKey(change) : "";
+  if (!change || (key && key === ui.timelineDismissed)) {
+    box.hidden = true;
+    return;
+  }
+  $("timeline-warn-text").textContent = change.message;
+  $("timeline-warn-text").title = change.message;
+  box.hidden = false;
+}
+
+function rememberResolveContext(status) {
+  const resolve = (status && status.resolve) || {};
+  ui.resolveProject = resolve.project || ui.resolveProject || "";
+  ui.resolveTimeline = resolve.timeline || ui.resolveTimeline || "";
+}
+
+function currentResolveContext() {
+  return { project: ui.resolveProject || "", timeline: ui.resolveTimeline || "" };
+}
+
+function markResolveSources() {
+  const api = timelineApi();
+  if (!api) return;
+  ui.sourceContext = api.recordContext(ui.sourceContext, { resolve: currentResolveContext() }, ui.slots);
+  if (!api.hasResolveSources(ui.slots)) ui.sourceContext = null;
+}
+
+async function switchToModel(modelId, label) {
+  if (!modelId) return;
+  const rec = recApi();
+  const prompt = $("prompt").value;
+  const slots = rec ? rec.preserveSlots(ui.slots) : ui.slots;
+  const undo = ui.enhanceUndo;
+  let target = ui.models.find((row) => row.id === modelId) || null;
+  const nextTab = (ui.enhanceRec && ui.enhanceRec.id === modelId && ui.enhanceRec.tab) || (rec && rec.tabForModel(target, ui.task)) || ui.task;
+  if (nextTab && nextTab !== ui.task) {
+    ui.task = nextTab;
+    tabs();
+  }
+  if (nextTab === "audio" && rec) {
+    ui.audioKind = rec.audioKindForModel(target, ui.audioKind);
+  }
+  ui.modelId = modelId;
+  const modality = (ui.enhanceRec && ui.enhanceRec.id === modelId && ui.enhanceRec.modality) || "";
+  await loadModels(modelId, modality);
+  if (!ui.models.some((row) => row.id === modelId) && modality) {
+    await loadModels(modelId, "");
+  }
+  if (ui.models.some((row) => row.id === modelId)) {
+    ui.modelId = modelId;
+    $("model").value = modelId;
+  } else {
+    ui.models = [{ id: modelId, label: label || modelId }].concat(ui.models);
+    ui.modelId = modelId;
+    paintModels();
+  }
+  ui.slots = slots;
+  $("prompt").value = prompt;
+  ui.enhanceUndo = undo;
+  $("undo-enhance").hidden = !ui.enhanceUndo.canUndo;
+  ui.enhanceRec = null;
+  paintEnhanceRec();
+  paintModelFields();
+  paintSources();
+  $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
+  setLog(`Switched to ${label || (selectedModel() && selectedModel().label) || modelId}. Prompt and compatible sources kept.`);
+  scheduleEstimate();
+  paintActions();
 }
 
 function mediaUrl(item) {
@@ -108,6 +257,8 @@ function paintSources() {
         event.preventDefault();
         event.stopPropagation();
         ui.slots = api.clearSlot(ui.slots, spec);
+        markResolveSources();
+        paintTimelineWarn();
         paintSources();
         paintActions();
         loadModels();
@@ -185,6 +336,8 @@ function paintStatus(status) {
   $("aims-label").textContent = aims.ok ? `AIMS :${aims.port}` : aims.starting ? "Starting AIMS…" : "AIMS offline";
   $("resolve-dot").className = "dot" + (resolve.inside ? " ok" : "");
   $("resolve-label").textContent = resolve.detail || "Resolve offline";
+  rememberResolveContext(status);
+  paintTimelineWarn(status);
   const spend = status.spend || (aims.spend && aims.spend.label) || "$0.00";
   $("spend").textContent = `Session ${spend}`;
   $("pin").classList.toggle("on", !!status.pinned);
@@ -243,6 +396,7 @@ function paintModelFields() {
   $("perception-target").hidden = card !== "perception" || $("perception").value !== "instance_segmentation";
   $("mask-toggle").hidden = task !== "edit";
   if (model) $("cost").textContent = ui.cost || "";
+  paintModelHint();
   paintSources();
 }
 
@@ -583,16 +737,19 @@ function catalogQuery() {
   return { mode: "image", modality: "t2i" };
 }
 
-async function loadModels() {
+async function loadModels(keepId, modality) {
   if (!ui.connected || !window.aims) return;
   const source = currentSource();
   const pack = await window.aims.models({
     task: ui.task,
     audioKind: currentAudioKind(),
     sourceKind: source && source.kind,
+    modality: modality || "",
   });
   ui.models = (pack && pack.models) || [];
-  if (!ui.models.some((row) => row.id === ui.modelId)) ui.modelId = (pack && pack.default_id) || (ui.models[0] && ui.models[0].id) || "";
+  const want = keepId || ui.modelId;
+  if (want && ui.models.some((row) => row.id === want)) ui.modelId = want;
+  else if (!ui.models.some((row) => row.id === ui.modelId)) ui.modelId = (pack && pack.default_id) || (ui.models[0] && ui.models[0].id) || "";
   paintModels();
   scheduleEstimate();
 }
@@ -687,6 +844,8 @@ function cardFromItem(item, extra) {
     fps: (extra && extra.fps) || item.fps || (item.resolve && item.resolve.fps) || 24,
     record_frame: item.resolve && item.resolve.record_frame,
     resolve: item.resolve || null,
+    fromResolve: !!(item.fromResolve || item.resolve),
+    generatedOn: item.generatedOn || null,
     timecode: (extra && extra.timecode) || item.timecode || (item.resolve && item.resolve.timecode) || "",
   };
 }
@@ -716,9 +875,13 @@ function placeCard(item, prefer) {
 function rememberPull(mode, result) {
   const item = result.items && result.items[0];
   if (!item) return;
-  const card = cardFromItem(item, { timecode: result.timecode, fps: result.fps });
+  const watch = timelineApi();
+  const stamped = watch ? watch.stampItem(item, currentResolveContext()) : item;
+  const card = cardFromItem(stamped, { timecode: result.timecode, fps: result.fps });
   if (mode === "frame" || item.kind === "image") placeCard(card, "frame");
   else placeCard(card, "clip");
+  markResolveSources();
+  paintTimelineWarn();
 }
 
 async function pull(mode) {
@@ -1068,14 +1231,22 @@ async function runGenerate() {
     setLog("Stopped waiting. If the job already started, it may still show up in Results.");
     return;
   }
-  setLog((result && (result.error || result.message || result.status)) || (result && result.ok ? "Done." : "Generate failed."));
+  const failText = (result && (result.error || result.message || result.status)) || (result && result.ok ? "Done." : "Generate failed.");
+  setLog(failText);
   if (document.body.classList.contains("layout-min") && result && result.ok) ui.newCount += 1;
   let selectPath = "";
   if (result && result.ok && window.aimsResults) {
-    const cards = window.aimsResults.cardsFromGenerate(result);
+    const watch = timelineApi();
+    const cards = window.aimsResults.cardsFromGenerate(result).map((card) =>
+      watch ? watch.stampResult(card, currentResolveContext()) : card,
+    );
     if (cards.length) {
       ui.freshItems = cards.concat(ui.freshItems);
       selectPath = cards[0].path;
+      ui.generateContext = currentResolveContext();
+      if (watch && watch.hasResolveSources(ui.slots)) {
+        ui.sourceContext = ui.sourceContext || currentResolveContext();
+      }
       showResults(selectPath);
     }
   }
@@ -1145,11 +1316,16 @@ $("enhance").addEventListener("click", async () => {
     mode: query.mode,
     modality: query.modality,
     image_urls: api ? api.enhanceImagePaths(ui.slots) : [],
+    tab: ui.task,
+    media: recApi() ? recApi().mediaSummary(ui.slots) : null,
   });
   const ux = uxApi();
   ui.enhanceUndo = ux ? ux.rememberEnhance(previous, result) : { original: previous, prompt: result && result.prompt, canUndo: !!(result && result.prompt) };
   if (result && result.prompt) $("prompt").value = result.prompt;
   $("undo-enhance").hidden = !ui.enhanceUndo.canUndo;
+  const rec = recApi();
+  ui.enhanceRec = rec ? rec.readRecommendation(result) : null;
+  paintEnhanceRec();
   setLog((result && (result.error || "Prompt updated.")) || "Enhance failed.");
   $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
   paintActions();
@@ -1159,9 +1335,36 @@ $("undo-enhance").addEventListener("click", () => {
   ui.enhanceUndo = ux ? ux.undoEnhance(ui.enhanceUndo) : { prompt: ui.enhanceUndo.original, canUndo: false };
   $("prompt").value = ui.enhanceUndo.prompt;
   $("undo-enhance").hidden = true;
+  ui.enhanceRec = null;
+  paintEnhanceRec();
   $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
   setLog("Restored the original prompt.");
   paintActions();
+});
+$("enhance-rec-switch").addEventListener("click", () => {
+  if (!ui.enhanceRec) return;
+  switchToModel(ui.enhanceRec.id, ui.enhanceRec.label);
+});
+$("enhance-rec-dismiss").addEventListener("click", () => {
+  ui.enhanceRec = null;
+  paintEnhanceRec();
+});
+$("timeline-keep").addEventListener("click", () => {
+  const api = timelineApi();
+  const change = api && api.detectChange(ui.sourceContext, { resolve: currentResolveContext() }, ui.slots);
+  ui.timelineDismissed = change && api ? api.dismissKey(change) : "kept";
+  $("timeline-warn").hidden = true;
+});
+$("timeline-clear").addEventListener("click", () => {
+  const api = slotsApi();
+  ui.slots = api ? api.emptySlots() : { start_still: null, end_still: null, source_video: null, ref_images: [] };
+  ui.sourceContext = null;
+  ui.timelineDismissed = "";
+  $("timeline-warn").hidden = true;
+  paintSources();
+  paintActions();
+  loadModels();
+  setLog("Cleared Resolve sources.");
 });
 $("generate").addEventListener("click", () => runGenerate());
 $("pull-clip").addEventListener("click", () => pull("selection"));
@@ -1260,7 +1463,19 @@ async function send(destination) {
     type: ui.selected.kind,
     clip_name: ui.selected.name,
   });
-  setLog((result && result.message) || "Send failed.");
+  let message = (result && result.message) || "Send failed.";
+  const watch = timelineApi();
+  if (destination === "timeline" && result && result.ok && watch) {
+    const generated = (ui.selected && ui.selected.generatedOn) || ui.generateContext;
+    const current = {
+      project: (result && result.project) || ui.resolveProject,
+      timeline: (result && result.timeline) || ui.resolveTimeline,
+    };
+    const note = watch.timelineSendNote(generated, current, "timeline");
+    if (note) message = `${message} ${note}`;
+    else if (current.timeline) message = `${message} Target timeline: "${current.timeline}".`;
+  }
+  setLog(message);
 }
 
 if (window.aims && window.aims.onLayout) {
