@@ -12,6 +12,11 @@ contextBridge.exposeInMainWorld("aims", {
   close: () => ipcRenderer.invoke("aims:close"),
   advanced: () => ipcRenderer.invoke("aims:advanced"),
   pull: (mode) => ipcRenderer.invoke("aims:pull", mode),
+  cancelRender: () => ipcRenderer.invoke("aims:cancel-render"),
+  badgeHover: (hovered) => ipcRenderer.invoke("aims:badge-hover", hovered),
+  onPullProgress: (fn) => {
+    ipcRenderer.on("aims:pull-progress", (_event, payload) => fn(payload));
+  },
   browse: () => ipcRenderer.invoke("aims:browse"),
   importPath: (filePath) => ipcRenderer.invoke("aims:import-path", filePath),
   importBytes: (payload) => ipcRenderer.invoke("aims:import-bytes", payload),

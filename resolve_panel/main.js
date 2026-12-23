@@ -25,6 +25,9 @@ let bridgeState = {
 let bridgeReady = null;
 let activeRequest = null;
 let applyingLayout = false;
+let minHovered = false;
+let renderCancel = false;
+let renderActive = false;
 let launchState = {
   starting: false,
   startedAt: 0,
@@ -53,6 +56,7 @@ function loadState() {
   } catch (err) {
     windowState = windowState;
   }
+  windowState = layout.migrateWindowState(windowState);
   // A saved size from before the toggle resized the window is ignored.
   // Until the layout button has been used, the panel opens as the bottom bar.
   if (windowState.layout === "min") {
@@ -79,14 +83,21 @@ function workArea() {
   return screen.getDisplayMatching(mainWindow.getBounds()).workArea;
 }
 
+function idleMinBounds() {
+  const area = workArea();
+  return layout.boundsForLayout("min", area, windowState.bounds.min);
+}
+
 function placeWindow(nextLayout) {
   if (!mainWindow) return;
   const area = workArea();
-  const bounds = layout.boundsForLayout(nextLayout, area, windowState.bounds[nextLayout]);
+  const idle = nextLayout === "min" ? idleMinBounds() : null;
+  const bounds =
+    nextLayout === "min" && minHovered ? layout.hoverBounds(idle, area) : layout.boundsForLayout(nextLayout, area, windowState.bounds[nextLayout]);
   applyingLayout = true;
   windowState.layout = nextLayout;
   mainWindow.setResizable(true);
-  mainWindow.setMinimumSize(200, 64);
+  mainWindow.setMinimumSize(64, 64);
   mainWindow.setBounds(bounds);
   let got = mainWindow.getBounds();
   if (Math.abs(got.width - bounds.width) > 40 || Math.abs(got.height - bounds.height) > 40) {
@@ -94,14 +105,14 @@ function placeWindow(nextLayout) {
     mainWindow.setPosition(Math.round(bounds.x), Math.round(bounds.y));
     got = mainWindow.getBounds();
   }
-  mainWindow.setMinimumSize(
-    Math.min(got.width, nextLayout === "horizontal" ? 860 : 360),
-    Math.min(got.height, nextLayout === "horizontal" ? 420 : 480),
-  );
+  const minSize = layout.minSizeFor(nextLayout);
+  mainWindow.setMinimumSize(Math.min(got.width, minSize.width), Math.min(got.height, minSize.height));
   mainWindow.setAlwaysOnTop(nextLayout === "min" || windowState.pinned);
   mainWindow.setResizable(nextLayout !== "min");
   applyingLayout = false;
-  if (layout.shapeOk(nextLayout, got, area)) {
+  if (nextLayout === "min") {
+    windowState.bounds.min = idle;
+  } else if (layout.shapeOk(nextLayout, got, area)) {
     windowState.bounds[nextLayout] = got;
   }
   saveState();
@@ -109,7 +120,7 @@ function placeWindow(nextLayout) {
     mainWindow.webContents.send("aims:layout-changed", {
       layout: nextLayout,
       pinned: windowState.pinned,
-      showCard: nextLayout === "min" && process.env.AIMS_PANEL_PREVIEW === "1",
+      showCard: nextLayout === "min" && (minHovered || process.env.AIMS_PANEL_PREVIEW === "1"),
     });
   }
 }
@@ -118,6 +129,16 @@ function rememberBounds() {
   if (applyingLayout || !mainWindow) return;
   const area = workArea();
   const bounds = mainWindow.getBounds();
+  if (windowState.layout === "min") {
+    windowState.bounds.min = {
+      x: bounds.x + bounds.width - layout.MIN_IDLE,
+      y: bounds.y + bounds.height - layout.MIN_IDLE,
+      width: layout.MIN_IDLE,
+      height: layout.MIN_IDLE,
+    };
+    saveState();
+    return;
+  }
   if (!layout.shapeOk(windowState.layout, bounds, area)) return;
   windowState.bounds[windowState.layout] = bounds;
   saveState();
@@ -310,8 +331,9 @@ function createWindow() {
     show: false,
     title: "AI Media Studio",
     frame: false,
-    transparent: false,
-    backgroundColor: "#161616",
+    transparent: true,
+    backgroundColor: "#00000000",
+    hasShadow: false,
     alwaysOnTop: windowState.layout === "min" || windowState.pinned,
     resizable: windowState.layout !== "min",
     minimizable: false,
@@ -430,12 +452,22 @@ app.whenReady().then(() => {
   ipcMain.handle("aims:minimize", async (event) => {
     if (!senderOk(event)) throw new Error("Unknown window");
     if (windowState.layout !== "min") windowState.restoreLayout = windowState.layout;
+    minHovered = false;
     placeWindow("min");
     return { layout: "min" };
   });
 
+  ipcMain.handle("aims:badge-hover", async (event, hovered) => {
+    if (!senderOk(event)) throw new Error("Unknown window");
+    if (windowState.layout !== "min") return { layout: windowState.layout };
+    minHovered = !!hovered;
+    placeWindow("min");
+    return { layout: "min", hovered: minHovered };
+  });
+
   ipcMain.handle("aims:restore", async (event) => {
     if (!senderOk(event)) throw new Error("Unknown window");
+    minHovered = false;
     placeWindow(windowState.restoreLayout || "horizontal");
     return { layout: windowState.layout };
   });
@@ -456,28 +488,73 @@ app.whenReady().then(() => {
 
   ipcMain.handle("aims:pull", async (event, mode) => {
     if (!senderOk(event)) throw new Error("Unknown window");
+    const spec = typeof mode === "string" ? { mode, graded: true } : mode || {};
+    const kind = spec.mode === "frame" ? "frame" : "selection";
+    const graded = spec.graded !== false;
     const aims = await studio();
     if (!aims.ok) return { ok: false, message: aims.message };
     await ensureBridge();
     if (resolveObj) {
-      if (mode === "frame") {
+      if (kind === "frame") {
         const read = await bridge.playheadStill(resolveObj);
         if (!read.ok) return read;
-        const saved = await client.ingest(aims.port, read.payload);
-        if (saved.ok && read.note) saved.message = `${saved.message} ${read.note}`;
-        if (saved.ok && read.payload) {
-          saved.timecode = read.payload.timecode || "";
-          saved.fps = read.payload.fps || null;
+        try {
+          const saved = await client.ingest(aims.port, read.payload);
+          if (saved.ok && read.note) saved.message = `${saved.message} ${read.note}`;
+          if (saved.ok && read.payload) {
+            saved.timecode = read.payload.timecode || "";
+            saved.fps = read.payload.fps || null;
+          }
+          return saved;
+        } finally {
+          if (read.tempPath) bridge.cleanupTemp(read.tempPath);
         }
-        return saved;
+      }
+      let gradedError = "";
+      if (graded) {
+        renderCancel = false;
+        renderActive = true;
+        try {
+          const read = await bridge.gradedClip(resolveObj, {
+            shouldCancel: () => renderCancel,
+            onProgress: (info) => {
+              if (mainWindow && mainWindow.webContents) {
+                mainWindow.webContents.send("aims:pull-progress", info);
+              }
+            },
+          });
+          if (read.ok) {
+            try {
+              const saved = await client.ingest(aims.port, read.payload);
+              if (saved.ok && read.note) saved.message = `${saved.message} ${read.note}`;
+              return saved;
+            } finally {
+              if (read.tempDir) bridge.cleanupTemp(read.tempDir);
+              else if (read.tempPath) bridge.cleanupTemp(read.tempPath);
+            }
+          }
+          if (read.cancelled) return read;
+          gradedError = read.message || "";
+        } finally {
+          renderActive = false;
+        }
       }
       const read = await bridge.selectedClip(resolveObj);
-      if (!read.ok) return read;
+      if (!read.ok) return gradedError ? { ok: false, message: gradedError } : read;
       const saved = await client.ingest(aims.port, read.payload);
       if (saved.ok && read.note) saved.message = `${saved.message} ${read.note}`;
+      if (saved.ok && graded) {
+        saved.message = `${saved.message} Used the source file because the graded clip render didn't finish.`;
+      }
       return saved;
     }
-    return client.pullFromResolve(aims.port, mode === "frame" ? "frame" : "selection");
+    return client.pullFromResolve(aims.port, kind === "frame" ? "frame" : "selection");
+  });
+
+  ipcMain.handle("aims:cancel-render", async (event) => {
+    if (!senderOk(event)) throw new Error("Unknown window");
+    if (renderActive) renderCancel = true;
+    return { ok: true };
   });
 
   ipcMain.handle("aims:browse", async (event) => {
@@ -605,6 +682,7 @@ app.whenReady().then(() => {
     if (!senderOk(event)) throw new Error("Unknown window");
     if (activeRequest) activeRequest.destroy();
     activeRequest = null;
+    if (renderActive) renderCancel = true;
     return { ok: true };
   });
 
@@ -621,7 +699,7 @@ app.whenReady().then(() => {
     const aims = await studio();
     if (!aims.ok) return { ok: false, message: aims.message };
     await ensureBridge();
-    if (resolveObj) return bridge.sendToResolve(resolveObj, payload.path, payload.destination);
+    if (resolveObj) return bridge.sendToResolve(resolveObj, payload.path, payload.destination, payload.type);
     return client.sendFile(aims.port, {
       path: payload.path,
       destination: payload.destination,

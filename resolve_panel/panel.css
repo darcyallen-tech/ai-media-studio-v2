@@ -324,11 +324,54 @@ body.drop-target #shell {
   flex-wrap: wrap;
 }
 body.layout-horizontal .tabs { flex-wrap: nowrap; }
-body.layout-horizontal .source { flex: 0 0 280px; }
-body.layout-horizontal .results { flex: 0 0 340px; }
-body.layout-horizontal .request { flex: 1 1 auto; min-width: 320px; }
+body.layout-horizontal .columns { gap: 10px; padding: 6px 10px 8px; }
+body.layout-horizontal .source {
+  flex: 0 0 auto;
+  width: clamp(320px, 28%, 440px);
+}
+body.layout-horizontal .results {
+  flex: 0 0 auto;
+  width: clamp(360px, 32%, 520px);
+}
+body.layout-horizontal .request {
+  flex: 1 1 auto;
+  min-width: 280px;
+}
+body.layout-horizontal .slot-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  min-height: 0;
+}
+body.layout-horizontal .slot {
+  width: auto;
+  height: 62px;
+}
+body.layout-horizontal #prompt {
+  min-height: 44px;
+  max-height: 64px;
+  resize: none;
+}
+body.layout-horizontal .settings { flex-wrap: nowrap; }
+body.layout-horizontal .card { height: 92px; }
+body.layout-horizontal .card.audio { height: 118px; }
+body.layout-horizontal .actions button { padding: 5px 8px; }
 .pair button { flex: 1; }
 .pair button:hover, .actions button:hover { border-color: var(--orange); }
+.chip {
+  flex: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.chip.on {
+  border-color: var(--orange);
+  color: white;
+  background: var(--orange);
+}
 
 .tabs button {
   background: transparent;
@@ -417,10 +460,45 @@ body.layout-vertical .request { flex: 0 0 auto; }
 body.layout-vertical .source, body.layout-vertical .results { width: auto; }
 body.layout-vertical .grid { grid-template-columns: repeat(4, 1fr); max-height: 220px; }
 
-#badge { display: none; position: relative; height: 100%; }
+#badge { display: none; position: relative; height: 100%; width: 100%; }
 body.layout-min #shell { display: none; }
 body.layout-min #badge { display: block; }
-body.layout-min { background: transparent; }
+body.layout-min, body.layout-min html { background: transparent; }
+body.layout-min #preview-overlay { display: none !important; }
+
+#preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.72);
+}
+#preview-overlay[hidden] { display: none !important; }
+.preview-stage {
+  position: relative;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  display: grid;
+  place-items: center;
+}
+#preview-image, #preview-video {
+  max-width: min(92vw, 100%);
+  max-height: min(86vh, 100%);
+  border-radius: 8px;
+  background: #000;
+}
+#preview-close {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #1a1a1a;
+  color: white;
+}
 
 .hover-card {
   display: none;
@@ -428,6 +506,7 @@ body.layout-min { background: transparent; }
   right: 0;
   bottom: 78px;
   width: 260px;
+  max-width: calc(100% - 8px);
   padding: 10px;
   background: #1b1b1b;
   border: 1px solid #333;
