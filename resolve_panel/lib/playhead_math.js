@@ -22,6 +22,25 @@ function isDropFrame(timecode) {
   return String(timecode || "").includes(";");
 }
 
+function pad2(value) {
+  const text = String(Math.max(0, Math.round(Number(value) || 0)));
+  return text.length >= 2 ? text : `0${text}`;
+}
+
+function framesToTimecode(frames, fps, dropFrame) {
+  const whole = Number(frames);
+  if (!Number.isFinite(whole) || whole < 0) return "";
+  const nominal = nominalFps(fps);
+  const ff = Math.round(whole) % nominal;
+  const totalSeconds = Math.floor(Math.round(whole) / nominal);
+  const ss = totalSeconds % 60;
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const mm = totalMinutes % 60;
+  const hh = Math.floor(totalMinutes / 60);
+  const sep = dropFrame ? ";" : ":";
+  return `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}${sep}${pad2(ff)}`;
+}
+
 function timecodeToFrames(timecode, fps, dropFrame) {
   const text = String(timecode || "").trim();
   if (!text) return null;
@@ -107,6 +126,7 @@ module.exports = {
   nominalFps,
   parseFps,
   isDropFrame,
+  framesToTimecode,
   timecodeToFrames,
   playheadRecordFrame,
   sourceSample,

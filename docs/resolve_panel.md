@@ -41,9 +41,10 @@ C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Workflow Integration Pl
 
 It also copies `WorkflowIntegration.node` from Resolve's own sample plugin. That file is how the panel talks to Resolve. It is not in the project. If the script cannot find it, in Resolve open **Help > Documentation > Developer > Workflow Integrations > Examples > SamplePlugin**, and copy `WorkflowIntegration.node` into the installed folder above.
 
-5. Start AI Media Studio once, with one Python. Leave it open. If port 8000 is already taken, the new one stops and names the program holding that port (for example Cursor.exe). Close that program, including a terminal inside Cursor that is still running an older `run_server.py`, then start this one again. Do not leave two copies running.
-6. Start Resolve Studio. Open a project and a timeline.
-7. Choose **Workspace > Workflow Integrations > AI Media Studio**.
+5. Start Resolve Studio. Open a project and a timeline.
+6. Choose **Workspace > Workflow Integrations > AI Media Studio**. The panel starts AI Media Studio if it is not already running, using the location `install.ps1` wrote to `aims-location.json`. If a copy is already running, the panel uses that copy and does not stop it when the panel closes.
+
+If port 8000 is already taken by something else, the studio tries 8001. Do not leave two copies running.
 
 You do not need Node.js for these steps.
 
@@ -53,9 +54,11 @@ You do not need Node.js for these steps.
 - A green dot for **AIMS** and the port (8000, or 8001 only if some other program already had 8000).
 - A green dot for **Resolve**, with the version and the project name.
 - **Session** and a dollar amount, which is what this studio process has spent since it started.
-- Source thumbnails after a pull, with a timecode on the still.
+- A compact source slot strip (Start, End, Clip, Ref 1…) that follows the active tab and model. Drop files from Explorer, drag a Session or Library result onto a slot, or paste an image with Ctrl+V. Each slot has a remove button, and slots can be reordered by drag.
+- Source thumbnails after a pull, with the playhead timecode on the still (for example `01:00:12:04`).
 - Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. On **Audio**, Music, SFX, Video SFX, and Voice pills sit above Model. Video SFX uses the pulled clip as the source.
 - The status line shows the panel version. If that version does not match the running studio, a short notice asks you to close Resolve and re-run `resolve_panel/install.ps1`.
+- **Refresh** re-checks AIMS, Resolve, the model list, and the library. If AIMS was offline and then comes up, the panel reloads models and the library on its own.
 - A model list and a cost, from the same catalog the full app uses.
 - **Generate**, which turns into a progress bar. Click it again to stop waiting.
 - Results. **Session** shows files made since this studio was started, newest first. The one that just finished is selected, so **To Media Pool** sends that file. **Library** shows older files too. Pictures and video show a thumbnail. Audio shows a short name, not the long file name, plus a play button, a scrub bar, and elapsed / total time. Playing one audio result pauses any other. **To Media Pool** puts the file in a bin named **AI Generated**. **To Timeline** places it at the playhead and also puts it in that bin. **Use as source** uses that result for the next edit or video. **Open in app** opens the full studio.
@@ -105,7 +108,8 @@ The messages are split on purpose:
 11. **–**. The badge sits at the bottom right. Start a generate, and the ring runs. Hover shows the card. Click the badge. The bar comes back.
 12. **Pin**, then click around Resolve. The panel stays on top. Pin again and it can go behind.
 13. **Advanced**. The browser opens the full studio.
-14. Close the studio. The AIMS dot goes red and the buttons stop. Start one studio and the dot goes green. Do not start a second copy. The second one should refuse and name port 8000.
+14. Close the studio. The AIMS dot goes red and the buttons stop. Press **Refresh**, or wait: the panel starts AIMS again if it launched it, then reloads models. Do not start a second copy. The second one should refuse and name port 8000.
+15. If the Fal key is missing, the status area says so. **Enhance prompt** can be undone with **Undo**. Ctrl+Enter starts Generate. Esc cancels waiting or closes the extra prompt fields.
 
 ## Remove it
 

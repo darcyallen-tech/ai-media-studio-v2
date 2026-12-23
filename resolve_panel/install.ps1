@@ -68,6 +68,60 @@ try {
         Write-Host "Copied the Resolve link from:"
         Write-Host "  $node"
     }
+    $appRoot = Split-Path -Parent $Source
+    $location = $null
+    $packaged = Join-Path $appRoot "AIMediaStudioV2.exe"
+    $repoScript = Join-Path $appRoot "run_server.py"
+    if (Test-Path -LiteralPath $packaged) {
+        $location = @{
+            kind = "packaged"
+            exe = $packaged
+            cwd = $appRoot
+        }
+    } elseif (Test-Path -LiteralPath $repoScript) {
+        $python = $null
+        $venvPy = Join-Path $appRoot ".venv\Scripts\python.exe"
+        $venvPyW = Join-Path $appRoot ".venv\Scripts\pythonw.exe"
+        if (Test-Path -LiteralPath $venvPyW) { $python = $venvPyW }
+        elseif (Test-Path -LiteralPath $venvPy) { $python = $venvPy }
+        if (-not $python) {
+            $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+            if ($pyLauncher) {
+                try {
+                    $python = (& py -3 -c "import sys; print(sys.executable)").Trim()
+                } catch {
+                    $python = $null
+                }
+            }
+        }
+        if (-not $python) {
+            $cmd = Get-Command python -ErrorAction SilentlyContinue
+            if ($cmd) { $python = $cmd.Source }
+        }
+        if (-not $python) {
+            $cmd3 = Get-Command python3 -ErrorAction SilentlyContinue
+            if ($cmd3) { $python = $cmd3.Source }
+        }
+        if ($python -and ($python -like "*python.exe")) {
+            $pythonw = $python -replace "python\.exe$", "pythonw.exe"
+            if (Test-Path -LiteralPath $pythonw) { $python = $pythonw }
+        }
+        if ($python) {
+            $location = @{
+                kind = "repo"
+                python = $python
+                script = $repoScript
+                cwd = $appRoot
+            }
+        }
+    }
+    if ($location) {
+        $json = $location | ConvertTo-Json -Compress
+        Set-Content -LiteralPath (Join-Path $Dest "aims-location.json") -Value $json -Encoding UTF8
+        Write-Host "Recorded the AI Media Studio location for auto-start."
+    } else {
+        Write-Host "Couldn't record where AI Media Studio lives. The panel can still start it if AIMS_APP_PATH is set."
+    }
 } catch {
     Write-Host "Couldn't write the plugin folder."
     Write-Host $_.Exception.Message
