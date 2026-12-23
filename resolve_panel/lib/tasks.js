@@ -48,6 +48,25 @@ function nanoExtra(endpoint, fields) {
 
 function sourceFor(task, sources, audioKind) {
   const bag = sources || {};
+  if (bag.start_still || bag.end_still || bag.source_video || (bag.ref_images && bag.ref_images.length)) {
+    if (task === "extend" || (task === "audio" && audioKind === "video_sfx")) {
+      return bag.source_video && bag.source_video.path
+        ? bag.source_video
+        : bag.source_video
+          ? { path: bag.source_video, kind: "video" }
+          : null;
+    }
+    const start = bag.start_still && (bag.start_still.path || bag.start_still);
+    if (task === "upscale") {
+      if (bag.start_still) return typeof bag.start_still === "string" ? { path: bag.start_still, kind: "image" } : bag.start_still;
+      if (bag.source_video) return typeof bag.source_video === "string" ? { path: bag.source_video, kind: "video" } : bag.source_video;
+    }
+    if (start) return typeof bag.start_still === "string" ? { path: bag.start_still, kind: "image" } : bag.start_still;
+    if (bag.ref_images && bag.ref_images[0]) {
+      const first = bag.ref_images[0];
+      return typeof first === "string" ? { path: first, kind: "image" } : first;
+    }
+  }
   const rows = [bag.used, bag.frame, bag.clip].filter(Boolean);
   const images = rows.filter((row) => row.kind === "image" || row.kind === "svg");
   const videos = rows.filter((row) => row.kind === "video");
@@ -57,6 +76,37 @@ function sourceFor(task, sources, audioKind) {
   if (task === "upscale") return images[0] || videos[0] || null;
   if (task === "audio" && audioKind === "video_sfx") return videos[0] || null;
   return null;
+}
+
+function pathOf(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  return value.path ? String(value.path) : "";
+}
+
+function slotsFrom(task, source, settings) {
+  const input = settings || {};
+  if (input.slots && typeof input.slots === "object") {
+    const given = input.slots;
+    const slots = {};
+    if (given.start_still) slots.start_still = pathOf(given.start_still);
+    if (given.end_still) slots.end_still = pathOf(given.end_still);
+    if (given.source_video) slots.source_video = pathOf(given.source_video);
+    const refs = Array.isArray(given.ref_images) ? given.ref_images.map(pathOf).filter(Boolean) : [];
+    if (refs.length) slots.ref_images = refs;
+    return slots;
+  }
+  if (source && (source.start_still || source.end_still || source.source_video || source.ref_images)) {
+    return slotsFrom(task, null, { slots: source });
+  }
+  const slots = {};
+  if (task === "edit" && source) slots.start_still = source.path;
+  if (task === "video" && source) slots.start_still = source.path;
+  if (task === "extend" && source) slots.source_video = source.path;
+  if (task === "audio" && input.audioKind === "video_sfx" && source) {
+    slots.source_video = source.path;
+  }
+  return slots;
 }
 
 function missingSource(task, source, audioKind) {
@@ -101,13 +151,7 @@ function buildRequest(task, model, settings, source) {
     };
   }
   const query = catalogQuery(task, source, input.audioKind);
-  const slots = {};
-  if (task === "edit" && source) slots.start_still = source.path;
-  if (task === "video" && source) slots.start_still = source.path;
-  if (task === "extend" && source) slots.source_video = source.path;
-  if (task === "audio" && input.audioKind === "video_sfx" && source) {
-    slots.source_video = source.path;
-  }
+  const slots = slotsFrom(task, source, input);
   if (input.maskPath) slots.mask = input.maskPath;
   const extra = nanoExtra(chosen.endpoint, input.nano) || {};
   const variations = Number(input.variations) || 1;
@@ -141,4 +185,5 @@ module.exports = {
   missingSource,
   catalogQuery,
   buildRequest,
+  slotsFrom,
 };

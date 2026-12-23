@@ -142,7 +142,7 @@ Reuse the same kitchen still for I2I, then I2V, without hunting the folder.
 
 Not required.
 
-**In-Resolve panel.** The Windows zip includes `resolve_panel`. Quit Resolve, open PowerShell in that folder, and run `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Then start Resolve Studio and choose **Workspace > Workflow Integrations > AI Media Studio**. If the panel says its version does not match the studio, close Resolve and run `install.ps1` again from the new zip. Full steps: [docs/resolve_panel.md](docs/resolve_panel.md).
+**In-Resolve panel.** The Windows zip includes `resolve_panel`. Quit Resolve, open PowerShell in that folder, and run `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Then start Resolve Studio and choose **Workspace > Workflow Integrations > AI Media Studio**. The panel starts the studio if it is not already running. If the panel says its version does not match the studio, close Resolve and run `install.ps1` again from the new zip. Full steps: [docs/resolve_panel.md](docs/resolve_panel.md).
 
 **Receive (From Resolve)**
 

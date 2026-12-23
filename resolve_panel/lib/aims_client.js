@@ -102,6 +102,7 @@ async function findAims(ports) {
           version: body.version ? String(body.version) : "",
           spend: body.session_spend || null,
           started_at: body.started_at ? String(body.started_at) : "",
+          keys: body.keys && typeof body.keys === "object" ? body.keys : null,
         });
         continue;
       }
@@ -125,6 +126,8 @@ async function findAims(ports) {
     warning: "",
     spend: null,
     started_at: "",
+    keys: null,
+    starting: false,
       message: stale.length ? staleStudioMessage(stale[0]) : sawOther ? WRONG_APP : NOT_RUNNING,
     };
   }
@@ -140,6 +143,8 @@ async function findAims(ports) {
     ports: found.map((row) => row.port),
     warning,
     spend: primary.spend,
+    keys: primary.keys,
+    starting: false,
     message: warning || `AI Media Studio is running on port ${primary.port}.`,
   };
 }
@@ -405,6 +410,69 @@ async function importLocalPath(port, filePath) {
   }
 }
 
+function multipartBody(filename, mime, bytes) {
+  const boundary = `----aims${Date.now()}${Math.random().toString(16).slice(2)}`;
+  const name = String(filename || "paste.png").replace(/"/g, "");
+  const type = mime || "application/octet-stream";
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`,
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return {
+    boundary,
+    payload: Buffer.concat([head, Buffer.from(bytes), tail]),
+  };
+}
+
+function postMultipart(port, pathname, filename, mime, bytes) {
+  const packed = multipartBody(filename, mime, bytes);
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      `${baseUrl(port)}${pathname}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": `multipart/form-data; boundary=${packed.boundary}`,
+          "Content-Length": packed.payload.length,
+        },
+        timeout: 20000,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          try {
+            resolve({ status: res.statusCode || 0, body: text ? JSON.parse(text) : null });
+          } catch (err) {
+            reject(new Error("AI Media Studio returned something that isn't a status message."));
+          }
+        });
+      },
+    );
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("timed out"));
+    });
+    req.write(packed.payload);
+    req.end();
+  });
+}
+
+async function importBytes(port, filename, mime, bytes) {
+  try {
+    const response = await postMultipart(port, "/library/import", filename, mime, bytes);
+    const items = response.body && Array.isArray(response.body.items) ? response.body.items : [];
+    if (response.status >= 400 || !items.length) {
+      return { ok: false, message: messageFrom(response.body, "Couldn't add that image."), item: null };
+    }
+    return { ok: true, message: `Added “${items[0].name}”.`, item: items[0] };
+  } catch (err) {
+    return { ok: false, message: "Couldn't reach AI Media Studio.", item: null };
+  }
+}
+
 async function getJson(port, pathAndQuery) {
   try {
     const response = await requestJson(`${baseUrl(port)}${pathAndQuery}`, { timeoutMs: 20000 });
@@ -431,6 +499,7 @@ module.exports = {
   ingest,
   getJson,
   importLocalPath,
+  importBytes,
   queryString,
   sendPayload,
   linkFromItem,

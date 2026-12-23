@@ -1,9 +1,10 @@
 "use strict";
 
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("aims", {
   status: () => ipcRenderer.invoke("aims:status"),
+  refresh: () => ipcRenderer.invoke("aims:refresh"),
   setLayout: (layout) => ipcRenderer.invoke("aims:layout", layout),
   setPinned: (pinned) => ipcRenderer.invoke("aims:pin", pinned),
   minimize: () => ipcRenderer.invoke("aims:minimize"),
@@ -12,6 +13,15 @@ contextBridge.exposeInMainWorld("aims", {
   advanced: () => ipcRenderer.invoke("aims:advanced"),
   pull: (mode) => ipcRenderer.invoke("aims:pull", mode),
   browse: () => ipcRenderer.invoke("aims:browse"),
+  importPath: (filePath) => ipcRenderer.invoke("aims:import-path", filePath),
+  importBytes: (payload) => ipcRenderer.invoke("aims:import-bytes", payload),
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch (err) {
+      return "";
+    }
+  },
   models: (query) => ipcRenderer.invoke("aims:models", query),
   estimate: (query) => ipcRenderer.invoke("aims:estimate", query),
   enhance: (body) => ipcRenderer.invoke("aims:enhance", body),

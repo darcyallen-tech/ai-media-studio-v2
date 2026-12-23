@@ -1,12 +1,15 @@
 "use strict";
 
 const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require("electron");
+const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const client = require("./lib/aims_client");
+const launch = require("./lib/aims_launch");
 const layout = require("./lib/layout");
 const tasks = require("./lib/tasks");
+const slots = require("./lib/slots");
 const bridge = require("./lib/resolve_bridge");
 const preview = require("./lib/preview");
 const panelVersion = require("./lib/version");
@@ -22,6 +25,15 @@ let bridgeState = {
 let bridgeReady = null;
 let activeRequest = null;
 let applyingLayout = false;
+let launchState = {
+  starting: false,
+  startedAt: 0,
+  ownedByPanel: false,
+  handedOff: false,
+  pid: 0,
+  child: null,
+  error: "",
+};
 let windowState = {
   layout: "horizontal",
   pinned: false,
@@ -177,28 +189,113 @@ function senderOk(event) {
   return !!(mainWindow && event && event.senderFrame === mainWindow.webContents.mainFrame);
 }
 
+function lockFile() {
+  return path.join(app.getPath("userData"), launch.LOCK_FILE);
+}
+
+function persistLock() {
+  if (!launchState.ownedByPanel || !launchState.pid) {
+    launch.clearLock(lockFile());
+    return;
+  }
+  launch.writeLock(
+    lockFile(),
+    launch.lockPayload(launchState.pid, { handedOff: launchState.handedOff }),
+  );
+}
+
+function adoptExistingLock() {
+  const saved = launch.readLock(lockFile());
+  const recovered = launch.recoverOwnership(saved);
+  if (recovered.clearLock) launch.clearLock(lockFile());
+  if (recovered.owned) {
+    launchState.ownedByPanel = true;
+    launchState.pid = recovered.pid;
+    launchState.handedOff = false;
+  }
+}
+
+function markHandedOff() {
+  if (!launchState.ownedByPanel) return;
+  launchState.handedOff = true;
+  persistLock();
+}
+
+function stopOwnedServer() {
+  if (!launch.shouldStopOwned(launchState)) {
+    if (launchState.handedOff) launch.clearLock(lockFile());
+    return;
+  }
+  const plan = launch.stopCommand(launchState.pid, process.platform);
+  if (plan) {
+    try {
+      if (process.platform === "win32") {
+        spawn(plan.command, plan.args, { windowsHide: true, stdio: "ignore" });
+      } else {
+        process.kill(launchState.pid, "SIGTERM");
+      }
+    } catch (err) {
+      // The studio may already have exited.
+    }
+  }
+  launchState.ownedByPanel = false;
+  launchState.pid = 0;
+  launch.clearLock(lockFile());
+}
+
+function startAims() {
+  if (launchState.starting) return;
+  const plan = launch.resolveLaunch({ pluginDir: __dirname, env: process.env });
+  if (!plan) {
+    launchState.error = launch.MISSING_APP;
+    launchState.starting = false;
+    return;
+  }
+  try {
+    const child = spawn(plan.command, plan.args, launch.spawnOptions(plan));
+    child.unref();
+    launchState.child = child;
+    launchState.pid = child.pid || 0;
+    launchState.ownedByPanel = !!launchState.pid;
+    launchState.handedOff = false;
+    launchState.starting = true;
+    launchState.startedAt = Date.now();
+    launchState.error = "";
+    persistLock();
+    child.on("exit", () => {
+      if (launchState.child === child) launchState.child = null;
+    });
+  } catch (err) {
+    launchState.starting = false;
+    launchState.error = launch.MISSING_APP;
+  }
+}
+
 async function studio() {
-  return client.findAims();
+  const found = await client.findAims();
+  if (found.ok) {
+    launchState.starting = false;
+    launchState.error = "";
+    return found;
+  }
+  if (process.env.AIMS_PANEL_PREVIEW === "1") return found;
+  if (!launchState.starting) startAims();
+  if (launchState.starting && Date.now() - launchState.startedAt < launch.START_TIMEOUT_MS) {
+    return {
+      ...found,
+      ok: false,
+      starting: true,
+      message: launch.STARTING_MESSAGE,
+    };
+  }
+  launchState.starting = false;
+  if (launchState.error) return { ...found, starting: false, message: launchState.error };
+  return found;
 }
 
 function normalizeModels(body) {
   const rows = (body && (body.models || body.items)) || [];
-  return rows.map((row) => ({
-    id: row.id,
-    label: row.label,
-    endpoint: row.endpoint || "",
-    aspect_choices: row.aspect_choices || [],
-    resolution_choices: row.resolution_choices || row.factor_choices || [],
-    duration_enum: row.duration_enum || [],
-    default_aspect: row.default_aspect || "",
-    default_resolution: row.default_resolution || row.default_factor || "",
-    default_duration: row.default_duration || "",
-    default_factor: row.default_factor || "",
-    supports_audio: !!row.supports_audio,
-    supports_mask: !!row.supports_mask,
-    kind: row.kind || "",
-    notes: row.notes || "",
-  }));
+  return rows.map((row) => slots.normalizeModel(row));
 }
 
 function createWindow() {
@@ -287,6 +384,27 @@ app.whenReady().then(() => {
       layout: windowState.layout,
       pinned: windowState.pinned,
       panel_version: panelVersion.PANEL_VERSION,
+      falHint: launch.falKeyMissing(aims) ? launch.FAL_KEY_HINT : "",
+    };
+  });
+
+  ipcMain.handle("aims:refresh", async (event) => {
+    if (!senderOk(event)) throw new Error("Unknown window");
+    if (!bridgeState.inside) {
+      bridgeReady = null;
+      resolveObj = null;
+    }
+    const aims = await studio();
+    const host = bridgeState.inside && resolveObj ? await bridge.hostStatus(resolveObj) : await ensureBridge();
+    if (host) bridgeState = host;
+    return {
+      aims,
+      resolve: bridgeState,
+      spend: aims.spend && aims.spend.label ? aims.spend.label : "$0.00",
+      layout: windowState.layout,
+      pinned: windowState.pinned,
+      panel_version: panelVersion.PANEL_VERSION,
+      falHint: launch.falKeyMissing(aims) ? launch.FAL_KEY_HINT : "",
     };
   });
 
@@ -331,6 +449,7 @@ app.whenReady().then(() => {
     if (!senderOk(event)) throw new Error("Unknown window");
     const aims = await studio();
     const port = aims.port || 8000;
+    markHandedOff();
     await shell.openExternal(`http://127.0.0.1:${port}/`);
     return { ok: true };
   });
@@ -346,6 +465,10 @@ app.whenReady().then(() => {
         if (!read.ok) return read;
         const saved = await client.ingest(aims.port, read.payload);
         if (saved.ok && read.note) saved.message = `${saved.message} ${read.note}`;
+        if (saved.ok && read.payload) {
+          saved.timecode = read.payload.timecode || "";
+          saved.fps = read.payload.fps || null;
+        }
         return saved;
       }
       const read = await bridge.selectedClip(resolveObj);
@@ -368,6 +491,23 @@ app.whenReady().then(() => {
     });
     if (picked.canceled || !picked.filePaths[0]) return { ok: false, message: "" };
     return client.importLocalPath(aims.port, picked.filePaths[0]);
+  });
+
+  ipcMain.handle("aims:import-path", async (event, filePath) => {
+    if (!senderOk(event)) throw new Error("Unknown window");
+    const aims = await studio();
+    if (!aims.ok) return { ok: false, message: aims.message };
+    if (!filePath) return { ok: false, message: "Couldn't read that file." };
+    return client.importLocalPath(aims.port, filePath);
+  });
+
+  ipcMain.handle("aims:import-bytes", async (event, payload) => {
+    if (!senderOk(event)) throw new Error("Unknown window");
+    const aims = await studio();
+    if (!aims.ok) return { ok: false, message: aims.message };
+    const bytes = payload && payload.bytes ? Buffer.from(payload.bytes) : null;
+    if (!bytes || !bytes.length) return { ok: false, message: "The clipboard had no image." };
+    return client.importBytes(aims.port, (payload && payload.name) || "paste.png", (payload && payload.mime) || "image/png", bytes);
   });
 
   ipcMain.handle("aims:models", async (event, query) => {
@@ -425,7 +565,8 @@ app.whenReady().then(() => {
     if (!senderOk(event)) throw new Error("Unknown window");
     const aims = await studio();
     if (!aims.ok) return { ok: false, error: aims.message };
-    const built = tasks.buildRequest(payload.task, payload.model, payload.settings, payload.source);
+    const settings = Object.assign({}, payload.settings || {}, payload.slots ? { slots: payload.slots } : {});
+    const built = tasks.buildRequest(payload.task, payload.model, settings, payload.source);
     const url = `${clientPath(aims.port)}${built.route === "tool" ? "/tools" : "/generate"}`;
     try {
       const response = await client.requestJson(url, {
@@ -507,7 +648,9 @@ app.whenReady().then(() => {
     mainWindow.setPosition(Math.round(x + Number(dx || 0)), Math.round(y + Number(dy || 0)));
   });
 
+  adoptExistingLock();
   createWindow();
+  studio().catch(() => {});
 });
 
 function clientPath(port) {
@@ -516,4 +659,8 @@ function clientPath(port) {
 
 app.on("window-all-closed", () => {
   app.quit();
+});
+
+app.on("will-quit", () => {
+  stopOwnedServer();
 });

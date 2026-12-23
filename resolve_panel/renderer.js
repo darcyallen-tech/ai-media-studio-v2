@@ -13,9 +13,7 @@ const ui = {
   task: "edit",
   models: [],
   modelId: "",
-  frame: null,
-  clip: null,
-  used: null,
+  slots: { start_still: null, end_still: null, source_video: null, ref_images: [] },
   results: [],
   freshItems: [],
   libraryItems: [],
@@ -25,9 +23,14 @@ const ui = {
   generating: false,
   newCount: 0,
   connected: false,
+  starting: false,
+  resolveInside: false,
   audioKind: "music",
   maskOn: false,
   estimateTimer: null,
+  pollTimer: null,
+  enhanceUndo: { original: "", prompt: "", canUndo: false },
+  dragSlot: null,
   panelVersion: (window.aimsVersion && window.aimsVersion.PANEL_VERSION) || "",
 };
 
@@ -36,6 +39,14 @@ const audioPlayer = window.aimsAudioPlayer
   : null;
 
 const $ = (id) => document.getElementById(id);
+
+function slotsApi() {
+  return window.aimsSlots;
+}
+
+function uxApi() {
+  return window.aimsPanelUx;
+}
 
 function setLog(text) {
   $("log").textContent = text || "";
@@ -49,17 +60,77 @@ function mediaUrl(item) {
   return "";
 }
 
-function paintCard(button, item, emptyLabel) {
-  button.classList.toggle("empty", !item);
-  button.classList.toggle("on", !!(item && ui.used && item.path && ui.used.path === item.path));
-  button.style.backgroundImage = item && mediaUrl(item) ? `url("${mediaUrl(item)}")` : "";
-  const label = item ? item.timecode || item.name || emptyLabel : emptyLabel;
-  button.innerHTML = `<span class="card-label">${label}</span>`;
+function currentPlan() {
+  const api = slotsApi();
+  return api ? api.slotPlan(ui.task, selectedModel(), currentAudioKind()) : [];
 }
 
 function paintSources() {
-  paintCard($("frame-card"), ui.frame, "Playhead frame");
-  paintCard($("clip-card"), ui.clip, "Clip");
+  const api = slotsApi();
+  const strip = $("slot-strip");
+  strip.innerHTML = "";
+  const plan = currentPlan();
+  plan.forEach((spec) => {
+    const item = api ? api.readSlot(ui.slots, spec) : null;
+    const card = document.createElement("div");
+    card.className = "slot" + (item ? "" : " empty");
+    card.dataset.slot = spec.id;
+    card.draggable = !!item;
+    const role = document.createElement("span");
+    role.className = "slot-role";
+    role.textContent = spec.label;
+    card.appendChild(role);
+    if (item) {
+      const src = mediaUrl(item);
+      if (src) {
+        const img = document.createElement("img");
+        img.className = "thumb";
+        img.alt = "";
+        img.src = src;
+        card.appendChild(img);
+      }
+      const label = document.createElement("span");
+      label.className = "card-label";
+      const ux = uxApi();
+      label.textContent =
+        spec.role === "start_still" && ui.task !== "upscale"
+          ? (ux ? ux.playheadLabel(item, item.fps) : item.timecode || item.name || spec.label)
+          : item.timecode || item.name || spec.label;
+      card.appendChild(label);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "slot-remove";
+      remove.title = "Remove";
+      remove.textContent = "×";
+      remove.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        ui.slots = api.clearSlot(ui.slots, spec);
+        paintSources();
+        paintActions();
+        loadModels();
+      });
+      card.appendChild(remove);
+      card.addEventListener("dragstart", (event) => {
+        ui.dragSlot = spec;
+        event.dataTransfer.setData("application/x-aims-slot", spec.id);
+        event.dataTransfer.effectAllowed = "move";
+      });
+    }
+    card.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      card.classList.add("drop-hover");
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("drop-hover"));
+    card.addEventListener("drop", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      card.classList.remove("drop-hover");
+      document.body.classList.remove("drop-target");
+      handleDrop(event, spec);
+    });
+    strip.appendChild(card);
+  });
 }
 
 function audioKindApi() {
@@ -83,27 +154,44 @@ function paintVersion(status) {
   notice.textContent = text;
 }
 
+function paintHint(status) {
+  const hint = $("status-hint");
+  const aims = (status && status.aims) || {};
+  let text = "";
+  if (aims.starting) text = "Starting AIMS…";
+  else if (status && status.falHint) text = status.falHint;
+  else if (aims.ok && aims.keys && aims.keys.fal === false) {
+    text = "Fal key is missing. Open AI Media Studio Settings, paste the Fal key, then press Refresh.";
+  }
+  hint.hidden = !text;
+  hint.textContent = text;
+}
+
 function paintStatus(status) {
   const aims = status.aims || {};
   const resolve = status.resolve || {};
+  const wasConnected = ui.connected;
   ui.connected = !!aims.ok;
+  ui.starting = !!aims.starting;
+  ui.resolveInside = !!resolve.inside;
   ui.base = aims.ok ? `http://127.0.0.1:${aims.port}` : "";
   if (aims.started_at) {
     const parsed = Date.parse(aims.started_at);
     if (Number.isFinite(parsed)) ui.sessionStart = parsed;
   }
-  $("aims-dot").className = "dot" + (aims.ok ? (aims.warning ? " warn" : " ok") : "");
-  $("aims-label").textContent = aims.ok ? `AIMS :${aims.port}` : "AIMS offline";
+  $("aims-dot").className = "dot" + (aims.ok ? (aims.warning ? " warn" : " ok") : aims.starting ? " starting" : "");
+  $("aims-label").textContent = aims.ok ? `AIMS :${aims.port}` : aims.starting ? "Starting AIMS…" : "AIMS offline";
   $("resolve-dot").className = "dot" + (resolve.inside ? " ok" : "");
   $("resolve-label").textContent = resolve.detail || "Resolve offline";
   const spend = status.spend || (aims.spend && aims.spend.label) || "$0.00";
   $("spend").textContent = `Session ${spend}`;
   $("pin").classList.toggle("on", !!status.pinned);
   applyLayout(status.layout || "horizontal", status.showCard);
-  $("pull-clip").disabled = !ui.connected || ui.generating;
-  $("pull-frame").disabled = !ui.connected || ui.generating;
+  paintHint(status);
+  paintActions();
   paintVersion(status);
   if (aims.warning) setLog(aims.warning);
+  return { becameOnline: !wasConnected && ui.connected };
 }
 
 function selectedModel() {
@@ -153,6 +241,7 @@ function paintModelFields() {
   $("perception-target").hidden = card !== "perception" || $("perception").value !== "instance_segmentation";
   $("mask-toggle").hidden = task !== "edit";
   if (model) $("cost").textContent = ui.cost || "";
+  paintSources();
 }
 
 function paintAudioKindPills() {
@@ -360,6 +449,7 @@ function paintResults() {
     }
     card.dataset.path = api ? api.pathKey(item.path) : String(item.path || "");
     card.className = "card" + (selected ? " selected" : "") + (audio ? " audio" : "") + (!src && item.kind === "video" ? " video-fallback" : "");
+    card.draggable = true;
     if (src && !audio) {
       const img = document.createElement("img");
       img.className = "thumb";
@@ -378,6 +468,10 @@ function paintResults() {
     label.textContent = displayName(item);
     card.appendChild(label);
     card.addEventListener("click", () => selectResult(item));
+    card.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("application/x-aims-item", JSON.stringify(item));
+      event.dataTransfer.effectAllowed = "copy";
+    });
     if (audio) {
       card.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -392,10 +486,38 @@ function paintResults() {
   syncAudioPlayers();
 }
 
+function sourceProblem() {
+  const source = currentSource();
+  const audioKind = currentAudioKind();
+  if (ui.task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
+  if (ui.task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
+  if (ui.task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
+  if (ui.task === "audio" && audioKind === "video_sfx" && !source) {
+    return "Pull a clip first. Video SFX needs a video.";
+  }
+  const promptOptional = ui.task === "upscale" || (ui.task === "audio" && audioKind === "video_sfx");
+  if (!promptOptional && !$("prompt").value.trim()) return "Enter a prompt first.";
+  if (!selectedModel()) return "Pick a model first.";
+  return "";
+}
+
 function paintGenerate() {
   const button = $("generate");
   button.classList.toggle("busy", ui.generating);
-  button.disabled = !ui.connected && !ui.preview;
+  const ux = uxApi();
+  const reason = ux
+    ? ux.generateDisabledReason({
+        preview: ui.preview,
+        starting: ui.starting,
+        connected: ui.connected,
+        generating: ui.generating,
+        problem: sourceProblem(),
+      })
+    : !ui.connected && !ui.preview
+      ? "AI Media Studio is offline."
+      : "";
+  button.disabled = !!reason && !ui.generating;
+  button.title = reason || (ui.generating ? "Stop waiting" : "Generate");
   button.innerHTML = ui.generating
     ? `<span class="bar"></span><span>${ui.progress || "Cancel"}</span>`
     : "Generate";
@@ -407,17 +529,36 @@ function paintGenerate() {
   $("badge-title").textContent = (selectedModel() && selectedModel().label) || "AI Media Studio";
 }
 
+function paintActions() {
+  const ux = uxApi();
+  const pullReason = ux
+    ? ux.pullDisabledReason({
+        preview: ui.preview,
+        starting: ui.starting,
+        connected: ui.connected,
+        generating: ui.generating,
+      })
+    : !ui.connected || ui.generating
+      ? "AI Media Studio is offline."
+      : "";
+  $("pull-clip").disabled = !!pullReason;
+  $("pull-frame").disabled = !!pullReason;
+  $("pull-clip").title = pullReason || (ui.resolveInside ? "Pull the selected clip" : "Resolve is disconnected. Pull will try the studio.");
+  $("pull-frame").title = pullReason || (ui.resolveInside ? "Grab the playhead frame" : "Resolve is disconnected. Pull will try the studio.");
+  paintGenerate();
+  const generateReason = $("generate").title;
+  $("action-hint").textContent = ui.generating ? "" : generateReason === "Generate" ? "" : generateReason;
+}
+
 function currentSource() {
-  const rows = [ui.used, ui.frame, ui.clip].filter(Boolean);
-  const images = rows.filter((row) => row.kind === "image" || row.kind === "svg");
-  const videos = rows.filter((row) => row.kind === "video");
-  if (ui.task === "edit" || ui.task === "video") return images[0] || null;
-  if (ui.task === "extend") return videos[0] || null;
-  if (ui.task === "upscale") return images[0] || videos[0] || null;
-  if (ui.task === "audio" && currentAudioKind() === "video_sfx") {
-    return videos[0] || null;
-  }
-  return null;
+  const api = slotsApi();
+  if (api) return api.primarySource(ui.task, ui.slots, currentAudioKind());
+  return ui.slots.start_still || ui.slots.source_video || null;
+}
+
+function currentSlotPaths() {
+  const api = slotsApi();
+  return api ? api.slotPaths(ui.slots) : { start_still: "", end_still: "", source_video: "", ref_images: [] };
 }
 
 function catalogQuery() {
@@ -481,19 +622,9 @@ async function refreshLibrary(selectPath) {
   showResults(selectPath);
 }
 
-function sourceProblem() {
-  const source = currentSource();
-  const audioKind = currentAudioKind();
-  if (ui.task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
-  if (ui.task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
-  if (ui.task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
-  if (ui.task === "audio" && audioKind === "video_sfx" && !source) {
-    return "Pull a clip first. Video SFX needs a video.";
-  }
-  const promptOptional = ui.task === "upscale" || (ui.task === "audio" && audioKind === "video_sfx");
-  if (!promptOptional && !$("prompt").value.trim()) return "Enter a prompt first.";
-  if (!selectedModel()) return "Pick a model first.";
-  return "";
+async function reloadCatalog() {
+  await loadModels();
+  await refreshLibrary();
 }
 
 async function maskPath() {
@@ -525,6 +656,7 @@ function tabs() {
       tabs();
       paintModelFields();
       await loadModels();
+      paintActions();
     });
     bar.appendChild(button);
   });
@@ -534,20 +666,49 @@ function applyLayout(layout, showCard) {
   document.body.className = `layout-${layout || "horizontal"}` + (ui.generating ? " generating" : "") + (showCard ? " show-card" : "");
 }
 
-function rememberPull(mode, result) {
-  const item = result.items && result.items[0];
-  if (!item) return;
-  const card = {
+function cardFromItem(item, extra) {
+  return {
     name: (item.resolve && item.resolve.clip_name) || item.name,
     kind: item.kind,
     path: item.path,
     thumb_url: item.thumb_url,
     url: item.url,
-    timecode: item.resolve && item.resolve.record_frame != null ? String(item.resolve.record_frame) : "",
+    thumb: item.thumb,
+    fps: (extra && extra.fps) || item.fps || (item.resolve && item.resolve.fps) || 24,
+    record_frame: item.resolve && item.resolve.record_frame,
+    resolve: item.resolve || null,
+    timecode: (extra && extra.timecode) || item.timecode || (item.resolve && item.resolve.timecode) || "",
   };
-  if (mode === "frame" || item.kind === "image") ui.frame = card;
-  else ui.clip = card;
+}
+
+function placeCard(item, prefer) {
+  const api = slotsApi();
+  if (!api || !item) return;
+  const plan = currentPlan();
+  let target = null;
+  if (prefer === "frame") target = plan.find((row) => row.role === "start_still") || plan.find((row) => row.accepts === "image");
+  if (prefer === "clip") target = plan.find((row) => row.role === "source_video") || null;
+  if (prefer === "clip" && !target && item.kind !== "video") {
+    target = plan.find((row) => row.role === "start_still");
+  }
+  if (prefer === "clip" && !target && item.kind === "video") {
+    ui.slots = api.cloneSlots(ui.slots);
+    ui.slots.source_video = item;
+    paintSources();
+    paintActions();
+    return;
+  }
+  ui.slots = api.placeItem(ui.slots, plan, item, target);
   paintSources();
+  paintActions();
+}
+
+function rememberPull(mode, result) {
+  const item = result.items && result.items[0];
+  if (!item) return;
+  const card = cardFromItem(item, { timecode: result.timecode, fps: result.fps });
+  if (mode === "frame" || item.kind === "image") placeCard(card, "frame");
+  else placeCard(card, "clip");
 }
 
 async function pull(mode) {
@@ -555,6 +716,103 @@ async function pull(mode) {
   const result = await window.aims.pull(mode);
   setLog((result && result.message) || "Pull failed.");
   if (result && result.ok) rememberPull(mode, result);
+}
+
+async function importDroppedFile(file) {
+  if (!file || !window.aims) return null;
+  const path = window.aims.pathForFile ? window.aims.pathForFile(file) : file.path;
+  if (path) {
+    const result = await window.aims.importPath(path);
+    if (result && result.item) return cardFromItem(result.item);
+    if (result && result.message) setLog(result.message);
+    return null;
+  }
+  const buffer = await file.arrayBuffer();
+  const result = await window.aims.importBytes({
+    name: file.name || "drop.png",
+    mime: file.type || "image/png",
+    bytes: Array.from(new Uint8Array(buffer)),
+  });
+  if (result && result.item) return cardFromItem(result.item);
+  if (result && result.message) setLog(result.message);
+  return null;
+}
+
+async function handleDrop(event, spec) {
+  const api = slotsApi();
+  if (!api) return;
+  const slotId = event.dataTransfer.getData("application/x-aims-slot");
+  if (slotId && ui.dragSlot) {
+    const plan = currentPlan();
+    const toSpec = spec || plan.find((row) => row.id === slotId);
+    ui.slots = api.reorderSlots(ui.slots, ui.dragSlot, toSpec);
+    ui.dragSlot = null;
+    paintSources();
+    return;
+  }
+  const raw = event.dataTransfer.getData("application/x-aims-item");
+  if (raw) {
+    try {
+      const item = cardFromItem(JSON.parse(raw));
+      ui.slots = api.placeItem(ui.slots, currentPlan(), item, spec);
+      paintSources();
+      paintActions();
+      setLog(`Using “${item.name}” as the source.`);
+    } catch (err) {
+      setLog("Couldn't use that result.");
+    }
+    return;
+  }
+  const files = event.dataTransfer.files;
+  if (files && files[0]) {
+    const card = await importDroppedFile(files[0]);
+    if (card) {
+      ui.slots = api.placeItem(ui.slots, currentPlan(), card, spec);
+      paintSources();
+      paintActions();
+    }
+  }
+}
+
+function wireDropPaste() {
+  const stop = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("dragover", (event) => {
+    stop(event);
+    document.body.classList.add("drop-target");
+  });
+  window.addEventListener("dragleave", (event) => {
+    if (event.target === document || event.target === document.body) {
+      document.body.classList.remove("drop-target");
+    }
+  });
+  window.addEventListener("drop", (event) => {
+    stop(event);
+    document.body.classList.remove("drop-target");
+    handleDrop(event, null);
+  });
+  window.addEventListener("paste", async (event) => {
+    const items = event.clipboardData && event.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.indexOf("image/") === 0) {
+        event.preventDefault();
+        const file = item.getAsFile();
+        if (!file) return;
+        const card = await importDroppedFile(file);
+        if (card) {
+          const api = slotsApi();
+          ui.slots = api.placeItem(ui.slots, currentPlan(), card, null);
+          paintSources();
+          paintActions();
+          setLog("Pasted an image into the source slots.");
+        }
+        return;
+      }
+    }
+  });
 }
 
 function wireMask() {
@@ -618,8 +876,10 @@ function wireBadgeDrag() {
 function applyPreview(status) {
   ui.preview = true;
   ui.connected = true;
-  ui.frame = status.frame;
-  ui.clip = status.clip;
+  const api = slotsApi();
+  ui.slots = api ? api.emptySlots() : ui.slots;
+  if (status.frame) ui.slots.start_still = status.frame;
+  if (status.clip) ui.slots.source_video = status.clip;
   ui.results = status.results || [];
   ui.selected = ui.results[0] || null;
   ui.models = status.model ? [status.model] : [];
@@ -647,68 +907,31 @@ function applyPreview(status) {
   document.body.dataset.ready = "1";
 }
 
-async function boot() {
-  tabs();
-  wireMask();
-  wireBadgeDrag();
-  if (audioPlayer) audioPlayer.subscribe(() => syncAudioPlayers());
-  paintVersion({ panel_version: ui.panelVersion, aims: { ok: false } });
-  if (!window.aims) {
-    setLog("Open this panel from Resolve's Workspace menu.");
-    return;
-  }
-  const status = await window.aims.status();
-  if (status && status.preview) {
-    applyPreview(status);
-    return;
-  }
-  paintStatus(status);
-  await loadModels();
-  await refreshLibrary();
-  document.body.dataset.ready = "1";
-  setInterval(async () => {
-    const next = await window.aims.status();
-    paintStatus(next);
-  }, 8000);
+function pollDelay(status) {
+  const aims = status && status.aims;
+  if (aims && aims.starting) return 500;
+  if (!aims || !aims.ok) return 2000;
+  return 8000;
 }
 
-$("prompt").addEventListener("input", () => {
-  $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
-});
-$("model").addEventListener("change", () => {
-  ui.modelId = $("model").value;
-  paintModelFields();
-  scheduleEstimate();
-});
-["aspect", "resolution", "duration", "variations"].forEach((id) => {
-  $(id).addEventListener("change", () => {
-    scheduleEstimate();
-  });
-});
-$("perception").addEventListener("change", paintModelFields);
-$("negative-toggle").addEventListener("click", () => {
-  $("negative").hidden = !$("negative").hidden;
-});
-$("mask-toggle").addEventListener("click", () => {
-  ui.maskOn = !ui.maskOn;
-  $("mask-box").hidden = !ui.maskOn;
-  $("mask-toggle").textContent = ui.maskOn ? "Mask: paint" : "Mask: none";
-});
-$("enhance").addEventListener("click", async () => {
-  const model = selectedModel();
-  const query = catalogQuery();
-  setLog("Rewriting the prompt…");
-  const result = await window.aims.enhance({
-    prompt: $("prompt").value.trim(),
-    model_id: model && model.id,
-    mode: query.mode,
-    modality: query.modality,
-  });
-  if (result && result.prompt) $("prompt").value = result.prompt;
-  setLog((result && (result.error || "Prompt updated.")) || "Enhance failed.");
-  $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
-});
-$("generate").addEventListener("click", async () => {
+async function pollStatus() {
+  if (!window.aims) return;
+  const next = await window.aims.status();
+  const change = paintStatus(next);
+  if (change && change.becameOnline) await reloadCatalog();
+  clearTimeout(ui.pollTimer);
+  ui.pollTimer = setTimeout(pollStatus, pollDelay(next));
+}
+
+async function refreshAll() {
+  if (!window.aims) return;
+  const next = window.aims.refresh ? await window.aims.refresh() : await window.aims.status();
+  paintStatus(next);
+  if (next && next.aims && next.aims.ok) await reloadCatalog();
+  else setLog((next && next.aims && next.aims.message) || "AI Media Studio is offline.");
+}
+
+async function runGenerate() {
   if (ui.generating) {
     await window.aims.cancel();
     ui.generating = false;
@@ -719,12 +942,14 @@ $("generate").addEventListener("click", async () => {
   const problem = sourceProblem();
   if (problem) {
     setLog(problem);
+    paintActions();
     return;
   }
   const request = {
     task: ui.task,
     model: selectedModel(),
     source: currentSource(),
+    slots: currentSlotPaths(),
     settings: {
       prompt: $("prompt").value.trim(),
       negative: $("negative").value.trim(),
@@ -775,17 +1000,94 @@ $("generate").addEventListener("click", async () => {
   }
   await refreshLibrary(selectPath);
   paintGenerate();
+}
+
+async function boot() {
+  tabs();
+  wireMask();
+  wireBadgeDrag();
+  wireDropPaste();
+  paintSources();
+  if (audioPlayer) audioPlayer.subscribe(() => syncAudioPlayers());
+  paintVersion({ panel_version: ui.panelVersion, aims: { ok: false } });
+  if (!window.aims) {
+    setLog("Open this panel from Resolve's Workspace menu.");
+    return;
+  }
+  const status = await window.aims.status();
+  if (status && status.preview) {
+    applyPreview(status);
+    return;
+  }
+  const change = paintStatus(status);
+  if (status && status.aims && status.aims.ok) await reloadCatalog();
+  else if (change && change.becameOnline) await reloadCatalog();
+  document.body.dataset.ready = "1";
+  ui.pollTimer = setTimeout(pollStatus, pollDelay(status));
+}
+
+$("prompt").addEventListener("input", () => {
+  $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
+  paintActions();
 });
+$("model").addEventListener("change", () => {
+  ui.modelId = $("model").value;
+  paintModelFields();
+  scheduleEstimate();
+  paintActions();
+});
+["aspect", "resolution", "duration", "variations"].forEach((id) => {
+  $(id).addEventListener("change", () => {
+    scheduleEstimate();
+  });
+});
+$("perception").addEventListener("change", paintModelFields);
+$("negative-toggle").addEventListener("click", () => {
+  $("negative").hidden = !$("negative").hidden;
+});
+$("mask-toggle").addEventListener("click", () => {
+  ui.maskOn = !ui.maskOn;
+  $("mask-box").hidden = !ui.maskOn;
+  $("mask-toggle").textContent = ui.maskOn ? "Mask: paint" : "Mask: none";
+});
+$("enhance").addEventListener("click", async () => {
+  const model = selectedModel();
+  const query = catalogQuery();
+  const api = slotsApi();
+  setLog("Rewriting the prompt…");
+  const previous = $("prompt").value.trim();
+  const result = await window.aims.enhance({
+    prompt: previous,
+    model_id: model && model.id,
+    mode: query.mode,
+    modality: query.modality,
+    image_urls: api ? api.enhanceImagePaths(ui.slots) : [],
+  });
+  const ux = uxApi();
+  ui.enhanceUndo = ux ? ux.rememberEnhance(previous, result) : { original: previous, prompt: result && result.prompt, canUndo: !!(result && result.prompt) };
+  if (result && result.prompt) $("prompt").value = result.prompt;
+  $("undo-enhance").hidden = !ui.enhanceUndo.canUndo;
+  setLog((result && (result.error || "Prompt updated.")) || "Enhance failed.");
+  $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
+  paintActions();
+});
+$("undo-enhance").addEventListener("click", () => {
+  const ux = uxApi();
+  ui.enhanceUndo = ux ? ux.undoEnhance(ui.enhanceUndo) : { prompt: ui.enhanceUndo.original, canUndo: false };
+  $("prompt").value = ui.enhanceUndo.prompt;
+  $("undo-enhance").hidden = true;
+  $("prompt-count").textContent = `${$("prompt").value.length} / 2000`;
+  setLog("Restored the original prompt.");
+  paintActions();
+});
+$("generate").addEventListener("click", () => runGenerate());
 $("pull-clip").addEventListener("click", () => pull("selection"));
 $("pull-frame").addEventListener("click", () => pull("frame"));
+$("refresh").addEventListener("click", () => refreshAll());
 $("add-file").addEventListener("click", async () => {
   const result = await window.aims.browse();
   if (result && result.item) {
-    const item = result.item;
-    const card = { name: item.name, kind: item.kind, path: item.path, thumb_url: item.thumb_url, url: item.url };
-    if (item.kind === "video") ui.clip = card;
-    else ui.frame = card;
-    paintSources();
+    placeCard(cardFromItem(result.item), result.item.kind === "video" ? "clip" : "frame");
   }
   if (result && result.message) setLog(result.message);
 });
@@ -793,10 +1095,7 @@ $("to-pool").addEventListener("click", () => send("pool"));
 $("to-timeline").addEventListener("click", () => send("timeline"));
 $("use-source").addEventListener("click", () => {
   if (!ui.selected) return;
-  ui.used = ui.selected;
-  if (ui.selected.kind === "video") ui.clip = ui.selected;
-  else ui.frame = ui.selected;
-  paintSources();
+  placeCard(cardFromItem(ui.selected), ui.selected.kind === "video" ? "clip" : "frame");
   setLog(`Using “${ui.selected.name}” as the source.`);
 });
 $("open-app").addEventListener("click", () => window.aims.advanced());
@@ -830,6 +1129,30 @@ $("scope-session").addEventListener("click", () => {
 $("scope-library").addEventListener("click", () => {
   ui.scope = "library";
   showResults();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (ui.generating && window.aims) {
+      window.aims.cancel();
+      ui.generating = false;
+      paintGenerate();
+      setLog("Stopped waiting. If the job already started, it may still show up in Results.");
+      return;
+    }
+    if (!$("negative").hidden) $("negative").hidden = true;
+    if (ui.maskOn) {
+      ui.maskOn = false;
+      $("mask-box").hidden = true;
+      $("mask-toggle").textContent = "Mask: none";
+    }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    return;
+  }
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    if (!$("generate").disabled || ui.generating) runGenerate();
+  }
 });
 
 async function send(destination) {

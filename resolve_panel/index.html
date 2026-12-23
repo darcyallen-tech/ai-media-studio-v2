@@ -42,20 +42,17 @@
         <span id="resolve-label">Resolve</span>
         <span class="grow"></span>
         <span id="panel-version" class="panel-version"></span>
+        <button id="refresh" type="button" title="Re-check AI Media Studio, Resolve, models, and the library">Refresh</button>
         <span id="spend">Session $0.00</span>
       </div>
+      <p id="status-hint" class="status-hint" hidden></p>
       <p id="version-notice" class="version-notice" hidden></p>
 
       <div class="columns">
         <section class="col source">
           <h2>Source <em>from Resolve</em></h2>
+          <div id="slot-strip" class="slot-strip"></div>
           <div class="thumbs">
-            <button id="frame-card" class="card empty" type="button">
-              <span class="card-label">Playhead frame</span>
-            </button>
-            <button id="clip-card" class="card empty" type="button">
-              <span class="card-label">Clip</span>
-            </button>
             <button id="add-file" class="card add" type="button" title="Add a file">+</button>
           </div>
           <div class="pair">
@@ -73,6 +70,7 @@
             <button id="negative-toggle" type="button">Negative</button>
             <button id="mask-toggle" type="button">Mask: none</button>
             <span class="grow"></span>
+            <button id="undo-enhance" type="button" hidden>Undo</button>
             <button id="enhance" type="button">Enhance prompt</button>
           </div>
           <textarea id="negative" rows="2" hidden placeholder="What to leave out"></textarea>
@@ -106,6 +104,7 @@
             <label id="audio-field" class="check"><input id="audio-on" type="checkbox" /> Audio</label>
           </div>
           <button id="generate" type="button">Generate</button>
+          <p id="action-hint" class="action-hint"></p>
           <p id="log"></p>
         </section>
 
@@ -132,6 +131,8 @@
     <script src="lib/version.js"></script>
     <script src="lib/audio_kinds.js"></script>
     <script src="lib/audio_player.js"></script>
+    <script src="lib/slots.js"></script>
+    <script src="lib/panel_ux.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

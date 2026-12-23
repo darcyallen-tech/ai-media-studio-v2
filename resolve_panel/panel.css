@@ -73,7 +73,7 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
 .grow { flex: 1; }
 
 .titlebar button { flex: none; }
-.titlebar button, .pair button, .actions button, .prompt-foot button, #mask-clear {
+.titlebar button, .pair button, .actions button, .prompt-foot button, #mask-clear, #refresh {
   background: transparent;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -100,6 +100,23 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
 }
 .dot.ok { background: var(--green); }
 .dot.warn { background: var(--amber); }
+.dot.starting { background: var(--amber); }
+
+.status-hint, .action-hint {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--amber);
+  font-size: 12px;
+}
+.action-hint { padding: 0; min-height: 16px; color: var(--muted); }
+
+#refresh {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 8px;
+  color: var(--text);
+}
 
 .panel-version {
   color: var(--muted);
@@ -141,7 +158,62 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
   display: grid;
   gap: 8px;
 }
-.thumbs { grid-template-columns: 1fr 1fr 42px; }
+.thumbs { grid-template-columns: 42px; }
+.slot-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 72px;
+}
+.slot {
+  position: relative;
+  width: 108px;
+  height: 68px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card) center/cover no-repeat;
+  color: var(--muted);
+  overflow: hidden;
+  cursor: grab;
+}
+.slot.empty { display: grid; place-items: end start; }
+.slot.on, .slot.drop-hover { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+.slot .slot-role {
+  position: absolute;
+  left: 5px;
+  right: 20px;
+  top: 4px;
+  font-size: 10px;
+  color: white;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.slot .slot-remove {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+  line-height: 16px;
+  font-size: 12px;
+}
+.slot img.thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+body.drop-target #shell {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
 .grid { grid-template-columns: repeat(3, 1fr); overflow: auto; }
 
 .result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
