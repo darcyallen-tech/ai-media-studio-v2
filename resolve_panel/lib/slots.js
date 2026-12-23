@@ -267,7 +267,29 @@ function normalizeModel(row) {
     size_limits: item.size_limits && typeof item.size_limits === "object" ? item.size_limits : {},
     kind: item.kind || "",
     notes: item.notes || "",
+    mode: item.mode || "",
+    modality: item.modality || "",
+    modalities: asList(item.modalities),
+    duration_min: item.duration_min,
+    duration_max: item.duration_max,
   };
+}
+
+function compatibleSlots(slots, plan) {
+  const next = emptySlots();
+  const roles = {};
+  (plan || []).forEach((spec) => {
+    roles[spec.role] = true;
+  });
+  const bag = cloneSlots(slots);
+  if (roles.start_still) next.start_still = bag.start_still;
+  if (roles.end_still) next.end_still = bag.end_still;
+  if (roles.source_video) next.source_video = bag.source_video;
+  if (roles.ref_images) {
+    const max = (plan || []).filter((spec) => spec.role === "ref_images").length;
+    next.ref_images = bag.ref_images.slice(0, max || bag.ref_images.length);
+  }
+  return next;
 }
 
   const api = {
@@ -288,6 +310,7 @@ function normalizeModel(row) {
     primarySource,
     enhanceImagePaths,
     normalizeModel,
+    compatibleSlots,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

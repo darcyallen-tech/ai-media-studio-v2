@@ -108,7 +108,7 @@ async function hostStatus(resolve) {
   };
 }
 
-async function describeItem(item, timeline) {
+async function describeItem(item, timeline, project) {
   const name = String((await call(item, "GetName")) || "").trim() || "clip";
   const pool = await call(item, "GetMediaPoolItem");
   if (!pool) {
@@ -145,6 +145,7 @@ async function describeItem(item, timeline) {
       record_frame: numberOrNull(await call(item, "GetStart")),
       track_index: trackIndex,
       timeline: timelineName,
+      project: String((await call(project, "GetName")) || ""),
       frame_still: false,
     },
   };
@@ -173,7 +174,7 @@ async function selectedClip(resolve) {
   if (ctx.error) return { ok: false, message: ctx.error };
   const found = await findTimelineItem(ctx.timeline);
   if (!found.item) return { ok: false, message: NOTHING };
-  const described = await describeItem(found.item, ctx.timeline);
+  const described = await describeItem(found.item, ctx.timeline, ctx.project);
   if (described.ok && found.note) described.note = found.note;
   if (described.ok && described.proxy) {
     described.note = [described.note, "Used the proxy because the original file is offline."]
@@ -295,6 +296,7 @@ async function playheadStill(resolve) {
         record_frame: where.absolute,
         track_index: hit ? hit.trackIndex : null,
         timeline: String((await call(ctx.timeline, "GetName")) || ""),
+        project: String((await call(ctx.project, "GetName")) || ""),
         frame_still: true,
         timecode,
         fps,
@@ -327,6 +329,7 @@ async function playheadStill(resolve) {
       record_frame: where.absolute,
       track_index: hit.trackIndex,
       timeline: String((await call(ctx.timeline, "GetName")) || ""),
+      project: String((await call(ctx.project, "GetName")) || ""),
       frame_still: true,
       source_seconds: sample.sourceSeconds,
       timecode,
@@ -455,11 +458,15 @@ async function sendToResolve(resolve, filePath, destination, mediaKind) {
     await call(ctx.timeline, "AddMarker", record, "Blue", "AI Media Studio", "From the Resolve panel", 1, "");
   }
   const trackLabel = kind === "audio" ? `A${trackIndex}` : `V${trackIndex}`;
+  const timelineName = String((await call(ctx.timeline, "GetName")) || "");
+  const projectName = String((await call(ctx.project, "GetName")) || "");
   return {
     ok: true,
     message: `Placed on ${trackLabel} at the playhead, in the AI Generated bin.`,
     trackIndex,
     mediaType,
+    timeline: timelineName,
+    project: projectName,
   };
 }
 
@@ -656,6 +663,7 @@ async function gradedClip(resolve, options) {
         record_frame: range.start,
         track_index: trackIndex,
         timeline: String((await call(ctx.timeline, "GetName")) || ""),
+        project: String((await call(ctx.project, "GetName")) || ""),
         frame_still: false,
       },
       calls,

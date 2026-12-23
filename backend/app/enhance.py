@@ -25,7 +25,8 @@ Rules:
 - Do not add lectures, warnings, disclaimers, or meta commentary.
 - Do not invent a new location, new character, or new plot beat the user did not ask for.
 - Do not refuse. Just rewrite.
-- Do not change the selected model. This is not a filter bypass.
+- Rewrite for the selected model. This is not a filter bypass.
+- Optionally recommend another catalog model only as JSON fields; never switch it yourself.
 - If character / scene / source / prop references are listed, mention them by role
   (character, scene, source, prop) so the rewrite stays consistent with those
   identities, locations, and objects. Do not drop them.
@@ -45,6 +46,10 @@ Rules:
   remove those words even if they appear in Notes. Keep 18mm / wide /
   architecture facts.
 - Return JSON only: {"prompt": "<rewritten prompt>"}.
+- You MAY also include "recommended_model_id" (exact id from the provided catalog)
+  and a concise 1-sentence "recommended_reason" ONLY when another catalog model
+  is meaningfully better suited for this prompt plus the attached media.
+  If the current model is already a good fit, omit both recommendation fields.
 """
 
 TIGHT_NOTE = (
@@ -140,6 +145,8 @@ def enhance_prompt_text(
     instrumental: bool | None = None,
     lyrics: str | None = None,
     notes: str | None = None,
+    tab: str = "",
+    media: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     original = (prompt or "").strip()
     if not original:
@@ -149,8 +156,41 @@ def enhance_prompt_text(
             "original": "",
             "error": "Enter a prompt to enhance.",
         }
+    from app.enhance_recommend import (
+        catalog_prompt_block,
+        choose_recommendation,
+        infer_tab,
+        live_catalog,
+        media_prompt_block,
+        normalize_media,
+        recommendation_instructions,
+        resolve_current_row,
+        rule_recommend,
+        tab_for_model,
+    )
+
     entry = resolve_model(model_id, mode=mode or None, modality=modality or None)
     label = (entry.label if entry else "") or model_id or "default model"
+    media_summary = normalize_media(media, image_urls=image_urls, refs=refs)
+    which_tab = infer_tab(tab=tab, mode=mode, modality=modality)
+    catalog = live_catalog(
+        mode=mode, modality=modality, tab=which_tab, media=media_summary
+    )
+    current_row = resolve_current_row(
+        (entry.id if entry else model_id) or "",
+        mode=mode,
+        modality=modality,
+        catalog=catalog,
+    )
+    if current_row and current_row.get("id") not in {row.get("id") for row in catalog}:
+        catalog = [current_row] + catalog
+    rule_hit = rule_recommend(
+        current=current_row,
+        media=media_summary,
+        catalog=catalog,
+        tab=which_tab,
+        modality=modality,
+    )
     extra = _refs_block(refs)
     wan_note = ""
     ep = ((entry.endpoint if entry else "") or "").lower()
@@ -219,16 +259,34 @@ def enhance_prompt_text(
         lyric_line = f"Lyrics to keep if the track is sung:\n{lyrics.strip()}\n\n"
     if (notes or "").strip() and (mode or "").strip().lower() == "audio":
         lyric_line += f"Notes:\n{notes.strip()}\n\n"
+    rec_block = ""
+    if catalog:
+        rec_block = (
+            recommendation_instructions()
+            + media_prompt_block(media_summary)
+            + "\n"
+            + catalog_prompt_block(catalog)
+            + "\n\n"
+        )
+        if rule_hit:
+            rec_block += (
+                "Catalog rule check: "
+                f"{rule_hit.get('recommended_model_id')} — "
+                f"{rule_hit.get('recommended_reason')}\n\n"
+            )
     user = (
         f"Mode: {mode or 'image'}\n"
         f"Modality: {modality or 't2i'}\n"
+        f"Tab: {which_tab or tab or ''}\n"
         f"Model: {label}\n"
+        f"Model id: {(entry.id if entry else model_id) or ''}\n"
         + inst_line
         + "\n"
         + creative_note
         + vision_note
         + wan_note
         + family_notes
+        + rec_block
         + (f"{extra}\n\n" if extra else "")
         + lyric_line
         + f"User prompt:\n{original}"
@@ -365,4 +423,25 @@ def enhance_prompt_text(
         out["switch"] = decision.switch.as_dict()
     if decision.warning:
         out["warning"] = decision.warning
+    chosen = choose_recommendation(
+        rule=rule_hit,
+        llm_raw=raw,
+        current_id=(entry.id if entry else model_id) or "",
+        catalog=catalog,
+    )
+    if chosen:
+        out["recommended_model_id"] = chosen["recommended_model_id"]
+        out["recommended_reason"] = chosen["recommended_reason"]
+        if chosen.get("recommended_label"):
+            out["recommended_label"] = chosen["recommended_label"]
+        rec_row = next(
+            (row for row in catalog if row.get("id") == chosen["recommended_model_id"]),
+            None,
+        )
+        rec_tab = tab_for_model(rec_row)
+        if rec_tab:
+            out["recommended_tab"] = rec_tab
+        mods = list((rec_row or {}).get("modalities") or [])
+        if mods:
+            out["recommended_modality"] = mods[0]
     return out
