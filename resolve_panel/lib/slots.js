@@ -7,23 +7,51 @@ function asList(value) {
 
 function maxRefImages(model) {
   const limits = (model && model.size_limits) || {};
-  const raw = limits.max_ref_images != null ? limits.max_ref_images : limits.max_refs;
-  const n = Number(raw);
-  if (Number.isFinite(n) && n > 0) return Math.round(n);
+  if (limits.max_ref_images != null || limits.max_refs != null) {
+    const raw = limits.max_ref_images != null ? limits.max_ref_images : limits.max_refs;
+    const n = Number(raw);
+    if (Number.isFinite(n)) return n > 0 ? Math.round(n) : 0;
+  }
   const optional = asList(model && model.optional_slots);
   const required = asList(model && model.required_slots);
   if (optional.indexOf("ref_images") >= 0 || required.indexOf("ref_images") >= 0) return 4;
   return 0;
 }
 
-function slotPlan(task, model, audioKind) {
+function videoKindOf(model, videoKind) {
+  const raw = String(videoKind || "")
+    .trim()
+    .toLowerCase();
+  if (raw === "t2v" || raw === "i2v" || raw === "v2v") return raw;
+  const required = asList(model && model.required_slots);
+  const mods = asList(model && model.modalities).map((item) => String(item).toLowerCase());
+  if (required.indexOf("source_video") >= 0 || mods.indexOf("v2v") >= 0) return "v2v";
+  if (required.indexOf("start_still") >= 0 || mods.indexOf("i2v") >= 0) return "i2v";
+  if (mods.indexOf("t2v") >= 0) return "t2v";
+  return "i2v";
+}
+
+function pushRefs(plan, refs, required) {
+  for (let i = 0; i < refs; i += 1) {
+    plan.push({
+      id: `ref_images:${i}`,
+      role: "ref_images",
+      index: i,
+      label: `Ref ${i + 1}`,
+      accepts: "image",
+      optional: required.indexOf("ref_images") < 0 || i > 0,
+    });
+  }
+}
+
+function slotPlan(task, model, audioKind, videoKind) {
   const chosen = model || {};
   const required = asList(chosen.required_slots);
   const optional = asList(chosen.optional_slots);
   const refs = maxRefImages(chosen);
   const end = !!(chosen.supports_end_frame || required.indexOf("end_still") >= 0 || optional.indexOf("end_still") >= 0);
   const plan = [];
-  if (task === "extend" || (task === "audio" && audioKind === "video_sfx") || required.indexOf("source_video") >= 0) {
+  if (task === "extend" || (task === "audio" && audioKind === "video_sfx")) {
     plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video" });
     return plan;
   }
@@ -32,9 +60,66 @@ function slotPlan(task, model, audioKind) {
     plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video" });
     return plan;
   }
+  if (task === "video") {
+    const kind = videoKindOf(chosen, videoKind);
+    if (kind === "v2v") {
+      plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video" });
+      if (required.indexOf("start_still") >= 0 || optional.indexOf("start_still") >= 0) {
+        plan.push({
+          id: "start_still",
+          role: "start_still",
+          label: "Start",
+          accepts: "image",
+          optional: required.indexOf("start_still") < 0,
+        });
+      }
+      if (end) {
+        plan.push({ id: "end_still", role: "end_still", label: "End", accepts: "image", optional: required.indexOf("end_still") < 0 });
+      }
+      pushRefs(plan, refs, required);
+      return plan;
+    }
+    if (kind === "t2v") {
+      if (required.indexOf("start_still") >= 0 || optional.indexOf("start_still") >= 0) {
+        plan.push({
+          id: "start_still",
+          role: "start_still",
+          label: "Start",
+          accepts: "image",
+          optional: required.indexOf("start_still") < 0,
+        });
+      }
+      pushRefs(plan, refs, required);
+      return plan;
+    }
+    plan.push({
+      id: "start_still",
+      role: "start_still",
+      label: "Start",
+      accepts: "image",
+      optional: required.indexOf("start_still") < 0 && optional.indexOf("start_still") >= 0,
+    });
+    if (end) {
+      plan.push({ id: "end_still", role: "end_still", label: "End", accepts: "image", optional: required.indexOf("end_still") < 0 });
+    }
+    if (optional.indexOf("source_video") >= 0 || required.indexOf("source_video") >= 0) {
+      plan.push({
+        id: "source_video",
+        role: "source_video",
+        label: "Clip",
+        accepts: "video",
+        optional: required.indexOf("source_video") < 0,
+      });
+    }
+    pushRefs(plan, refs, required);
+    return plan;
+  }
+  if (required.indexOf("source_video") >= 0) {
+    plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video" });
+    return plan;
+  }
   const wantsStart =
     task === "edit" ||
-    task === "video" ||
     required.indexOf("start_still") >= 0 ||
     optional.indexOf("start_still") >= 0 ||
     task === "image";
@@ -47,26 +132,11 @@ function slotPlan(task, model, audioKind) {
       optional: task === "image" && required.indexOf("start_still") < 0,
     });
   }
-  if (task === "video" && end) {
-    plan.push({ id: "end_still", role: "end_still", label: "End", accepts: "image", optional: required.indexOf("end_still") < 0 });
-  }
-  if (task === "video" && (optional.indexOf("source_video") >= 0 || required.indexOf("source_video") >= 0)) {
-    plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video", optional: true });
-  }
   let refCount = task === "audio" ? 0 : refs;
   if ((task === "edit" || task === "image") && wantsStart && refCount > 0) {
     refCount = Math.max(0, refCount - 1);
   }
-  for (let i = 0; i < refCount; i += 1) {
-    plan.push({
-      id: `ref_images:${i}`,
-      role: "ref_images",
-      index: i,
-      label: `Ref ${i + 1}`,
-      accepts: "image",
-      optional: required.indexOf("ref_images") < 0 || i > 0,
-    });
-  }
+  pushRefs(plan, refCount, required);
   if (!plan.length) {
     plan.push({ id: "start_still", role: "start_still", label: "Start", accepts: "image", optional: true });
   }
@@ -225,12 +295,16 @@ function slotPaths(slots) {
   };
 }
 
-function primarySource(task, slots, audioKind) {
+function primarySource(task, slots, audioKind, videoKind) {
   const bag = cloneSlots(slots);
   if (task === "extend" || (task === "audio" && audioKind === "video_sfx")) return bag.source_video;
   if (task === "upscale") return bag.start_still || bag.source_video;
-  if (task === "edit" || task === "video") return bag.start_still || bag.ref_images[0] || null;
-  if (task === "image") return bag.start_still || bag.ref_images[0] || null;
+  if (task === "video") {
+    const kind = String(videoKind || "").toLowerCase();
+    if (kind === "v2v" || (!kind && bag.source_video && !bag.start_still)) return bag.source_video;
+    return bag.start_still || bag.ref_images[0] || null;
+  }
+  if (task === "edit" || task === "image") return bag.start_still || bag.ref_images[0] || null;
   return bag.start_still || bag.source_video || bag.ref_images[0] || null;
 }
 
@@ -294,6 +368,7 @@ function compatibleSlots(slots, plan) {
 
   const api = {
     maxRefImages,
+    videoKindOf,
     slotPlan,
     emptySlots,
     cloneSlots,

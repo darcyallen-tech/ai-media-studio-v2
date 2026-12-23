@@ -26,6 +26,7 @@ const ui = {
   starting: false,
   resolveInside: false,
   audioKind: "music",
+  videoKind: "t2v",
   maskOn: false,
   estimateTimer: null,
   pollTimer: null,
@@ -122,7 +123,7 @@ function paintModelHint() {
   const hint = $("model-hint");
   if (!hint) return;
   const api = hintApi();
-  const pack = api ? api.modelHint(selectedModel(), ui.task, currentAudioKind()) : { text: "", title: "" };
+  const pack = api ? api.modelHint(selectedModel(), ui.task, currentAudioKind(), currentVideoKind()) : { text: "", title: "" };
   hint.hidden = !pack.text;
   hint.textContent = pack.text || "";
   hint.title = pack.title || pack.text || "";
@@ -177,6 +178,9 @@ async function switchToModel(modelId, label) {
   }
   ui.modelId = modelId;
   const modality = (ui.enhanceRec && ui.enhanceRec.id === modelId && ui.enhanceRec.modality) || "";
+  if (nextTab === "video" && rec) {
+    ui.videoKind = rec.videoKindForModel(target, modality || ui.videoKind);
+  }
   await loadModels(modelId, modality);
   if (!ui.models.some((row) => row.id === modelId) && modality) {
     await loadModels(modelId, "");
@@ -207,13 +211,14 @@ function mediaUrl(item) {
   if (!item) return "";
   if (item.thumb) return item.thumb;
   if (item.thumb_url && ui.base) return ui.base + item.thumb_url;
+  if (item.kind === "video") return "";
   if (item.url && ui.base) return ui.base + item.url;
   return "";
 }
 
 function currentPlan() {
   const api = slotsApi();
-  return api ? api.slotPlan(ui.task, selectedModel(), currentAudioKind()) : [];
+  return api ? api.slotPlan(ui.task, selectedModel(), currentAudioKind(), currentVideoKind()) : [];
 }
 
 function paintSources() {
@@ -233,12 +238,27 @@ function paintSources() {
     card.appendChild(role);
     if (item) {
       const src = mediaUrl(item);
+      const showVideoBadge = () => {
+        card.classList.add("video-fallback");
+        if (!card.querySelector(".video-badge")) {
+          const badge = document.createElement("span");
+          badge.className = "video-badge";
+          badge.textContent = "VIDEO";
+          card.appendChild(badge);
+        }
+      };
       if (src) {
         const img = document.createElement("img");
         img.className = "thumb";
         img.alt = "";
         img.src = src;
+        img.addEventListener("error", () => {
+          img.remove();
+          if (item.kind === "video") showVideoBadge();
+        });
         card.appendChild(img);
+      } else if (item.kind === "video") {
+        showVideoBadge();
       }
       const label = document.createElement("span");
       label.className = "card-label";
@@ -293,6 +313,16 @@ function audioKindApi() {
 function currentAudioKind() {
   const api = audioKindApi();
   return api ? api.normalizeKind(ui.audioKind) : ui.audioKind || "music";
+}
+
+function videoKindApi() {
+  return window.aimsVideoKinds;
+}
+
+function currentVideoKind() {
+  const api = videoKindApi();
+  const kind = api ? api.normalizeKind(ui.videoKind) : ui.videoKind;
+  return kind || "t2v";
 }
 
 function paintVersion(status) {
@@ -385,6 +415,7 @@ function paintModelFields() {
   const variations = task === "image" || task === "edit" ? ["1", "2", "4"] : [];
   fillSelect($("variations"), variations, $("variations").value || "1");
   $("audio-field").hidden = !(model && model.supports_audio) || task !== "video";
+  paintVideoKindPills();
   paintAudioKindPills();
   $("duration-field").hidden = !(task === "video" || task === "extend" || task === "audio");
   $("aspect-field").hidden = !(task === "image" || task === "edit" || task === "video");
@@ -398,6 +429,39 @@ function paintModelFields() {
   if (model) $("cost").textContent = ui.cost || "";
   paintModelHint();
   paintSources();
+}
+
+function paintVideoKindPills() {
+  const bar = $("video-kind-pills");
+  if (!bar) return;
+  const api = videoKindApi();
+  const kinds = (api && api.VIDEO_KINDS) || [];
+  bar.hidden = ui.task !== "video";
+  bar.innerHTML = "";
+  if (ui.task !== "video") return;
+  kinds.forEach((kind) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", kind.id === currentVideoKind() ? "true" : "false");
+    button.textContent = kind.label;
+    if (kind.title) button.title = kind.title;
+    button.className = kind.id === currentVideoKind() ? "on" : "";
+    button.addEventListener("click", async () => {
+      if (currentVideoKind() === kind.id) return;
+      ui.videoKind = kind.id;
+      paintVideoKindPills();
+      paintModelFields();
+      await loadModels();
+      if (kind.id === "v2v" && !ui.slots.source_video) {
+        setLog("Pull a clip first. Video→Video needs a video.");
+      }
+      if (kind.id === "i2v" && !ui.slots.start_still) {
+        setLog("Pull a still or the playhead frame first. Image→Video needs a picture.");
+      }
+    });
+    bar.appendChild(button);
+  });
 }
 
 function paintAudioKindPills() {
@@ -654,6 +718,12 @@ function sourceProblem() {
   if (ui.task === "audio" && audioKind === "video_sfx" && !source) {
     return "Pull a clip first. Video SFX needs a video.";
   }
+  if (ui.task === "video" && currentVideoKind() === "i2v" && !source) {
+    return "Pull a still or the playhead frame first. Image→Video needs a picture.";
+  }
+  if (ui.task === "video" && currentVideoKind() === "v2v" && !ui.slots.source_video) {
+    return "Pull a clip first. Video→Video needs a video.";
+  }
   const promptOptional = ui.task === "upscale" || (ui.task === "audio" && audioKind === "video_sfx");
   if (!promptOptional && !$("prompt").value.trim()) return "Enter a prompt first.";
   if (!selectedModel()) return "Pick a model first.";
@@ -716,7 +786,7 @@ function paintActions() {
 
 function currentSource() {
   const api = slotsApi();
-  if (api) return api.primarySource(ui.task, ui.slots, currentAudioKind());
+  if (api) return api.primarySource(ui.task, ui.slots, currentAudioKind(), currentVideoKind());
   return ui.slots.start_still || ui.slots.source_video || null;
 }
 
@@ -731,7 +801,7 @@ function catalogQuery() {
     return { mode: "tool", modality: "upscale", kind: source && source.kind === "video" ? "video" : "image" };
   }
   if (ui.task === "edit") return { mode: "image", modality: "i2i" };
-  if (ui.task === "video") return { mode: "video", modality: source ? "i2v" : "t2v" };
+  if (ui.task === "video") return { mode: "video", modality: currentVideoKind() };
   if (ui.task === "extend") return { mode: "video", modality: "extend" };
   if (ui.task === "audio") return { mode: "audio", modality: currentAudioKind() };
   return { mode: "image", modality: "t2i" };
@@ -743,6 +813,7 @@ async function loadModels(keepId, modality) {
   const pack = await window.aims.models({
     task: ui.task,
     audioKind: currentAudioKind(),
+    videoKind: currentVideoKind(),
     sourceKind: source && source.kind,
     modality: modality || "",
   });
@@ -872,14 +943,38 @@ function placeCard(item, prefer) {
   paintActions();
 }
 
-function rememberPull(mode, result) {
+async function syncVideoKindForItem(item) {
+  if (ui.task !== "video" || !item) return false;
+  const api = videoKindApi();
+  const next = api
+    ? api.kindAfterItem(currentVideoKind(), item, ui.slots, selectedModel())
+    : item.kind === "video"
+      ? "v2v"
+      : currentVideoKind() === "t2v"
+        ? "i2v"
+        : currentVideoKind();
+  if (!next || next === currentVideoKind()) return false;
+  ui.videoKind = next;
+  paintVideoKindPills();
+  paintModelFields();
+  await loadModels();
+  return true;
+}
+
+async function attachItem(item, prefer) {
+  if (!item) return;
+  await syncVideoKindForItem(item);
+  placeCard(item, prefer);
+}
+
+async function rememberPull(mode, result) {
   const item = result.items && result.items[0];
   if (!item) return;
   const watch = timelineApi();
   const stamped = watch ? watch.stampItem(item, currentResolveContext()) : item;
   const card = cardFromItem(stamped, { timecode: result.timecode, fps: result.fps });
-  if (mode === "frame" || item.kind === "image") placeCard(card, "frame");
-  else placeCard(card, "clip");
+  if (mode === "frame" || item.kind === "image") await attachItem(card, "frame");
+  else await attachItem(card, "clip");
   markResolveSources();
   paintTimelineWarn();
 }
@@ -894,7 +989,7 @@ async function pull(mode) {
   ui.pulling = false;
   paintActions();
   setLog((result && result.message) || "Pull failed.");
-  if (result && result.ok) rememberPull(mode, result);
+  if (result && result.ok) await rememberPull(mode, result);
 }
 
 async function importDroppedFile(file) {
@@ -931,6 +1026,7 @@ async function handleDrop(event, spec) {
   if (raw) {
     try {
       const item = cardFromItem(JSON.parse(raw));
+      await syncVideoKindForItem(item);
       ui.slots = api.placeItem(ui.slots, currentPlan(), item, spec);
       paintSources();
       paintActions();
@@ -944,6 +1040,7 @@ async function handleDrop(event, spec) {
   if (files && files[0]) {
     const card = await importDroppedFile(files[0]);
     if (card) {
+      await syncVideoKindForItem(card);
       ui.slots = api.placeItem(ui.slots, currentPlan(), card, spec);
       paintSources();
       paintActions();
@@ -981,6 +1078,7 @@ function wireDropPaste() {
         const card = await importDroppedFile(file);
         if (card) {
           if (!card.kind) card.kind = "image";
+          await syncVideoKindForItem(card);
           const api = slotsApi();
           const placed = api.pasteIntoSlots(ui.slots, currentPlan(), card);
           ui.slots = placed.slots;
@@ -1203,6 +1301,7 @@ async function runGenerate() {
       variations: Number($("variations").value) || 1,
       audioOn: $("audio-on").checked,
       audioKind: currentAudioKind(),
+      videoKind: currentVideoKind(),
       maskPath: await maskPath(),
       nano: {
         thinking: $("thinking").value,
@@ -1377,15 +1476,15 @@ $("refresh").addEventListener("click", () => refreshAll());
 $("add-file").addEventListener("click", async () => {
   const result = await window.aims.browse();
   if (result && result.item) {
-    placeCard(cardFromItem(result.item), result.item.kind === "video" ? "clip" : "frame");
+    await attachItem(cardFromItem(result.item), result.item.kind === "video" ? "clip" : "frame");
   }
   if (result && result.message) setLog(result.message);
 });
 $("to-pool").addEventListener("click", () => send("pool"));
 $("to-timeline").addEventListener("click", () => send("timeline"));
-$("use-source").addEventListener("click", () => {
+$("use-source").addEventListener("click", async () => {
   if (!ui.selected) return;
-  placeCard(cardFromItem(ui.selected), ui.selected.kind === "video" ? "clip" : "frame");
+  await attachItem(cardFromItem(ui.selected), ui.selected.kind === "video" ? "clip" : "frame");
   setLog(`Using “${ui.selected.name}” as the source.`);
 });
 $("open-app").addEventListener("click", () => window.aims.advanced());

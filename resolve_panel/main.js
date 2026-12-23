@@ -592,7 +592,12 @@ app.whenReady().then(() => {
     const aims = await studio();
     if (!aims.ok) return { models: [], default_id: "" };
     const source = query && query.sourceKind ? { kind: query.sourceKind } : null;
-    const spec = tasks.catalogQuery((query && query.task) || "image", source, query && query.audioKind);
+    const spec = tasks.catalogQuery(
+      (query && query.task) || "image",
+      source,
+      query && query.audioKind,
+      query && query.videoKind,
+    );
     if (query && query.modality && spec.mode !== "tool") spec.modality = query.modality;
     const pathAndQuery =
       spec.mode === "tool"

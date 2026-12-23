@@ -46,10 +46,19 @@ function nanoExtra(endpoint, fields) {
   return null;
 }
 
-function sourceFor(task, sources, audioKind) {
+function videoKindOf(value) {
+  const raw = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (raw === "t2v" || raw === "i2v" || raw === "v2v") return raw;
+  return "";
+}
+
+function sourceFor(task, sources, audioKind, videoKind) {
   const bag = sources || {};
+  const kind = videoKindOf(videoKind);
   if (bag.start_still || bag.end_still || bag.source_video || (bag.ref_images && bag.ref_images.length)) {
-    if (task === "extend" || (task === "audio" && audioKind === "video_sfx")) {
+    if (task === "extend" || (task === "audio" && audioKind === "video_sfx") || (task === "video" && kind === "v2v")) {
       return bag.source_video && bag.source_video.path
         ? bag.source_video
         : bag.source_video
@@ -71,6 +80,7 @@ function sourceFor(task, sources, audioKind) {
   const images = rows.filter((row) => row.kind === "image" || row.kind === "svg");
   const videos = rows.filter((row) => row.kind === "video");
   if (task === "edit") return images[0] || null;
+  if (task === "video" && kind === "v2v") return videos[0] || null;
   if (task === "video") return images[0] || null;
   if (task === "extend") return videos[0] || null;
   if (task === "upscale") return images[0] || videos[0] || null;
@@ -101,7 +111,11 @@ function slotsFrom(task, source, settings) {
   }
   const slots = {};
   if (task === "edit" && source) slots.start_still = source.path;
-  if (task === "video" && source) slots.start_still = source.path;
+  if (task === "video" && source) {
+    const kind = videoKindOf(input.videoKind);
+    if (kind === "v2v" || source.kind === "video") slots.source_video = source.path;
+    else slots.start_still = source.path;
+  }
   if (task === "extend" && source) slots.source_video = source.path;
   if (task === "audio" && input.audioKind === "video_sfx" && source) {
     slots.source_video = source.path;
@@ -109,17 +123,24 @@ function slotsFrom(task, source, settings) {
   return slots;
 }
 
-function missingSource(task, source, audioKind) {
+function missingSource(task, source, audioKind, videoKind) {
   if (task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
   if (task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
   if (task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
   if (task === "audio" && audioKind === "video_sfx" && !source) {
     return "Pull a clip first. Video SFX needs a video.";
   }
+  const kind = videoKindOf(videoKind);
+  if (task === "video" && kind === "i2v" && !source) {
+    return "Pull a still or the playhead frame first. Image→Video needs a picture.";
+  }
+  if (task === "video" && kind === "v2v" && !source) {
+    return "Pull a clip first. Video→Video needs a video.";
+  }
   return "";
 }
 
-function catalogQuery(task, source, audioKind) {
+function catalogQuery(task, source, audioKind, videoKind) {
   if (task === "upscale") {
     return {
       mode: "tool",
@@ -128,7 +149,12 @@ function catalogQuery(task, source, audioKind) {
     };
   }
   if (task === "edit") return { mode: "image", modality: "i2i" };
-  if (task === "video") return { mode: "video", modality: source ? "i2v" : "t2v" };
+  if (task === "video") {
+    const kind = videoKindOf(videoKind);
+    if (kind) return { mode: "video", modality: kind };
+    if (source && source.kind === "video") return { mode: "video", modality: "v2v" };
+    return { mode: "video", modality: source ? "i2v" : "t2v" };
+  }
   if (task === "extend") return { mode: "video", modality: "extend" };
   if (task === "audio") return { mode: "audio", modality: audioKind || "music" };
   return { mode: "image", modality: "t2i" };
@@ -150,7 +176,7 @@ function buildRequest(task, model, settings, source) {
       },
     };
   }
-  const query = catalogQuery(task, source, input.audioKind);
+  const query = catalogQuery(task, source, input.audioKind, input.videoKind);
   const slots = slotsFrom(task, source, input);
   if (input.maskPath) slots.mask = input.maskPath;
   const extra = nanoExtra(chosen.endpoint, input.nano) || {};
@@ -186,4 +212,5 @@ module.exports = {
   catalogQuery,
   buildRequest,
   slotsFrom,
+  videoKindOf,
 };

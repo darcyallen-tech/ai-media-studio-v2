@@ -58,7 +58,7 @@ You do not need Node.js for these steps.
 - **Playhead frame** exports the graded composite from Resolve when it can. If that export is unavailable, the panel falls back to the ungraded source file and says so.
 - **Selected clip** with **Graded** on (the default) renders the timeline range, so color, compound clips, and Fusion clips come through. Turn **Graded** off to pull the raw source file. Esc stops a render in progress.
 - Source thumbnails after a pull, with the playhead timecode on the still (for example `01:00:12:04`).
-- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. On **Audio**, Music, SFX, Video SFX, and Voice pills sit above Model. Video SFX uses the pulled clip as the source.
+- Task tabs: Image, Edit, Video, Extend, Audio, Upscale. The settings under the prompt change with the tab. On **Video**, Text→Video, Image→Video, and Video→Video pills sit above the prompt. Video→Video lists the catalog's video-edit models and uses the pulled clip. Pulling or dropping a clip on Video switches to Video→Video and shows the clip thumbnail. Pulling a still on Text→Video switches to Image→Video. On **Audio**, Music, SFX, Video SFX, and Voice pills sit above Model. Video SFX uses the pulled clip as the source.
 - The status line shows the panel version. If that version does not match the running studio, a short notice asks you to close Resolve and re-run `resolve_panel/install.ps1`.
 - **Refresh** re-checks AIMS, Resolve, the model list, and the library. If AIMS was offline and then comes up, the panel reloads models and the library on its own.
 - A model list and a cost, from the same catalog the full app uses. Under Model, a single-line hint names the inputs that model needs (Start, End, refs, clip, or text only) and a short catalog note. Hover the line for the full note.
@@ -102,7 +102,7 @@ The messages are split on purpose:
 1. One studio running. Resolve open, project and timeline open, playhead on a clip.
 2. Open the panel. Both dots green. Session shows a dollar amount (zero is fine).
 3. **Playhead frame**. A still appears under Source. In the full app's Library it is under Uploads. The panel does not need you to go there. If Resolve can export the graded frame, that is the still you get.
-4. **Selected clip**. The clip appears under Source. Leave **Graded** on to pull the graded timeline range. **Playhead frame** reads the picture at the playhead, not the first frame of that clip. The message includes the timecode.
+4. **Selected clip**. The clip appears under Source. On **Video**, the panel switches to **Video→Video** and shows the clip thumbnail in the Clip slot. Leave **Graded** on to pull the graded timeline range. **Playhead frame** reads the picture at the playhead, not the first frame of that clip. The message includes the timecode.
 5. Stay on **Edit**. Pick a model. The cost updates. Type a short change. **Generate**. The button becomes a progress bar. When it finishes, the still is in Results.
 6. If the model is a Nano Banana 3 layers, SVG, or perception model, the extra fields are on the form. Generate one and confirm the files show up in Results.
 7. Select the result. **To Media Pool**. In Resolve, the **AI Generated** bin has the file.
