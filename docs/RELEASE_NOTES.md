@@ -1,5 +1,11 @@
 # AI Media Studio V2 — release notes
 
+## Fal catalog (2026-12-25)
+
+Added: Seedance 2.6 Flash (T2V / I2V / R2V, 720p or 1080p), Kling 4.5 Preview reference-to-video, Mischief 2 (T2V / I2V) and Mischief 1 (I2V), H3 Max looping T2V and I2V, Iris360 Dev panorama stills, Ideogram 4.6 Layerize, Mirelo SFX 2.1 text, video-to-audio, and video-to-video mix (SFX 2.0 stays), and MAI-Voice-2.1 plus Flash.
+
+Not wired: VEED Fabric 2.0 needs `image_url` and `audio_url`, and the Image→Video lane has no audio slot. Iris360 Pro is a different size and photo flow. Kling 4.5 draft-to-video still needs a stored `draft_id`.
+
 ## 2.0.0-rc8 (Windows, 2026-12-22)
 
 Windows zip: `AIMediaStudioV2-2.0.0-rc8-windows.zip`. Everything since 2.0.0-rc7 is included.

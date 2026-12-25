@@ -1,7 +1,7 @@
 {
   "title": "AI Media Studio V2 \u00b7 Model Guide",
   "version": "1.0",
-  "updated": "2026-12-18",
+  "updated": "2026-12-25",
   "app": "AI Media Studio V2",
   "note": "Catalog ids match GET /models. Drop this JSON next to the frontend or fetch it from /model-guide.json. Taglines are routing hints, not Fal marketing. Older sibling SKUs stay callable for existing jobs (endpoints kept) but are hidden from this current list.",
   "sections": [
@@ -10,6 +10,25 @@
       "label": "Text \u2192 Image",
       "blurb": "Generate a still from a prompt. Nail start/end frames here before you spend on video.",
       "models": [
+        {
+          "id": "vision:iris360 dev t2i",
+          "label": "Iris360 Dev",
+          "modalities": [
+            "t2i"
+          ],
+          "tagline": "Best 360 panorama still",
+          "strengths": [
+            "3200x1600 equirectangular image.",
+            "$0.15 per panorama."
+          ],
+          "weaknesses": [
+            "Fixed canvas. Not a normal 16:9 still."
+          ],
+          "use_cases": [
+            "Place panoramas",
+            "360 look tests"
+          ]
+        },
         {
           "id": "vision:muse image 2 t2i",
           "label": "Muse Image 2",
@@ -353,6 +372,25 @@
       "label": "Image \u2192 Image",
       "blurb": "Edit a source still. Staging, wardrobe, sky, cleanup.",
       "models": [
+        {
+          "id": "studio:img:ideogram 4.6 layerize",
+          "label": "Ideogram 4.6 Layerize",
+          "modalities": [
+            "i2i"
+          ],
+          "tagline": "Best object-layer split",
+          "strengths": [
+            "Background plus object layers.",
+            "Prompt optional. auto, 1K, or 2K."
+          ],
+          "weaknesses": [
+            "Billed per foreground layer after the $0.04 base."
+          ],
+          "use_cases": [
+            "Separate a flat still",
+            "Rebuild a layout from layers"
+          ]
+        },
         {
           "id": "studio:img:muse image 2 edit",
           "label": "Muse Image 2 Edit",
@@ -947,6 +985,62 @@
       "blurb": "Prompt to a clip. Native audio on most flagship models.",
       "models": [
         {
+          "id": "vision:seedance 2.6 flash t2v",
+          "label": "Seedance 2.6 Flash",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best cheaper Seedance 2.6 clip",
+          "strengths": [
+            "Same 4-30s lengths as Seedance 2.6.",
+            "720p or 1080p, native audio."
+          ],
+          "weaknesses": [
+            "No 4K."
+          ],
+          "use_cases": [
+            "Fast Seedance tests",
+            "1080p text clips"
+          ]
+        },
+        {
+          "id": "vision:mischief 2 t2v",
+          "label": "Mischief 2",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best cheap 768p prompt clip",
+          "strengths": [
+            "5, 10, or 15 seconds.",
+            "$0.02/s with audio."
+          ],
+          "weaknesses": [
+            "768p only."
+          ],
+          "use_cases": [
+            "Quick motion tests"
+          ]
+        },
+        {
+          "id": "vision:h3 max loop t2v",
+          "label": "H3 Max Loop",
+          "modalities": [
+            "t2v"
+          ],
+          "tagline": "Best seamless looping clip",
+          "strengths": [
+            "Last frame flows back into the first.",
+            "480P, 768P, or 1080P."
+          ],
+          "weaknesses": [
+            "Durations are 2.125s steps, not whole seconds."
+          ],
+          "use_cases": [
+            "Background loops",
+            "Repeating motion"
+          ]
+        },
+        {
           "id": "vision:seedance 2.6 t2v",
           "label": "Seedance 2.6",
           "modalities": [
@@ -1346,6 +1440,78 @@
       "blurb": "Animate a start still. Best path for a character you already trust.",
       "models": [
         {
+          "id": "vision:seedance 2.6 flash i2v",
+          "label": "Seedance 2.6 Flash I2V",
+          "modalities": [
+            "i2v"
+          ],
+          "tagline": "Best cheaper Seedance start frame",
+          "strengths": [
+            "Optional end frame.",
+            "720p or 1080p."
+          ],
+          "weaknesses": [
+            "No 4K."
+          ],
+          "use_cases": [
+            "Animate a still quickly"
+          ]
+        },
+        {
+          "id": "vision:mischief 2 i2v",
+          "label": "Mischief 2 I2V",
+          "modalities": [
+            "i2v"
+          ],
+          "tagline": "Best cheap start and end frame",
+          "strengths": [
+            "Optional end frame.",
+            "$0.02/s at 768p."
+          ],
+          "weaknesses": [
+            "5, 10, or 15 seconds only."
+          ],
+          "use_cases": [
+            "Short image clips"
+          ]
+        },
+        {
+          "id": "vision:mischief 1 i2v",
+          "label": "Mischief 1",
+          "modalities": [
+            "i2v"
+          ],
+          "tagline": "Best very cheap image clip",
+          "strengths": [
+            "3 or 5 seconds.",
+            "$0.01/s at 720p."
+          ],
+          "weaknesses": [
+            "Landscape frame only."
+          ],
+          "use_cases": [
+            "Fast cheap motion"
+          ]
+        },
+        {
+          "id": "vision:h3 max loop i2v",
+          "label": "H3 Max Loop I2V",
+          "modalities": [
+            "i2v"
+          ],
+          "tagline": "Best loop from a still",
+          "strengths": [
+            "Starts and ends on the still.",
+            "1080P available."
+          ],
+          "weaknesses": [
+            "No end-frame control."
+          ],
+          "use_cases": [
+            "Loop a hero still"
+          ]
+        },
+        {
           "id": "vision:seedance 2.6 i2v",
           "label": "Seedance 2.6 I2V",
           "modalities": [
@@ -1694,6 +1860,42 @@
       "label": "Reference \u2192 Video",
       "blurb": "Lock subject/style from a pack of stills (and sometimes video/audio).",
       "models": [
+        {
+          "id": "vision:seedance 2.6 flash reference",
+          "label": "Seedance 2.6 Flash R2V",
+          "modalities": [
+            "r2v"
+          ],
+          "tagline": "Best cheaper Seedance references",
+          "strengths": [
+            "Up to 10 stills, 5 videos, 5 audio clips.",
+            "720p or 1080p."
+          ],
+          "weaknesses": [
+            "Fewer video and audio refs than Seedance 2.6."
+          ],
+          "use_cases": [
+            "Identity plus a motion clip"
+          ]
+        },
+        {
+          "id": "vision:kling 4.5 preview reference",
+          "label": "Kling 4.5 Preview R2V",
+          "modalities": [
+            "r2v"
+          ],
+          "tagline": "Best Kling 4.5 reference clip",
+          "strengths": [
+            "1-9 stills, cited as @Image1.",
+            "3-45s at 1080p."
+          ],
+          "weaknesses": [
+            "Draft-to-video is not wired."
+          ],
+          "use_cases": [
+            "Kling clips from reference stills"
+          ]
+        },
         {
           "id": "vision:seedance 2.6 reference",
           "label": "Seedance 2.6 R2V",
@@ -2397,6 +2599,24 @@
       "blurb": "Whooshes, rooms, hits. Keep it short.",
       "models": [
         {
+          "id": "audio:mirelo sfx 2.1 text",
+          "label": "Mirelo SFX 2.1 (Text-to-Audio)",
+          "modalities": [
+            "sfx"
+          ],
+          "tagline": "Best stereo Mirelo text SFX",
+          "strengths": [
+            "0.1-600s.",
+            "Always one sample."
+          ],
+          "weaknesses": [
+            "$0.020/s, above SFX 2.0."
+          ],
+          "use_cases": [
+            "Stereo ambience and hits"
+          ]
+        },
+        {
           "id": "audio:elevenlabs sfx v3",
           "label": "ElevenLabs Sound Effects V3",
           "modalities": [
@@ -2498,8 +2718,44 @@
       "blurb": "Sync sound to a clip. Attach a source video.",
       "models": [
         {
+          "id": "audio:mirelo sfx 2.1",
+          "label": "Mirelo SFX 2.1 (audio track \u00b7 Resolve A1)",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Best stereo Mirelo A1 track",
+          "strengths": [
+            "Separate stereo audio.",
+            "Always one sample."
+          ],
+          "weaknesses": [
+            "$0.020/s."
+          ],
+          "use_cases": [
+            "Foley under a locked picture"
+          ]
+        },
+        {
+          "id": "audio:mirelo sfx 2.1 mix",
+          "label": "Mirelo SFX 2.1 Video+SFX Mix",
+          "modalities": [
+            "video_sfx"
+          ],
+          "tagline": "Best Mirelo muxed mix",
+          "strengths": [
+            "Returns the clip with SFX mixed in.",
+            "Always one sample."
+          ],
+          "weaknesses": [
+            "Muxed video, not a separate A1 track."
+          ],
+          "use_cases": [
+            "Preview SFX already on the picture"
+          ]
+        },
+        {
           "id": "audio:mirelo sfx 2.0",
-          "label": "Mirelo SFX 2.0 (audio track · Resolve A1)",
+          "label": "Mirelo SFX 2.0 (audio track \u00b7 Resolve A1)",
           "modalities": [
             "video_sfx"
           ],
@@ -2594,6 +2850,43 @@
       "label": "Voiceover",
       "blurb": "TTS for listing reads and avatar scripts.",
       "models": [
+        {
+          "id": "audio:mai voice 2.1",
+          "label": "MAI-Voice-2.1",
+          "modalities": [
+            "voiceover"
+          ],
+          "tagline": "Best Microsoft long-form voice",
+          "strengths": [
+            "$0.022 per 1,000 characters.",
+            "Default voice en-US-Harper."
+          ],
+          "weaknesses": [
+            "Style is sent only when the delivery note matches a fal style."
+          ],
+          "use_cases": [
+            "Narration",
+            "Listing reads"
+          ]
+        },
+        {
+          "id": "audio:mai voice 2.1 flash",
+          "label": "MAI-Voice-2.1 Flash",
+          "modalities": [
+            "voiceover"
+          ],
+          "tagline": "Best faster MAI voice",
+          "strengths": [
+            "$0.015 per 1,000 characters.",
+            "Same voices as MAI-Voice-2.1."
+          ],
+          "weaknesses": [
+            "Same 5,000 character cap."
+          ],
+          "use_cases": [
+            "Quick voice tests"
+          ]
+        },
         {
           "id": "audio:gemini 3.8 flash tts",
           "label": "Gemini 3.8 Flash TTS",
@@ -2940,6 +3233,299 @@
     }
   ],
   "models": [
+    {
+      "id": "audio:mai voice 2.1",
+      "label": "MAI-Voice-2.1",
+      "modalities": [
+        "voiceover"
+      ],
+      "tagline": "Best Microsoft long-form voice",
+      "strengths": [
+        "$0.022 per 1,000 characters.",
+        "Default voice en-US-Harper."
+      ],
+      "weaknesses": [
+        "Style is sent only when the delivery note matches a fal style."
+      ],
+      "use_cases": [
+        "Narration",
+        "Listing reads"
+      ]
+    },
+    {
+      "id": "audio:mai voice 2.1 flash",
+      "label": "MAI-Voice-2.1 Flash",
+      "modalities": [
+        "voiceover"
+      ],
+      "tagline": "Best faster MAI voice",
+      "strengths": [
+        "$0.015 per 1,000 characters.",
+        "Same voices as MAI-Voice-2.1."
+      ],
+      "weaknesses": [
+        "Same 5,000 character cap."
+      ],
+      "use_cases": [
+        "Quick voice tests"
+      ]
+    },
+    {
+      "id": "audio:mirelo sfx 2.1",
+      "label": "Mirelo SFX 2.1 (audio track \u00b7 Resolve A1)",
+      "modalities": [
+        "video_sfx"
+      ],
+      "tagline": "Best stereo Mirelo A1 track",
+      "strengths": [
+        "Separate stereo audio.",
+        "Always one sample."
+      ],
+      "weaknesses": [
+        "$0.020/s."
+      ],
+      "use_cases": [
+        "Foley under a locked picture"
+      ]
+    },
+    {
+      "id": "audio:mirelo sfx 2.1 mix",
+      "label": "Mirelo SFX 2.1 Video+SFX Mix",
+      "modalities": [
+        "video_sfx"
+      ],
+      "tagline": "Best Mirelo muxed mix",
+      "strengths": [
+        "Returns the clip with SFX mixed in.",
+        "Always one sample."
+      ],
+      "weaknesses": [
+        "Muxed video, not a separate A1 track."
+      ],
+      "use_cases": [
+        "Preview SFX already on the picture"
+      ]
+    },
+    {
+      "id": "audio:mirelo sfx 2.1 text",
+      "label": "Mirelo SFX 2.1 (Text-to-Audio)",
+      "modalities": [
+        "sfx"
+      ],
+      "tagline": "Best stereo Mirelo text SFX",
+      "strengths": [
+        "0.1-600s.",
+        "Always one sample."
+      ],
+      "weaknesses": [
+        "$0.020/s, above SFX 2.0."
+      ],
+      "use_cases": [
+        "Stereo ambience and hits"
+      ]
+    },
+    {
+      "id": "vision:seedance 2.6 flash reference",
+      "label": "Seedance 2.6 Flash R2V",
+      "modalities": [
+        "r2v"
+      ],
+      "tagline": "Best cheaper Seedance references",
+      "strengths": [
+        "Up to 10 stills, 5 videos, 5 audio clips.",
+        "720p or 1080p."
+      ],
+      "weaknesses": [
+        "Fewer video and audio refs than Seedance 2.6."
+      ],
+      "use_cases": [
+        "Identity plus a motion clip"
+      ]
+    },
+    {
+      "id": "vision:kling 4.5 preview reference",
+      "label": "Kling 4.5 Preview R2V",
+      "modalities": [
+        "r2v"
+      ],
+      "tagline": "Best Kling 4.5 reference clip",
+      "strengths": [
+        "1-9 stills, cited as @Image1.",
+        "3-45s at 1080p."
+      ],
+      "weaknesses": [
+        "Draft-to-video is not wired."
+      ],
+      "use_cases": [
+        "Kling clips from reference stills"
+      ]
+    },
+    {
+      "id": "vision:seedance 2.6 flash i2v",
+      "label": "Seedance 2.6 Flash I2V",
+      "modalities": [
+        "i2v"
+      ],
+      "tagline": "Best cheaper Seedance start frame",
+      "strengths": [
+        "Optional end frame.",
+        "720p or 1080p."
+      ],
+      "weaknesses": [
+        "No 4K."
+      ],
+      "use_cases": [
+        "Animate a still quickly"
+      ]
+    },
+    {
+      "id": "vision:mischief 2 i2v",
+      "label": "Mischief 2 I2V",
+      "modalities": [
+        "i2v"
+      ],
+      "tagline": "Best cheap start and end frame",
+      "strengths": [
+        "Optional end frame.",
+        "$0.02/s at 768p."
+      ],
+      "weaknesses": [
+        "5, 10, or 15 seconds only."
+      ],
+      "use_cases": [
+        "Short image clips"
+      ]
+    },
+    {
+      "id": "vision:mischief 1 i2v",
+      "label": "Mischief 1",
+      "modalities": [
+        "i2v"
+      ],
+      "tagline": "Best very cheap image clip",
+      "strengths": [
+        "3 or 5 seconds.",
+        "$0.01/s at 720p."
+      ],
+      "weaknesses": [
+        "Landscape frame only."
+      ],
+      "use_cases": [
+        "Fast cheap motion"
+      ]
+    },
+    {
+      "id": "vision:h3 max loop i2v",
+      "label": "H3 Max Loop I2V",
+      "modalities": [
+        "i2v"
+      ],
+      "tagline": "Best loop from a still",
+      "strengths": [
+        "Starts and ends on the still.",
+        "1080P available."
+      ],
+      "weaknesses": [
+        "No end-frame control."
+      ],
+      "use_cases": [
+        "Loop a hero still"
+      ]
+    },
+    {
+      "id": "vision:seedance 2.6 flash t2v",
+      "label": "Seedance 2.6 Flash",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best cheaper Seedance 2.6 clip",
+      "strengths": [
+        "Same 4-30s lengths as Seedance 2.6.",
+        "720p or 1080p, native audio."
+      ],
+      "weaknesses": [
+        "No 4K."
+      ],
+      "use_cases": [
+        "Fast Seedance tests",
+        "1080p text clips"
+      ]
+    },
+    {
+      "id": "vision:mischief 2 t2v",
+      "label": "Mischief 2",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best cheap 768p prompt clip",
+      "strengths": [
+        "5, 10, or 15 seconds.",
+        "$0.02/s with audio."
+      ],
+      "weaknesses": [
+        "768p only."
+      ],
+      "use_cases": [
+        "Quick motion tests"
+      ]
+    },
+    {
+      "id": "vision:h3 max loop t2v",
+      "label": "H3 Max Loop",
+      "modalities": [
+        "t2v"
+      ],
+      "tagline": "Best seamless looping clip",
+      "strengths": [
+        "Last frame flows back into the first.",
+        "480P, 768P, or 1080P."
+      ],
+      "weaknesses": [
+        "Durations are 2.125s steps, not whole seconds."
+      ],
+      "use_cases": [
+        "Background loops",
+        "Repeating motion"
+      ]
+    },
+    {
+      "id": "studio:img:ideogram 4.6 layerize",
+      "label": "Ideogram 4.6 Layerize",
+      "modalities": [
+        "i2i"
+      ],
+      "tagline": "Best object-layer split",
+      "strengths": [
+        "Background plus object layers.",
+        "Prompt optional. auto, 1K, or 2K."
+      ],
+      "weaknesses": [
+        "Billed per foreground layer after the $0.04 base."
+      ],
+      "use_cases": [
+        "Separate a flat still",
+        "Rebuild a layout from layers"
+      ]
+    },
+    {
+      "id": "vision:iris360 dev t2i",
+      "label": "Iris360 Dev",
+      "modalities": [
+        "t2i"
+      ],
+      "tagline": "Best 360 panorama still",
+      "strengths": [
+        "3200x1600 equirectangular image.",
+        "$0.15 per panorama."
+      ],
+      "weaknesses": [
+        "Fixed canvas. Not a normal 16:9 still."
+      ],
+      "use_cases": [
+        "Place panoramas",
+        "360 look tests"
+      ]
+    },
     {
       "id": "vision:flux 2 pro t2i",
       "label": "Flux 2 Pro",
@@ -4522,7 +5108,7 @@
     },
     {
       "id": "audio:mirelo sfx 2.0",
-      "label": "Mirelo SFX 2.0 (audio track · Resolve A1)",
+      "label": "Mirelo SFX 2.0 (audio track \u00b7 Resolve A1)",
       "modalities": [
         "video_sfx"
       ],
