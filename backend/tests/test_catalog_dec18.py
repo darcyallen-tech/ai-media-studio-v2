@@ -63,6 +63,8 @@ class CatalogDec18Tests(unittest.TestCase):
                 "meta/muse-video-2/video-to-video",
                 "lightricks/ltx-2.5/layout-to-render",
                 "descript/lipsync/v2.5",
+                "alibaba/happy-wan/prime/edit-video",
+                "alibaba/happy-wan/us/prime/edit-video",
             ],
             "extend": ["meta/muse-video-2/continue-video"],
         }

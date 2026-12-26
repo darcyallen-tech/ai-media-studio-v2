@@ -202,6 +202,8 @@ def _slots_for(
         )
     if m == "v2v":
         opt = ["start_still", "ref_images"]
+        if max_ref_videos > 0:
+            opt.append("ref_videos")
         if max_ref_audios > 0:
             opt.append("ref_audios")
         return ("source_video",), tuple(opt)
@@ -782,6 +784,18 @@ _DEFAULT_HINTS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _v2v_ui_excluded(entry: ModelEntry) -> bool:
+    """Upscale and still-from-video rows stay off the Video→Video lane."""
+    ep = (entry.endpoint or "").strip().lower()
+    key = (entry.source_key or "").strip().lower()
+    label = (entry.label or "").strip().lower()
+    if "upscale" in ep or "upscale" in key or "upscale" in label:
+        return True
+    if "video-to-image" in ep or "video still" in key or "video→image" in label:
+        return True
+    return False
+
+
 def list_models_for_ui(mode: str | None, modality: str | None) -> list[ModelEntry]:
     """
     Filtered catalog for the Create dropdown.
@@ -799,6 +813,8 @@ def list_models_for_ui(mode: str | None, modality: str | None) -> list[ModelEntr
 
     for e in rows:
         if e.hidden or is_superseded(e.endpoint):
+            continue
+        if m == "v2v" and _v2v_ui_excluded(e):
             continue
         key = (e.endpoint or "").strip().lower()
         if key and key in seen:

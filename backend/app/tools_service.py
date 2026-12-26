@@ -112,8 +112,12 @@ def list_tools(category: str, kind: str) -> list[dict[str, Any]]:
                 factor_choices = ["2K", "4K", "8K"]
                 default_factor = "2K"
             elif media == "video":
-                factor_choices = ["720p", "1080p", "1440p", "2160p", "2×"]
-                default_factor = "1080p"
+                if "gemini-omni-flash" in spec.endpoint and "upscale" in spec.endpoint:
+                    factor_choices = ["720p", "1080p", "4k"]
+                    default_factor = "1080p"
+                else:
+                    factor_choices = ["720p", "1080p", "1440p", "2160p", "2×"]
+                    default_factor = "1080p"
             else:
                 factor_choices = ["2", "3", "4"]
                 default_factor = "2"
@@ -404,9 +408,14 @@ def generate_tool(
         )
 
     if cat == "upscale" and media == "video":
-        if "ltx-2.5/upscale" in spec.endpoint:
+        if "ltx-2.5/upscale" in spec.endpoint or (
+            "gemini-omni-flash" in spec.endpoint and "upscale" in spec.endpoint
+        ):
             raw = str(factor or "1080p").lower()
-            res = "8k" if "8k" in raw else "4k" if ("4k" in raw or "2160" in raw) else "1080p"
+            if "gemini-omni-flash" in spec.endpoint:
+                res = "4k" if ("4k" in raw or "2160" in raw) else "720p" if "720" in raw else "1080p"
+            else:
+                res = "8k" if "8k" in raw else "4k" if ("4k" in raw or "2160" in raw) else "1080p"
             args = {"resolution": res}
             return _run_video(
                 spec=spec,

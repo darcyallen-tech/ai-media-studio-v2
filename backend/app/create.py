@@ -557,9 +557,21 @@ def _dispatch_vision(
         first_frame_path=first_frame,
         last_frame_path=last_frame,
         ref_paths=(ref_for_run or None) if want_refs else None,
-        ref_video_paths=(ref_vids or None) if (entry.omni and not still) else None,
+        ref_video_paths=(ref_vids or None)
+        if (
+            not still
+            and (
+                entry.omni
+                or int((entry.size_limits or {}).get("max_ref_videos") or 0) > 0
+            )
+        )
+        else None,
         ref_audio_paths=(ref_auds or None)
-        if ((entry.omni and not still) or modality == "extend")
+        if (
+            (entry.omni and not still)
+            or modality == "extend"
+            or int((entry.size_limits or {}).get("max_ref_audios") or 0) > 0
+        )
         else None,
         source_video_path=source_video,
         duration=None if still else p.duration,
@@ -663,14 +675,30 @@ def estimate_create_cost(state: CreateState) -> str:
             entry.vision_mode or None,  # type: ignore[arg-type]
         )
         if spec is not None:
+            src_s = 0.0
+            source = ""
+            if state.slots is not None:
+                source = (state.slots.source_video or "").strip()
+            if source:
+                from app.pricing import probe_video_duration
+
+                src_s = float(probe_video_duration(source) or 0.0)
+            duration_token = p.duration
+            if (
+                not duration_token
+                and src_s > 0
+                and state.modality in ("v2v", "extend")
+            ):
+                duration_token = str(src_s)
             return format_vision_cost(
                 spec,
-                duration_token=p.duration,
+                duration_token=duration_token,
                 resolution=p.resolution,
                 aspect_ratio=p.aspect,
                 generate_audio=p.audio_on,
                 num_images=p.num_images,
                 draft=bool(p.draft),
+                input_video_duration_s=src_s,
             )
     from app.pricing import live_estimate_cost
 

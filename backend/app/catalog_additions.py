@@ -308,6 +308,26 @@ _LIVE_COST: dict[str, dict[str, Any]] = {
             "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51, "4k hdr": 0.59,
         },
     },
+    # Edit bills output + source (and extra reference video) seconds.
+    # Default 5s estimate uses output only; /estimate adds the source when probed.
+    "alibaba/happy-wan/prime/edit-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {
+            "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51, "4k hdr": 0.59,
+        },
+        "input_cost_per_second_by_resolution": {
+            "480p": 0.0408, "720p": 0.084, "1080p": 0.168, "4k": 0.31, "4k hdr": 0.31,
+        },
+    },
+    "alibaba/happy-wan/us/prime/edit-video": {
+        "cost_estimate_usd": 1.40,
+        "cost_per_second": 0.28,
+        "cost_per_second_by_resolution": {"480p": 0.068, "720p": 0.14, "1080p": 0.28},
+        "input_cost_per_second_by_resolution": {
+            "480p": 0.0408, "720p": 0.084, "1080p": 0.168,
+        },
+    },
     "bytedance/seedance-2.6/text-to-video": {"cost_estimate_usd": 2.441, "cost_per_second": 0.488},
     "bytedance/seedance-2.6/image-to-video": {"cost_estimate_usd": 2.441, "cost_per_second": 0.488},
     "bytedance/seedance-2.6/reference-to-video": {"cost_estimate_usd": 2.441, "cost_per_second": 0.488},
@@ -1032,6 +1052,76 @@ def install_vision_models(
         ),
     )
 
+    put(
+        v2v,
+        vid(
+            key="happy wan prime edit",
+            label="Happy Wan Prime · Edit Video",
+            mode="video_to_video",
+            endpoint="alibaba/happy-wan/prime/edit-video",
+            cost_estimate_usd=1.40,
+            notes=(
+                "Camera-faithful video edit and restyle, including 3D / playblast "
+                "to photoreal. Output follows the source length. Optional reference "
+                "stills, extra videos, and audio. Cite Image 1, Video 1, Audio 1. "
+                "Resolution 480p/720p/1080p/4K/4K HDR. HDR requires 4K. "
+                "Output $0.068/s at 480p, $0.14 at 720p, $0.28 at 1080p, $0.51 at 4K, "
+                "$0.59 at 4K HDR. Source and extra reference video also billed: "
+                "$0.0408/s, $0.084, $0.168, or $0.31 at 4K and 4K HDR. "
+                "A 5s source to 5s at 4K is $4.10 before the temporary discount."
+            ),
+            video_field="video_url",
+            image_field="reference_image_urls",
+            max_refs=50,
+            max_ref_videos=10,
+            max_ref_audios=10,
+            max_total_refs=50,
+            supports_audio=True,
+            duration_choices=(),
+            default_duration="5",
+            duration_param="",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=HAPPY_PRIME_RES,
+            default_resolution="1080p",
+            native_stereo_audio=True,
+        ),
+    )
+    put(
+        v2v,
+        vid(
+            key="happy wan us prime edit",
+            label="Happy Wan US Prime · Edit Video",
+            mode="video_to_video",
+            endpoint="alibaba/happy-wan/us/prime/edit-video",
+            cost_estimate_usd=1.40,
+            notes=(
+                "US route. Same edit and 3D-to-photoreal restyle as Happy Wan Prime, "
+                "up to 1080p. Output follows the source length. Optional reference "
+                "stills, extra videos, and audio. "
+                "Output $0.068/s at 480p, $0.14 at 720p, $0.28 at 1080p. "
+                "Source video billed at $0.0408/s, $0.084/s, or $0.168/s. "
+                "A 10s source to 10s at 1080p is $4.48."
+            ),
+            video_field="video_url",
+            image_field="reference_image_urls",
+            max_refs=50,
+            max_ref_videos=10,
+            max_ref_audios=10,
+            max_total_refs=50,
+            supports_audio=True,
+            duration_choices=(),
+            default_duration="5",
+            duration_param="",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=HAPPY_RES,
+            default_resolution="1080p",
+            native_stereo_audio=True,
+        ),
+    )
     put(
         v2v,
         vid(

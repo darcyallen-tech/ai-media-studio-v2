@@ -323,7 +323,11 @@ def live_catalog(
         modalities = ["extend"]
         want_mode = "video"
     elif which == "video":
-        modalities = ["i2v", "t2v", "r2v", "bridge", "v2v"]
+        modalities = (
+            ["v2v", "extend", "i2v", "t2v", "r2v", "bridge"]
+            if summary.get("clip")
+            else ["i2v", "t2v", "r2v", "bridge", "v2v"]
+        )
         want_mode = "video"
     elif want_mod:
         modalities = [want_mod]
@@ -508,6 +512,46 @@ def _pick(
     return scored[0][1]
 
 
+_RESTYLE_HINTS = (
+    "3d",
+    "playblast",
+    "previz",
+    "previs",
+    "blender",
+    "unreal",
+    "maya",
+    "cinema 4d",
+    "photoreal",
+    "photo real",
+    "layout pass",
+)
+
+
+def _wants_3d_restyle(prompt: str) -> bool:
+    text = (prompt or "").strip().lower()
+    if not text:
+        return False
+    return any(hint in text for hint in _RESTYLE_HINTS)
+
+
+def _happy_wan_edit_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
+    preferred = (
+        "vision:happy wan prime edit",
+        "vision:happy wan us prime edit",
+    )
+    by_id = {str(row.get("id") or ""): row for row in catalog}
+    for mid in preferred:
+        if mid in by_id:
+            return by_id[mid]
+    for row in catalog:
+        blob = f"{row.get('id') or ''} {row.get('label') or ''} {row.get('endpoint') or ''}".lower()
+        if "happy wan" in blob and "edit" in blob and "v2v" in [
+            str(m).lower() for m in (row.get("modalities") or [])
+        ]:
+            return row
+    return None
+
+
 def rule_recommend(
     *,
     current: dict[str, Any] | None,
@@ -515,6 +559,7 @@ def rule_recommend(
     catalog: list[dict[str, Any]],
     tab: str = "",
     modality: str = "",
+    prompt: str = "",
 ) -> dict[str, str] | None:
     """Return a catalog recommendation when attached media mismatches the model."""
     if not current or not catalog:
@@ -523,6 +568,19 @@ def rule_recommend(
     which = infer_tab(tab=tab, modality=modality)
 
     current_mods = [str(m).lower() for m in (current.get("modalities") or [])]
+    if media.get("clip") and _wants_3d_restyle(prompt):
+        pick = _happy_wan_edit_row(catalog)
+        if pick and str(pick.get("id") or "") != current_id:
+            return {
+                "recommended_model_id": pick["id"],
+                "recommended_reason": (
+                    "Happy Wan Prime Edit Video keeps the camera and restyles "
+                    "3D or playblast clips toward photoreal."
+                ),
+                "recommended_label": pick.get("label") or pick["id"],
+                "source": "rules",
+            }
+
     if media.get("clip") and not takes_video(current):
         prefer = ["video_sfx"] if (which == "audio" or current.get("mode") == "audio") else ["v2v", "extend"]
         pick = _pick(
@@ -633,9 +691,13 @@ def catalog_prompt_block(catalog: list[dict[str, Any]], *, limit: int = 28) -> s
         if cap:
             flags.append(f"refs<={cap}")
         req = ",".join(row.get("required_slots") or []) or "text"
+        note = str(row.get("notes") or "").strip().replace("\n", " ")
+        if note:
+            note = note[:140].rstrip()
         lines.append(
             f"- {bits[0]} | {bits[1]} | needs:{req}"
             + (f" | {', '.join(flags)}" if flags else "")
+            + (f" | {note}" if note else "")
         )
     return "\n".join(lines)
 

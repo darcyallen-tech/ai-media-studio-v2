@@ -294,6 +294,20 @@ def run_vision(
                     status="V2V needs a source video clip.",
                     cost_label=format_vision_cost(spec, duration_token=duration),
                 )
+            from app.pricing import probe_video_duration
+
+            src_s = probe_video_duration(vp) or 0.0
+            if src_s > 0:
+                est = estimate_vision_cost(
+                    spec,
+                    duration_token=duration or spec.default_duration,
+                    resolution=resolution,
+                    aspect_ratio=aspect_ratio,
+                    generate_audio=generate_audio,
+                    input_video_duration_s=src_s,
+                    draft=draft,
+                )
+                est_lbl = format_cost_label(est, estimate=True)
             progress(f"Uploading source clip: {vp.name}")
             source_video_url = upload_file(vp, on_progress=progress)
         elif mode == "image_to_video":
