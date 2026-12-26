@@ -74,6 +74,12 @@ HAPPY_DUR = ("5", "8", "10", "15", "30", "45")
 SEEDANCE26_DUR = ("auto",) + tuple(str(n) for n in range(4, 31))
 SEEDANCE26_ASPECTS = ("auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
 SEEDANCE26_RES = ("720p", "1080p", "4k")
+SEEDANCE26_FLASH_RES = ("720p", "1080p")
+
+MISCHIEF2_DUR = ("5", "10", "15")
+MISCHIEF1_DUR = ("3", "5")
+H3_MAX_LOOP_DUR = ("2.125", "4.25", "6.375", "8.5", "10.625", "12.75")
+H3_MAX_LOOP_RES = ("480P", "768P", "1080P")
 
 MUSE_VIDEO_ASPECTS = ("16:9", "9:16", "1:1", "4:3", "3:4", "21:9")
 MUSE_VIDEO_DUR = tuple(str(n) for n in range(4, 31))
@@ -395,6 +401,35 @@ _LIVE_COST: dict[str, dict[str, Any]] = {
         "cost_per_second": 0.08,
         "cost_per_second_by_resolution": {"480p": 0.05, "768p": 0.08, "1080p": 0.16},
     },
+    "bytedance/seedance-2.6/flash/text-to-video": {"cost_estimate_usd": 1.015, "cost_per_second": 0.203},
+    "bytedance/seedance-2.6/flash/image-to-video": {"cost_estimate_usd": 1.015, "cost_per_second": 0.203},
+    "bytedance/seedance-2.6/flash/reference-to-video": {"cost_estimate_usd": 1.015, "cost_per_second": 0.203},
+    "kling/v4.5-preview/reference-to-video": {
+        "cost_estimate_usd": 1.23,
+        "cost_per_second": 0.246,
+        "cost_per_second_by_resolution": {"480p": 0.066, "1080p": 0.246},
+    },
+    "tbc/mischief/mischief-2/image-to-video": {
+        "cost_estimate_usd": 0.10,
+        "cost_per_second": 0.02,
+    },
+    "tbc/mischief/mischief-1/image-to-video": {
+        "cost_estimate_usd": 0.05,
+        "cost_per_second": 0.01,
+        "cost_per_second_by_resolution": {"480p": 0.005, "720p": 0.01},
+    },
+    "minimax/h3-max/text-to-video/loop": {
+        "cost_estimate_usd": 0.68,
+        "cost_per_second": 0.08,
+        "cost_per_second_by_resolution": {"480p": 0.05, "768p": 0.08, "1080p": 0.16},
+    },
+    "minimax/h3-max/image-to-video/loop": {
+        "cost_estimate_usd": 0.68,
+        "cost_per_second": 0.08,
+        "cost_per_second_by_resolution": {"480p": 0.05, "768p": 0.08, "1080p": 0.16},
+    },
+    "speridlabs/iris360-dev": {"cost_estimate_usd": 0.15, "still_cost_by_resolution": {}},
+    "ideogram/v4.6/layerize": {"cost_estimate_usd": 0.13},
     "lightricks/ltx-2.5/reframe": {
         "cost_estimate_usd": 1.00,
         "cost_per_second": 0.20,
@@ -2216,6 +2251,274 @@ def install_vision_models(
         ),
     )
 
+    put(
+        t2i,
+        still(
+            key="iris360 dev t2i",
+            label="Iris360 Dev · 360 Panorama",
+            endpoint="speridlabs/iris360-dev",
+            cost_estimate_usd=0.15,
+            notes=(
+                "One 3200×1600 equirectangular panorama from a prompt. "
+                "$0.15 per image. The canvas is fixed, so aspect and size are not sent. "
+                "Optional place photos are on the fal schema; this lane sends the prompt."
+            ),
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=(),
+            default_resolution="",
+            extra_defaults={"output_format": "png", "no_people": True},
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="seedance 2.6 flash t2v",
+            label="Seedance 2.6 Flash · Text→Video",
+            mode="text_to_video",
+            endpoint="bytedance/seedance-2.6/flash/text-to-video",
+            cost_estimate_usd=1.02,
+            notes=(
+                "Fast tier of Seedance 2.6. 4–30s or auto, 720p or 1080p, native audio. "
+                "Token rates: $0.0094/1k at 720p and $0.0084/1k at 1080p. No 4K."
+            ),
+            supports_audio=True,
+            duration_as_int=False,
+            duration_choices=SEEDANCE26_DUR,
+            default_duration="5",
+            aspect_choices=SEEDANCE26_ASPECTS,
+            default_aspect="auto",
+            resolution_choices=SEEDANCE26_FLASH_RES,
+            default_resolution="720p",
+            extra_defaults={"generate_audio": True},
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="mischief 2 t2v",
+            label="Mischief 2 · Text→Video",
+            mode="text_to_video",
+            endpoint="tbc/mischief/mischief-2/image-to-video",
+            cost_estimate_usd=0.10,
+            notes=(
+                "Mischief 2 from a prompt alone. 5, 10, or 15 seconds at 768p, 16:9 or 9:16. "
+                "Audio is on by default. $0.02/s. The same endpoint also animates a start still."
+            ),
+            supports_audio=True,
+            duration_choices=MISCHIEF2_DUR,
+            default_duration="5",
+            aspect_choices=("16:9", "9:16"),
+            default_aspect="16:9",
+            resolution_choices=(),
+            default_resolution="",
+            extra_defaults={"audio": True},
+        ),
+    )
+    put(
+        t2v,
+        vid(
+            key="h3 max loop t2v",
+            label="H3 Max · Looping Text→Video",
+            mode="text_to_video",
+            endpoint="minimax/h3-max/text-to-video/loop",
+            cost_estimate_usd=0.68,
+            notes=(
+                "Seamless loop from a prompt. Durations are 2.125–12.75s in 2.125s steps. "
+                "480P, 768P, or 1080P. $0.05/s, $0.08/s, $0.16/s after the launch discount."
+            ),
+            duration_as_int=False,
+            duration_choices=H3_MAX_LOOP_DUR,
+            default_duration="8.5",
+            aspect_choices=("21:9", "16:9", "4:3", "1:1", "3:4", "9:16"),
+            default_aspect="16:9",
+            resolution_choices=H3_MAX_LOOP_RES,
+            default_resolution="768P",
+            extra_defaults={
+                "prompt_expansion_mode": "balanced",
+                "enable_safety_checker": True,
+            },
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="seedance 2.6 flash i2v",
+            label="Seedance 2.6 Flash · Image→Video",
+            mode="image_to_video",
+            endpoint="bytedance/seedance-2.6/flash/image-to-video",
+            cost_estimate_usd=1.02,
+            notes=(
+                "Fast Seedance 2.6 image clip. Optional end frame. 720p or 1080p. "
+                "Aspect follows the still. Same flash token rates as text-to-video."
+            ),
+            image_field="image_url",
+            supports_end_frame=True,
+            supports_audio=True,
+            omit_aspect_ratio=True,
+            duration_as_int=False,
+            duration_choices=SEEDANCE26_DUR,
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=SEEDANCE26_FLASH_RES,
+            default_resolution="720p",
+            extra_defaults={"generate_audio": True},
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="mischief 2 i2v",
+            label="Mischief 2 · Image→Video",
+            mode="image_to_video",
+            endpoint="tbc/mischief/mischief-2/image-to-video",
+            cost_estimate_usd=0.10,
+            notes=(
+                "Start still, optional end frame. 5, 10, or 15 seconds at 768p. "
+                "16:9 or 9:16. Audio switch maps to audio. $0.02/s."
+            ),
+            image_field="image_url",
+            supports_end_frame=True,
+            supports_audio=True,
+            duration_choices=MISCHIEF2_DUR,
+            default_duration="5",
+            aspect_choices=("16:9", "9:16"),
+            default_aspect="16:9",
+            resolution_choices=(),
+            default_resolution="",
+            extra_defaults={"audio": True},
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="mischief 1 i2v",
+            label="Mischief 1 · Image→Video",
+            mode="image_to_video",
+            endpoint="tbc/mischief/mischief-1/image-to-video",
+            cost_estimate_usd=0.05,
+            notes=(
+                "Start still plus a prompt. 3 or 5 seconds. 480p is $0.005/s, 720p is $0.01/s. "
+                "No aspect field — the still is fitted to the landscape frame."
+            ),
+            image_field="image_url",
+            omit_aspect_ratio=True,
+            duration_choices=MISCHIEF1_DUR,
+            default_duration="5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=("480p", "720p"),
+            default_resolution="720p",
+        ),
+    )
+    put(
+        i2v,
+        vid(
+            key="h3 max loop i2v",
+            label="H3 Max · Looping Image→Video",
+            mode="image_to_video",
+            endpoint="minimax/h3-max/image-to-video/loop",
+            cost_estimate_usd=0.68,
+            notes=(
+                "Loop that starts and ends on the still. No end frame and no aspect field. "
+                "Durations 2.125–12.75s. 480P, 768P, or 1080P."
+            ),
+            image_field="image_url",
+            omit_aspect_ratio=True,
+            duration_as_int=False,
+            duration_choices=H3_MAX_LOOP_DUR,
+            default_duration="8.5",
+            aspect_choices=(),
+            default_aspect="",
+            resolution_choices=H3_MAX_LOOP_RES,
+            default_resolution="768P",
+            extra_defaults={
+                "prompt_expansion_mode": "balanced",
+                "enable_safety_checker": True,
+            },
+        ),
+    )
+    put(
+        r2v,
+        vid(
+            key="seedance 2.6 flash reference",
+            label="Seedance 2.6 Flash · Reference→Video",
+            mode="reference_to_video",
+            endpoint="bytedance/seedance-2.6/flash/reference-to-video",
+            cost_estimate_usd=1.02,
+            notes=(
+                "Fast Seedance 2.6 references. Up to 10 stills, 5 videos, and 5 audio clips. "
+                "Cite @Image1, @Video1, @Audio1. 720p or 1080p. "
+                "With a video reference the token rate is $0.0056/1k at 720p and $0.0050 at 1080p."
+            ),
+            image_field="image_urls",
+            max_refs=10,
+            max_ref_videos=5,
+            max_ref_audios=5,
+            prompt_citation_style="at",
+            supports_audio=True,
+            duration_as_int=False,
+            duration_choices=SEEDANCE26_DUR,
+            default_duration="5",
+            aspect_choices=SEEDANCE26_ASPECTS,
+            default_aspect="auto",
+            resolution_choices=SEEDANCE26_FLASH_RES,
+            default_resolution="720p",
+            extra_defaults={"generate_audio": True},
+        ),
+    )
+    put(
+        r2v,
+        vid(
+            key="kling 4.5 preview reference",
+            label="Kling 4.5 Preview · Reference→Video",
+            mode="reference_to_video",
+            endpoint="kling/v4.5-preview/reference-to-video",
+            cost_estimate_usd=1.23,
+            notes=(
+                "1–9 reference stills, cited as @Image1. 3–45 seconds. "
+                "1080p is $0.246/s. 480p is Draft Mode ($0.066/s); "
+                "this app does not send the draft on to draft-to-video."
+            ),
+            image_field="image_urls",
+            max_refs=9,
+            prompt_citation_style="at",
+            duration_choices=KLING45_DUR,
+            default_duration="5",
+            aspect_choices=KLING45_ASPECTS,
+            default_aspect="auto",
+            resolution_choices=KLING45_RES,
+            default_resolution="1080p",
+        ),
+    )
+    put(
+        i2i,
+        vid(
+            key="ideogram 4.6 layerize",
+            label="Ideogram 4.6 · Layerize",
+            mode="image_to_image",
+            endpoint="ideogram/v4.6/layerize",
+            cost_estimate_usd=0.13,
+            notes=(
+                "Splits one still into a background and object layers. "
+                "Prompt is optional. Resolution auto, 1K, or 2K. "
+                "$0.04 per input image plus $0.03 per foreground layer."
+            ),
+            image_field="image_url",
+            edit_model_key="ideogram 4.6 layerize",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=(),
+            default_aspect="",
+            omit_aspect_ratio=True,
+            resolution_choices=("auto", "1K", "2K"),
+            default_resolution="auto",
+            supports_audio=False,
+        ),
+    )
+
     # r2i stays empty; image edits above cover multi-still Muse.
     _ = r2i
 
@@ -2598,6 +2901,29 @@ def install_image_edits(models: dict[str, Any]) -> None:
             notes=(
                 "Outpaints one still. No prompt. Defaults to 256 px on each side "
                 "(0–2000). $0.02 per expanded image."
+            ),
+        )
+    )
+    put(
+        ImageEditModelSpec(
+            key="ideogram 4.6 layerize",
+            label="Image · Ideogram 4.6 Layerize",
+            endpoint="ideogram/v4.6/layerize",
+            image_field="image_url",
+            multi_image=False,
+            max_ref_images=1,
+            max_num_images=1,
+            aspect_ratio_param=None,
+            resolution_param="resolution",
+            allowed_resolutions=("auto", "1K", "2K"),
+            default_resolution="auto",
+            max_resolution="2K",
+            output_format_param=None,
+            cost_per_image=0.04,
+            notes=(
+                "Splits one still into a background and object layers at 1K or 2K. "
+                "Prompt is optional. $0.04 per input image plus $0.03 per foreground layer, "
+                "capped at 30 foreground layers."
             ),
         )
     )

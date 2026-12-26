@@ -672,7 +672,10 @@ def seedance_duration_max(endpoint: str | None) -> int:
 
 
 def seedance_r2v_resolutions(endpoint: str | None) -> frozenset[str]:
-    """2.6 is 720p/1080p/4k. Earlier reference routes are 480p/720p."""
+    """2.6 is 720p/1080p/4k. 2.6 Flash stops at 1080p. Earlier routes are 480p/720p."""
+    ep = (endpoint or "").strip().lower()
+    if is_seedance_26_endpoint(endpoint) and "/flash/" in ep:
+        return frozenset({"720p", "1080p"})
     if is_seedance_26_endpoint(endpoint):
         return frozenset({"720p", "1080p", "4k"})
     return SEEDANCE_R2V_RESOLUTIONS
