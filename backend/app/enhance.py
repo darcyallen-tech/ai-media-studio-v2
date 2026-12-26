@@ -190,6 +190,7 @@ def enhance_prompt_text(
         catalog=catalog,
         tab=which_tab,
         modality=modality,
+        prompt=original,
     )
     extra = _refs_block(refs)
     wan_note = ""

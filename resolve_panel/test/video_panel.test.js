@@ -102,6 +102,19 @@ test("V2V slot plan shows Clip plus reference images and buildRequest sends sour
   assert.equal(built.body.modality, "v2v");
   assert.equal(built.body.slots.source_video, "clip.mp4");
   assert.deepEqual(built.body.slots.ref_images, ["ref.png"]);
+  const wan = tasks.buildRequest(
+    "video",
+    {
+      id: "vision:happy wan prime edit",
+      label: "Happy Wan Prime · Edit Video",
+      modalities: ["v2v"],
+      required_slots: ["source_video"],
+    },
+    { prompt: "photoreal restyle", videoKind: "v2v", slots: { source_video: "clip.mp4" } },
+    { path: "clip.mp4", kind: "video" },
+  );
+  assert.equal(wan.body.model_id, "vision:happy wan prime edit");
+  assert.equal(wan.body.slots.source_video, "clip.mp4");
   assert.match(tasks.missingSource("video", null, "music", "v2v"), /Video→Video/);
 });
 

@@ -495,15 +495,24 @@ function paintAudioKindPills() {
 
 function paintModels() {
   const select = $("model");
-  select.innerHTML = "";
-  ui.models.forEach((row) => {
-    const option = document.createElement("option");
-    option.value = row.id;
-    option.textContent = row.label || row.id;
-    select.appendChild(option);
-  });
-  if (ui.modelId) select.value = ui.modelId;
-  ui.modelId = select.value;
+  const menu = window.aimsModelMenu;
+  const groupV2V = ui.task === "video" && currentVideoKind() === "v2v";
+  if (menu && menu.paintModelSelect) {
+    ui.modelId = menu.paintModelSelect(select, ui.models, {
+      groupV2V,
+      selectedId: ui.modelId,
+    });
+  } else {
+    select.innerHTML = "";
+    ui.models.forEach((row) => {
+      const option = document.createElement("option");
+      option.value = row.id;
+      option.textContent = row.label || row.id;
+      select.appendChild(option);
+    });
+    if (ui.modelId) select.value = ui.modelId;
+    ui.modelId = select.value;
+  }
   paintModelFields();
 }
 

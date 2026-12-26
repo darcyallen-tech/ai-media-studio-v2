@@ -97,6 +97,20 @@ UPSCALERS: dict[str, ToolSpec] = {
 # Cost estimates assume a short RE clip (~5–10s @30fps). UI can refine.
 # Topaz families are explicit so denoise vs general vs generative is obvious.
 VIDEO_UPSCALERS: dict[str, ToolSpec] = {
+    "gemini omni 1.2 video": ToolSpec(
+        key="gemini omni 1.2 video",
+        label="Gemini Omni Flash 1.2 · Upscale Video",
+        category="upscale",
+        endpoint="google/gemini-omni-flash/v1.2/upscale",
+        cost_estimate_usd=0.41,
+        notes=(
+            "Upscales a clip of up to 15 seconds to 720p, 1080p, or 4K. "
+            "The target must be higher than the source. "
+            "About $0.041/s to 1080p from 720p, $0.1638/s to 4K."
+        ),
+        extra_defaults={"resolution": "1080p"},
+        cost_per_second=0.041,
+    ),
     "ltx 2.5 video": ToolSpec(
         key="ltx 2.5 video",
         label="LTX 2.5 Video Upscale",
@@ -1566,6 +1580,17 @@ def build_video_upscale_args(
         args.pop("target_resolution", None)
         args.pop("model", None)
         args.pop("scale", None)
+    elif "gemini-omni-flash" in ep and "upscale" in ep:
+        label = str(target_label or args.get("resolution") or "1080p").lower()
+        if "4k" in label or "2160" in label:
+            args["resolution"] = "4k"
+        elif "720" in label:
+            args["resolution"] = "720p"
+        else:
+            args["resolution"] = "1080p"
+        args.pop("target_resolution", None)
+        args.pop("upscale_factor", None)
+        args.pop("scale", None)
     elif "topaz" in ep:
         factor = float(scale if scale is not None else args.get("upscale_factor") or 2.0)
         args["upscale_factor"] = max(1.0, min(4.0, factor))
@@ -1633,6 +1658,11 @@ def estimate_video_upscale_cost(
             rate = 0.02
         else:
             rate = 0.01
+        return max(0.05, rate * dur)
+
+    if "gemini-omni-flash" in ep and "upscale" in ep:
+        label = (target_label or res or "1080p").lower()
+        rate = 0.1638 if ("4k" in label or "2160" in label) else 0.041
         return max(0.05, rate * dur)
 
     if "ltx-2.5/upscale" in ep:

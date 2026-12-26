@@ -4540,6 +4540,24 @@ def build_vision_arguments(
             auds = [u for u in (ref_audio_urls or []) if u][:5]
             if auds:
                 args["reference_audio_urls"] = auds
+        elif "happy-wan" in ep and "edit-video" in ep:
+            args.pop("duration", None)
+            args.pop("aspect_ratio", None)
+            stills = [u for u in (ref_urls or []) if u]
+            if image_url and image_url not in stills:
+                stills = [image_url] + stills
+            if stills:
+                args["reference_image_urls"] = stills[:50]
+            extra_vids = [
+                u
+                for u in (ref_video_urls or [])
+                if u and u != vid
+            ]
+            if extra_vids:
+                args["reference_video_urls"] = extra_vids[:10]
+            auds = [u for u in (ref_audio_urls or []) if u][:10]
+            if auds:
+                args["reference_audio_urls"] = auds
         elif "layout-to-render" in ep:
             stills = [u for u in (ref_urls or []) if u]
             if image_url and image_url not in stills:

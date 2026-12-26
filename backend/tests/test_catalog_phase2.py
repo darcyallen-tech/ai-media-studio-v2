@@ -200,8 +200,10 @@ class CatalogPhase2Tests(unittest.TestCase):
         v2v = [row.endpoint for row in list_models_for_ui("video", "v2v")]
         self.assertIn("lightricks/ltx-2.5/reframe", v2v)
         self.assertIn("minimax/h3-max/relight", v2v)
-        self.assertIn("google/nano-banana-3/video-to-image", v2v)
+        self.assertNotIn("google/nano-banana-3/video-to-image", v2v)
         self.assertIn("kling/v4/video-to-video/edit", v2v)
+        self.assertIn("alibaba/happy-wan/prime/edit-video", v2v)
+        self.assertIn("alibaba/happy-wan/us/prime/edit-video", v2v)
         self.assertTrue(T2I_MODELS["nano banana 3 t2i"].endpoint.endswith("nano-banana-3"))
         self.assertEqual(V2V_MODELS["ltx 2.5 upscale"].resolution_choices, ("1080p", "4k", "8k"))
 
