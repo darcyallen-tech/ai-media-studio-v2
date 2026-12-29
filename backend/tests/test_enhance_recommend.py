@@ -294,11 +294,18 @@ class EnhanceRecommendTests(unittest.TestCase):
             prompt=prompt,
         )
         self.assertIsNotNone(hit)
+        self.assertEqual(hit["recommended_model_id"], "tool:seedvr video")
+        self.assertNotEqual(hit["recommended_model_id"], "tool:topaz bit depth")
         picked = next(row for row in catalog if row["id"] == hit["recommended_model_id"])
         self.assertEqual(picked.get("mode"), "tool")
         self.assertIn("upscale", picked.get("modalities") or [])
         self.assertEqual(picked.get("kind"), "video")
         self.assertEqual(tab_for_model(picked), "upscale")
+        reason = hit["recommended_reason"].lower()
+        self.assertIn("upscale", reason)
+        self.assertTrue("color grade" in reason or "rec.709" in reason)
+        self.assertTrue("separately" in reason or "color page" in reason)
+        self.assertNotIn("8-bit to 10-bit", reason)
 
         reply = '{"prompt":"Increase clip quality and deliver a clean Rec.709 grade."}'
         with patch("app.enhance.chat_json", return_value=reply):
@@ -315,11 +322,53 @@ class EnhanceRecommendTests(unittest.TestCase):
                 },
             )
         self.assertTrue(out["ok"])
-        self.assertIn("recommended_model_id", out)
+        self.assertEqual(out.get("recommended_model_id"), "tool:seedvr video")
+        self.assertNotEqual(out.get("recommended_model_id"), "tool:topaz bit depth")
         self.assertEqual(out.get("recommended_tab"), "upscale")
         self.assertEqual(out.get("recommended_modality"), "upscale")
-        rec = next(row for row in catalog if row["id"] == out["recommended_model_id"])
-        self.assertEqual(rec.get("kind"), "video")
+        out_reason = str(out.get("recommended_reason") or "").lower()
+        self.assertTrue("separately" in out_reason or "color page" in out_reason)
+
+        four_k = rule_recommend(
+            current=current,
+            media=media,
+            catalog=catalog,
+            tab="video",
+            modality="v2v",
+            prompt="Upscale this clip to 4K and keep a clean Rec.709 grade",
+        )
+        self.assertEqual(four_k["recommended_model_id"], "tool:gemini omni 1.2 video")
+        eight_k = rule_recommend(
+            current=current,
+            media=media,
+            catalog=catalog,
+            tab="video",
+            modality="v2v",
+            prompt="Upscale this listing clip to 8K",
+        )
+        self.assertEqual(eight_k["recommended_model_id"], "tool:ltx 2.5 video")
+
+    def test_explicit_bit_depth_prompt_recommends_topaz_bit_depth(self):
+        prompt = "Convert this 8-bit clip to 10-bit SDR and reduce banding"
+        media = self._clip_media()
+        catalog = live_catalog(mode="video", modality="v2v", tab="video", media=media)
+        current = resolve_current_row(
+            "vision:kling v4 edit",
+            mode="video",
+            modality="v2v",
+            catalog=catalog,
+        )
+        hit = rule_recommend(
+            current=current,
+            media=media,
+            catalog=catalog,
+            tab="video",
+            modality="v2v",
+            prompt=prompt,
+        )
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["recommended_model_id"], "tool:topaz bit depth")
+        self.assertEqual(tab_for_model(next(row for row in catalog if row["id"] == hit["recommended_model_id"])), "upscale")
 
     def test_realistic_camera_faithful_prompt_recommends_happy_wan_edit(self):
         prompt = (

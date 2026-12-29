@@ -627,9 +627,29 @@ _GRADE_HINTS = (
     "bt.709",
     "bt 709",
     "bt709",
-    "10-bit",
-    "10 bit",
     "clean grade",
+)
+
+_BIT_DEPTH_HINTS = (
+    "8-bit to 10-bit",
+    "8 bit to 10 bit",
+    "8-bit to 10 bit",
+    "8 bit to 10-bit",
+    "8-bit→10-bit",
+    "8-bit -> 10-bit",
+    "bit-depth",
+    "bit depth",
+    "bitdepth",
+    "deband",
+    "de-band",
+    "debanding",
+    "reduce banding",
+    "reducing banding",
+    "banding",
+    "10-bit sdr",
+    "10 bit sdr",
+    "to 10-bit",
+    "to 10 bit",
 )
 
 
@@ -659,21 +679,46 @@ def _wants_3d_restyle(prompt: str) -> bool:
     return bool(has_verb and has_look) or bool(has_look and keeps_camera)
 
 
-def _wants_upscale(prompt: str) -> bool:
+def _wants_quality_upscale(prompt: str) -> bool:
     text = _prompt_text(prompt)
     if not text:
         return False
-    return any(hint in text for hint in _UPSCALE_HINTS) or any(
-        hint in text for hint in _GRADE_HINTS
-    )
+    return any(hint in text for hint in _UPSCALE_HINTS)
+
+
+def _wants_color_grade(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    if not text:
+        return False
+    return any(hint in text for hint in _GRADE_HINTS)
+
+
+def _wants_upscale(prompt: str) -> bool:
+    return _wants_quality_upscale(prompt) or _wants_color_grade(prompt)
 
 
 def _wants_rec709(prompt: str) -> bool:
     text = _prompt_text(prompt)
     return any(
         hint in text
-        for hint in ("rec 709", "rec.709", "rec709", "bt.709", "bt 709", "bt709", "10-bit", "10 bit")
+        for hint in ("rec 709", "rec.709", "rec709", "bt.709", "bt 709", "bt709")
     )
+
+
+def _wants_bit_depth(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    if not text:
+        return False
+    return any(hint in text for hint in _BIT_DEPTH_HINTS)
+
+
+def _wants_8k(prompt: str) -> bool:
+    return "8k" in _prompt_text(prompt)
+
+
+def _wants_4k(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    return "4k" in text or "2160" in text
 
 
 def _happy_wan_edit_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -720,20 +765,39 @@ def _pick_named(
     return None
 
 
+def _is_bit_depth_row(row: dict[str, Any] | None) -> bool:
+    if not row:
+        return False
+    blob = f"{row.get('id') or ''} {row.get('label') or ''} {row.get('endpoint') or ''}".lower()
+    return "bit depth" in blob or "bit-depth" in blob or "bit-depth/video" in blob
+
+
+def _bit_depth_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
+    hit = _pick_named(catalog, ("tool:topaz bit depth",))
+    if hit:
+        return hit
+    for row in catalog:
+        if _is_bit_depth_row(row):
+            return row
+    return None
+
+
 def _video_upscale_row(
     catalog: list[dict[str, Any]],
     prompt: str = "",
 ) -> dict[str, Any] | None:
-    """Best live video upscaler for a quality / grade request.
+    """Best live video upscaler for a quality request.
 
-    None of the current video upscalers take a free-text prompt. SeedVR2 is the
-    default general temporal upscale. Gemini Omni Flash 1.2 is the fast modern
-    720p/1080p/4K path. LTX 2.5 reaches 8K. Topaz bit-depth is the Rec.709 /
-    BT.709 10-bit SDR delivery tool and keeps source resolution.
+    None of the current video upscalers take a free-text prompt or apply a
+    Rec.709 color grade. SeedVR2 is the default general temporal upscale.
+    Gemini Omni Flash 1.2 is the fast 4K path. LTX 2.5 reaches 8K.
+    Topaz 8-bit to 10-bit SDR is not an upscaler.
     """
     preferred: list[str] = []
-    if _wants_rec709(prompt):
-        preferred.append("tool:topaz bit depth")
+    if _wants_8k(prompt):
+        preferred.extend(("tool:ltx 2.5 video", "tool:gemini omni 1.2 video", "tool:seedvr video"))
+    elif _wants_4k(prompt):
+        preferred.extend(("tool:gemini omni 1.2 video", "tool:ltx 2.5 video", "tool:seedvr video"))
     preferred.extend(
         (
             "tool:seedvr video",
@@ -744,10 +808,10 @@ def _video_upscale_row(
         )
     )
     hit = _pick_named(catalog, tuple(preferred))
-    if hit:
+    if hit and not _is_bit_depth_row(hit):
         return hit
     for row in catalog:
-        if _is_upscale_row(row, kind="video"):
+        if _is_upscale_row(row, kind="video") and not _is_bit_depth_row(row):
             return row
     return None
 
@@ -800,13 +864,36 @@ def rule_recommend(
                 "source": "rules",
             }
 
-    if media.get("clip") and _wants_upscale(prompt) and not _is_upscale_row(current, kind="video"):
+    if (
+        media.get("clip")
+        and _wants_bit_depth(prompt)
+        and not _wants_quality_upscale(prompt)
+        and not _is_bit_depth_row(current)
+    ):
+        pick = _bit_depth_row(catalog)
+        if pick and str(pick.get("id") or "") != current_id:
+            return {
+                "recommended_model_id": pick["id"],
+                "recommended_reason": (
+                    "This asks for 8-bit to 10-bit conversion or debanding — "
+                    "Topaz 8-bit to 10-bit SDR keeps the source resolution and "
+                    "reduces banding."
+                ),
+                "recommended_label": pick.get("label") or pick["id"],
+                "source": "rules",
+            }
+
+    if media.get("clip") and _wants_upscale(prompt) and not (
+        _is_upscale_row(current, kind="video") and not _is_bit_depth_row(current)
+    ):
         pick = _video_upscale_row(catalog, prompt)
         if pick and str(pick.get("id") or "") != current_id:
-            if _wants_rec709(prompt):
+            label = pick.get("label") or pick["id"]
+            if _wants_color_grade(prompt) or _wants_rec709(prompt):
                 reason = (
-                    "This clip needs a quality lift and a clean Rec.709 grade — "
-                    f"{pick.get('label') or pick['id']} is the matching video upscaler."
+                    f"{label} handles the video quality upscale. The Rec.709 "
+                    "color grade still needs to be done separately, for example "
+                    "on Resolve's Color page."
                 )
             else:
                 reason = (
@@ -816,7 +903,7 @@ def rule_recommend(
             return {
                 "recommended_model_id": pick["id"],
                 "recommended_reason": reason,
-                "recommended_label": pick.get("label") or pick["id"],
+                "recommended_label": label,
                 "source": "rules",
             }
 
@@ -1050,11 +1137,18 @@ def recommendation_instructions() -> str:
         "catalog list) and a concise 1-sentence recommended_reason. "
         "The recommended model may live on another tab (Video→Video, Upscale, Extend). "
         "If a video clip is attached and the user asks to raise quality, upscale, "
-        "sharpen, clean up, or deliver a clean Rec.709 / color grade, recommend a "
-        "video upscaler. Current video upscalers do not take a free-text prompt: "
-        "SeedVR2 is the default general temporal upscale; Gemini Omni Flash 1.2 · "
-        "Upscale Video is the fast 720p/1080p/4K path; LTX 2.5 · Upscale reaches 8K; "
-        "Topaz 8-bit to 10-bit SDR is the Rec.709 / BT.709 delivery tool. "
+        "sharpen, clean up, or also mentions a Rec.709 / color grade, recommend a "
+        "real video upscaler. Current video upscalers do not take a free-text prompt "
+        "and do not apply a color grade: SeedVR2 is the default general temporal "
+        "upscale; Gemini Omni Flash 1.2 · Upscale Video is the fast 4K path; "
+        "LTX 2.5 · Upscale reaches 8K. If you recommend an upscaler for a grade "
+        "request, say in recommended_reason that the upscaler handles quality and "
+        "the Rec.709 grade still needs to be done separately, for example on "
+        "Resolve's Color page. Do NOT recommend Topaz 8-bit to 10-bit SDR for "
+        "quality, upscale, or Rec.709 grade requests — it keeps source resolution "
+        "and only reduces banding. Recommend Topaz 8-bit to 10-bit SDR only when "
+        "the user specifically asks for 8-bit to 10-bit, bit-depth conversion, or "
+        "debanding. "
         "If a clip is attached and the user asks to remake, restyle, or transform it "
         "into a realistic or cinematic scene while keeping the camera movement or "
         "actions, recommend Happy Wan Prime · Edit Video even when they never say "
