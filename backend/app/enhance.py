@@ -266,7 +266,7 @@ def enhance_prompt_text(
             recommendation_instructions()
             + media_prompt_block(media_summary)
             + "\n"
-            + catalog_prompt_block(catalog)
+            + catalog_prompt_block(catalog, media=media_summary)
             + "\n\n"
         )
         if rule_hit:

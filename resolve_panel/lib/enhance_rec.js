@@ -61,7 +61,7 @@ function tabForModel(model, fallback) {
   const mods = asList(row.modalities).map((item) => String(item).toLowerCase());
   const modality = String(row.modality || "").toLowerCase();
   if (mode === "audio" || ["music", "sfx", "video_sfx", "voiceover"].indexOf(modality) >= 0) return "audio";
-  if (mode === "tool" || modality === "upscale") return "upscale";
+  if (mode === "tool" || modality === "upscale" || mods.indexOf("upscale") >= 0) return "upscale";
   if (mods.indexOf("extend") >= 0 || modality === "extend") return "extend";
   if (mode === "video" || mods.some((item) => ["t2v", "i2v", "r2v", "v2v", "bridge"].indexOf(item) >= 0)) {
     return "video";

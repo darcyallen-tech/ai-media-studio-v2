@@ -497,9 +497,11 @@ function paintModels() {
   const select = $("model");
   const menu = window.aimsModelMenu;
   const groupV2V = ui.task === "video" && currentVideoKind() === "v2v";
+  const groupUpscale = ui.task === "upscale";
   if (menu && menu.paintModelSelect) {
     ui.modelId = menu.paintModelSelect(select, ui.models, {
       groupV2V,
+      groupUpscale,
       selectedId: ui.modelId,
     });
   } else {
@@ -723,7 +725,16 @@ function sourceProblem() {
   const audioKind = currentAudioKind();
   if (ui.task === "edit" && !source) return "Pull a still or the playhead frame first. Edit needs a picture.";
   if (ui.task === "extend" && !source) return "Pull a clip first. Extend needs a video.";
-  if (ui.task === "upscale" && !source) return "Pull a still or a clip first. Upscale needs a source.";
+  if (ui.task === "upscale") {
+    const model = selectedModel();
+    if (model && model.kind === "video" && !ui.slots.source_video) {
+      return "Pull a clip first. Video upscale needs a video.";
+    }
+    if (model && model.kind === "image" && !ui.slots.start_still) {
+      return "Pull a still or the playhead frame first. Image upscale needs a picture.";
+    }
+    if (!source) return "Pull a still or a clip first. Upscale needs a source.";
+  }
   if (ui.task === "audio" && audioKind === "video_sfx" && !source) {
     return "Pull a clip first. Video SFX needs a video.";
   }
@@ -795,7 +806,12 @@ function paintActions() {
 
 function currentSource() {
   const api = slotsApi();
-  if (api) return api.primarySource(ui.task, ui.slots, currentAudioKind(), currentVideoKind());
+  if (api) return api.primarySource(ui.task, ui.slots, currentAudioKind(), currentVideoKind(), selectedModel());
+  if (ui.task === "upscale") {
+    const model = selectedModel();
+    if (model && model.kind === "video") return ui.slots.source_video;
+    if (model && model.kind === "image") return ui.slots.start_still;
+  }
   return ui.slots.start_still || ui.slots.source_video || null;
 }
 
@@ -807,7 +823,9 @@ function currentSlotPaths() {
 function catalogQuery() {
   const source = currentSource();
   if (ui.task === "upscale") {
-    return { mode: "tool", modality: "upscale", kind: source && source.kind === "video" ? "video" : "image" };
+    const model = selectedModel();
+    const kind = model && model.kind === "video" ? "video" : source && source.kind === "video" ? "video" : "image";
+    return { mode: "tool", modality: "upscale", kind };
   }
   if (ui.task === "edit") return { mode: "image", modality: "i2i" };
   if (ui.task === "video") return { mode: "video", modality: currentVideoKind() };
@@ -830,6 +848,18 @@ async function loadModels(keepId, modality) {
   const want = keepId || ui.modelId;
   if (want && ui.models.some((row) => row.id === want)) ui.modelId = want;
   else if (!ui.models.some((row) => row.id === ui.modelId)) ui.modelId = (pack && pack.default_id) || (ui.models[0] && ui.models[0].id) || "";
+  if (ui.task === "upscale" && !keepId) {
+    const current = ui.models.find((row) => row.id === ui.modelId);
+    const clip = ui.slots.source_video;
+    const still = ui.slots.start_still;
+    if (clip && !still && (!current || current.kind !== "video")) {
+      const video = ui.models.find((row) => row.kind === "video");
+      if (video) ui.modelId = video.id;
+    } else if (still && !clip && current && current.kind === "video") {
+      const image = ui.models.find((row) => row.kind !== "video");
+      if (image) ui.modelId = image.id;
+    }
+  }
   paintModels();
   scheduleEstimate();
 }
@@ -974,6 +1004,7 @@ async function attachItem(item, prefer) {
   if (!item) return;
   await syncVideoKindForItem(item);
   placeCard(item, prefer);
+  if (ui.task === "upscale") await loadModels();
 }
 
 async function rememberPull(mode, result) {

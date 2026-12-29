@@ -67,6 +67,9 @@ function sourceFor(task, sources, audioKind, videoKind) {
     }
     const start = bag.start_still && (bag.start_still.path || bag.start_still);
     if (task === "upscale") {
+      if (bag.source_video && !bag.start_still) {
+        return typeof bag.source_video === "string" ? { path: bag.source_video, kind: "video" } : bag.source_video;
+      }
       if (bag.start_still) return typeof bag.start_still === "string" ? { path: bag.start_still, kind: "image" } : bag.start_still;
       if (bag.source_video) return typeof bag.source_video === "string" ? { path: bag.source_video, kind: "video" } : bag.source_video;
     }
@@ -145,7 +148,7 @@ function catalogQuery(task, source, audioKind, videoKind) {
     return {
       mode: "tool",
       modality: "upscale",
-      kind: source && source.kind === "video" ? "video" : "image",
+      kind: "all",
     };
   }
   if (task === "edit") return { mode: "image", modality: "i2i" };
@@ -164,13 +167,20 @@ function buildRequest(task, model, settings, source) {
   const chosen = model || {};
   const input = settings || {};
   if (task === "upscale") {
+    const slots = (input.slots && typeof input.slots === "object" ? input.slots : null) || {};
+    const modelKind = String(chosen.kind || "").toLowerCase();
+    const wantVideo =
+      modelKind === "video" ||
+      (modelKind !== "image" && source && source.kind === "video");
+    const clipPath = pathOf(slots.source_video) || (source && source.kind === "video" ? source.path : "");
+    const stillPath = pathOf(slots.start_still) || (source && source.kind !== "video" ? source.path : "");
     return {
       route: "tool",
       body: {
         category: "upscale",
         model_id: chosen.id,
-        source_path: source ? source.path : "",
-        kind: source && source.kind === "video" ? "video" : "image",
+        source_path: wantVideo ? clipPath : stillPath,
+        kind: wantVideo ? "video" : "image",
         factor: input.resolution || chosen.default_factor || null,
         prompt: input.prompt || null,
       },

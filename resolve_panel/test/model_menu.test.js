@@ -132,3 +132,87 @@ test("panel loads the model menu helper and groups Video to Video", () => {
   assert.match(renderer, /groupV2V/);
   assert.match(renderer, /currentVideoKind\(\) === "v2v"/);
 });
+
+const imageUpscale = {
+  id: "tool:topaz",
+  label: "Topaz Upscale",
+  kind: "image",
+  mode: "tool",
+  modalities: ["upscale"],
+  required_slots: ["start_still"],
+};
+
+const videoUpscale = {
+  id: "tool:gemini omni 1.2 video",
+  label: "Gemini Omni Flash 1.2 · Upscale Video",
+  kind: "video",
+  mode: "tool",
+  modalities: ["upscale"],
+  required_slots: ["source_video"],
+};
+
+const ltxUpscale = {
+  id: "tool:ltx 2.5 video",
+  label: "LTX 2.5 Video Upscale",
+  kind: "video",
+  endpoint: "lightricks/ltx-2.5/upscale",
+};
+
+test("Upscale dropdown groups Image Upscalers and Video Upscalers", () => {
+  assert.equal(menu.upscaleKind(imageUpscale), "image");
+  assert.equal(menu.upscaleKind(videoUpscale), "video");
+  assert.equal(menu.upscaleKind(ltxUpscale), "video");
+  const groups = menu.groupedUpscaleModels([imageUpscale, videoUpscale, ltxUpscale]);
+  assert.deepEqual(
+    groups.map((group) => group.label),
+    ["Image Upscalers", "Video Upscalers"],
+  );
+  assert.deepEqual(
+    groups[1].models.map((row) => row.id),
+    [videoUpscale.id, ltxUpscale.id],
+  );
+  const select = fakeDom();
+  const chosen = menu.paintModelSelect(select, [imageUpscale, videoUpscale, ltxUpscale], {
+    groupUpscale: true,
+    selectedId: videoUpscale.id,
+  });
+  assert.equal(chosen, videoUpscale.id);
+  assert.deepEqual(
+    select.children.map((group) => group.label),
+    ["Image Upscalers", "Video Upscalers"],
+  );
+  const labels = select.children.flatMap((group) => group.children.map((option) => option.textContent));
+  assert.ok(labels.includes("Gemini Omni Flash 1.2 · Upscale Video"));
+  assert.ok(labels.includes("LTX 2.5 Video Upscale"));
+  assert.ok(labels.includes("Topaz Upscale"));
+});
+
+test("Upscale tab loads both image and video tools and sends source_video", () => {
+  assert.deepEqual(tasks.catalogQuery("upscale", null), {
+    mode: "tool",
+    modality: "upscale",
+    kind: "all",
+  });
+  const built = tasks.buildRequest(
+    "upscale",
+    videoUpscale,
+    {
+      prompt: "Increase the image quality of the video clip",
+      resolution: "1080p",
+      slots: { source_video: "clip.mp4" },
+    },
+    { path: "clip.mp4", kind: "video" },
+  );
+  assert.equal(built.route, "tool");
+  assert.equal(built.body.kind, "video");
+  assert.equal(built.body.source_path, "clip.mp4");
+  assert.equal(built.body.model_id, videoUpscale.id);
+
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const renderer = fs.readFileSync(path.join(root, "renderer.js"), "utf8");
+  const main = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert.match(html, /lib\/model_menu\.js/);
+  assert.match(renderer, /groupUpscale/);
+  assert.match(main, /\["image", "video"\]/);
+  assert.match(main, /kind=\$\{encodeURIComponent\(kind\)\}/);
+});

@@ -183,3 +183,51 @@ test("Enhance Switch can land on a V2V model and keep the clip", () => {
   assert.equal(switched.slots.source_video.path, "clip.mp4");
   assert.equal(rec.videoKindForModel(v2v, "t2v"), "v2v");
 });
+
+test("Enhance Switch can land on a video upscaler and keep the clip and prompt", () => {
+  const upscaler = {
+    id: "tool:gemini omni 1.2 video",
+    label: "Gemini Omni Flash 1.2 · Upscale Video",
+    mode: "tool",
+    kind: "video",
+    modalities: ["upscale"],
+    modality: "upscale",
+    required_slots: ["source_video"],
+  };
+  const parsed = rec.readRecommendation({
+    ok: true,
+    prompt: "Increase clip quality and deliver a clean Rec.709 grade.",
+    recommended_model_id: upscaler.id,
+    recommended_label: upscaler.label,
+    recommended_reason: "A video upscaler fits this quality request.",
+    recommended_tab: "upscale",
+    recommended_modality: "upscale",
+  });
+  const switched = rec.switchState(
+    {
+      task: "video",
+      videoKind: "v2v",
+      modelId: v2v.id,
+      prompt: "Increase clip quality and deliver a clean Rec.709 grade.",
+      slots: {
+        start_still: null,
+        end_still: null,
+        source_video: { path: "clip.mp4", kind: "video" },
+        ref_images: [],
+      },
+    },
+    parsed,
+    [v2v, upscaler],
+  );
+  assert.equal(switched.task, "upscale");
+  assert.equal(switched.modelId, upscaler.id);
+  assert.equal(switched.prompt, "Increase clip quality and deliver a clean Rec.709 grade.");
+  assert.equal(switched.slots.source_video.path, "clip.mp4");
+  assert.equal(rec.tabForModel(upscaler, "video"), "upscale");
+  assert.equal(
+    slots.primarySource("upscale", switched.slots, "music", "v2v", upscaler).path,
+    "clip.mp4",
+  );
+  const kept = slots.compatibleSlots(switched.slots, slots.slotPlan("upscale", upscaler, "music"));
+  assert.equal(kept.source_video.path, "clip.mp4");
+});
