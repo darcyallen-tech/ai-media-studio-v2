@@ -295,10 +295,16 @@ function slotPaths(slots) {
   };
 }
 
-function primarySource(task, slots, audioKind, videoKind) {
+function primarySource(task, slots, audioKind, videoKind, model) {
   const bag = cloneSlots(slots);
   if (task === "extend" || (task === "audio" && audioKind === "video_sfx")) return bag.source_video;
-  if (task === "upscale") return bag.start_still || bag.source_video;
+  if (task === "upscale") {
+    const kind = String((model && model.kind) || "").toLowerCase();
+    if (kind === "video") return bag.source_video;
+    if (kind === "image") return bag.start_still;
+    if (bag.source_video && !bag.start_still) return bag.source_video;
+    return bag.start_still || bag.source_video;
+  }
   if (task === "video") {
     const kind = String(videoKind || "").toLowerCase();
     if (kind === "v2v" || (!kind && bag.source_video && !bag.start_still)) return bag.source_video;

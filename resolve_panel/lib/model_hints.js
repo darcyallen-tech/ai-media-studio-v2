@@ -52,7 +52,7 @@ function inputHint(model, task, audioKind, videoKind) {
     return "Needs video clip";
   }
   if (task === "upscale") {
-    return row.kind === "video" ? "Needs video clip" : "Needs Start image or clip";
+    return row.kind === "video" ? "Needs video clip" : "Needs Start image";
   }
   if (task === "video") {
     const video = videoKindOf(row, videoKind);

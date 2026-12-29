@@ -302,11 +302,10 @@ def live_catalog(
     if which == "upscale" or (mode or "").strip().lower() == "tool":
         from app.tools_service import list_tools
 
-        kind = "video" if summary.get("clip") and not summary.get("start") else "image"
-        if summary.get("clip") and summary.get("videos"):
-            for row in list_tools("upscale", "video"):
-                _add(_tool_row(row))
-        for row in list_tools("upscale", kind):
+        # Always expose both lanes so Enhance can recommend across Image / Video.
+        for row in list_tools("upscale", "image"):
+            _add(_tool_row(row))
+        for row in list_tools("upscale", "video"):
             _add(_tool_row(row))
         return rows
 
@@ -341,6 +340,16 @@ def live_catalog(
         if want_mod and want_mod not in {(m or "") for m in modalities}:
             for entry in list_models_for_ui(want_mode, want_mod):
                 _add(_entry_row(entry))
+    if which == "video" and summary.get("clip"):
+        from app.tools_service import list_tools
+
+        for row in list_tools("upscale", "video"):
+            _add(_tool_row(row))
+    if which in ("image", "edit") and (summary.get("start") or _int(summary.get("images")) > 0):
+        from app.tools_service import list_tools
+
+        for row in list_tools("upscale", "image"):
+            _add(_tool_row(row))
     return rows
 
 
@@ -385,6 +394,15 @@ def resolve_current_row(
         spec = resolve_audio_spec(model_id, modality or None)
         if spec:
             return _audio_row(spec, spec.category)
+    if (model_id or "").startswith("tool:") or (mode or "") == "tool":
+        from app.tools_service import list_tools
+
+        want = (model_id or "").strip()
+        for kind in ("image", "video"):
+            for row in list_tools("upscale", kind):
+                tool = _tool_row(row)
+                if tool.get("id") == want or str(row.get("key") or "") == want:
+                    return tool
     return None
 
 
@@ -523,15 +541,184 @@ _RESTYLE_HINTS = (
     "cinema 4d",
     "photoreal",
     "photo real",
+    "photo-real",
     "layout pass",
+    "realistic scene",
+    "realistic remake",
+    "cinematic styling",
+    "cinematic scene",
+    "camera movement",
+    "camera motion",
+    "exact camera",
+    "follow the camera",
+    "following the camera",
+    "following the exact camera",
+    "same camera",
+    "keep the camera",
+    "keep camera",
+    "actions in the clip",
+    "same actions",
+    "keep the motion",
+    "keep motion",
+    "keep the action",
+)
+
+_RESTYLE_VERBS = (
+    "remake",
+    "restyle",
+    "re-style",
+    "recreate",
+    "re-create",
+    "transform",
+    "convert",
+    "turn this",
+    "turn the clip",
+    "make this",
+    "make it",
+)
+
+_RESTYLE_LOOKS = (
+    "realistic",
+    "photoreal",
+    "photo real",
+    "cinematic",
+    "live action",
+    "live-action",
+    "real scene",
+    "real-world",
+)
+
+_UPSCALE_HINTS = (
+    "upscale",
+    "up scale",
+    "upscaling",
+    "up-scale",
+    "image quality",
+    "video quality",
+    "picture quality",
+    "higher quality",
+    "increase the quality",
+    "increase quality",
+    "better quality",
+    "sharpen",
+    "sharper",
+    "clean up",
+    "cleanup",
+    "clean-up",
+    "denoise",
+    "de-noise",
+    "4k",
+    "8k",
+    "1080p",
+    "higher resolution",
+    "super resolution",
+    "super-resolution",
+    "super res",
+)
+
+_GRADE_HINTS = (
+    "color grade",
+    "colour grade",
+    "color-grade",
+    "colour-grade",
+    "rec 709",
+    "rec.709",
+    "rec709",
+    "bt.709",
+    "bt 709",
+    "bt709",
+    "clean grade",
+)
+
+_BIT_DEPTH_HINTS = (
+    "8-bit to 10-bit",
+    "8 bit to 10 bit",
+    "8-bit to 10 bit",
+    "8 bit to 10-bit",
+    "8-bit→10-bit",
+    "8-bit -> 10-bit",
+    "bit-depth",
+    "bit depth",
+    "bitdepth",
+    "deband",
+    "de-band",
+    "debanding",
+    "reduce banding",
+    "reducing banding",
+    "banding",
+    "10-bit sdr",
+    "10 bit sdr",
+    "to 10-bit",
+    "to 10 bit",
 )
 
 
+def _prompt_text(prompt: str) -> str:
+    return (prompt or "").strip().lower()
+
+
 def _wants_3d_restyle(prompt: str) -> bool:
-    text = (prompt or "").strip().lower()
+    text = _prompt_text(prompt)
     if not text:
         return False
-    return any(hint in text for hint in _RESTYLE_HINTS)
+    if any(hint in text for hint in _RESTYLE_HINTS):
+        return True
+    has_verb = any(verb in text for verb in _RESTYLE_VERBS)
+    has_look = any(look in text for look in _RESTYLE_LOOKS)
+    keeps_camera = any(
+        token in text
+        for token in (
+            "camera",
+            "camera movement",
+            "camera motion",
+            "actions in the clip",
+            "same motion",
+            "same action",
+        )
+    )
+    return bool(has_verb and has_look) or bool(has_look and keeps_camera)
+
+
+def _wants_quality_upscale(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    if not text:
+        return False
+    return any(hint in text for hint in _UPSCALE_HINTS)
+
+
+def _wants_color_grade(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    if not text:
+        return False
+    return any(hint in text for hint in _GRADE_HINTS)
+
+
+def _wants_upscale(prompt: str) -> bool:
+    return _wants_quality_upscale(prompt) or _wants_color_grade(prompt)
+
+
+def _wants_rec709(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    return any(
+        hint in text
+        for hint in ("rec 709", "rec.709", "rec709", "bt.709", "bt 709", "bt709")
+    )
+
+
+def _wants_bit_depth(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    if not text:
+        return False
+    return any(hint in text for hint in _BIT_DEPTH_HINTS)
+
+
+def _wants_8k(prompt: str) -> bool:
+    return "8k" in _prompt_text(prompt)
+
+
+def _wants_4k(prompt: str) -> bool:
+    text = _prompt_text(prompt)
+    return "4k" in text or "2160" in text
 
 
 def _happy_wan_edit_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -548,6 +735,102 @@ def _happy_wan_edit_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
         if "happy wan" in blob and "edit" in blob and "v2v" in [
             str(m).lower() for m in (row.get("modalities") or [])
         ]:
+            return row
+    return None
+
+
+def _is_upscale_row(row: dict[str, Any] | None, *, kind: str = "") -> bool:
+    if not row:
+        return False
+    mods = [str(m).lower() for m in (row.get("modalities") or [])]
+    if row.get("mode") != "tool" and "upscale" not in mods:
+        return False
+    if not kind:
+        return True
+    row_kind = str(row.get("kind") or "").strip().lower()
+    if row_kind:
+        return row_kind == kind
+    tags = [str(t).lower() for t in (row.get("tags") or [])]
+    return kind in tags
+
+
+def _pick_named(
+    catalog: list[dict[str, Any]],
+    preferred: tuple[str, ...],
+) -> dict[str, Any] | None:
+    by_id = {str(row.get("id") or ""): row for row in catalog}
+    for mid in preferred:
+        if mid in by_id:
+            return by_id[mid]
+    return None
+
+
+def _is_bit_depth_row(row: dict[str, Any] | None) -> bool:
+    if not row:
+        return False
+    blob = f"{row.get('id') or ''} {row.get('label') or ''} {row.get('endpoint') or ''}".lower()
+    return "bit depth" in blob or "bit-depth" in blob or "bit-depth/video" in blob
+
+
+def _bit_depth_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
+    hit = _pick_named(catalog, ("tool:topaz bit depth",))
+    if hit:
+        return hit
+    for row in catalog:
+        if _is_bit_depth_row(row):
+            return row
+    return None
+
+
+def _video_upscale_row(
+    catalog: list[dict[str, Any]],
+    prompt: str = "",
+) -> dict[str, Any] | None:
+    """Best live video upscaler for a quality request.
+
+    None of the current video upscalers take a free-text prompt or apply a
+    Rec.709 color grade. SeedVR2 is the default general temporal upscale.
+    Gemini Omni Flash 1.2 is the fast 4K path. LTX 2.5 reaches 8K.
+    Topaz 8-bit to 10-bit SDR is not an upscaler.
+    """
+    preferred: list[str] = []
+    if _wants_8k(prompt):
+        preferred.extend(("tool:ltx 2.5 video", "tool:gemini omni 1.2 video", "tool:seedvr video"))
+    elif _wants_4k(prompt):
+        preferred.extend(("tool:gemini omni 1.2 video", "tool:ltx 2.5 video", "tool:seedvr video"))
+    preferred.extend(
+        (
+            "tool:seedvr video",
+            "tool:gemini omni 1.2 video",
+            "tool:ltx 2.5 video",
+            "tool:bytedance video",
+            "tool:topaz proteus",
+        )
+    )
+    hit = _pick_named(catalog, tuple(preferred))
+    if hit and not _is_bit_depth_row(hit):
+        return hit
+    for row in catalog:
+        if _is_upscale_row(row, kind="video") and not _is_bit_depth_row(row):
+            return row
+    return None
+
+
+def _image_upscale_row(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
+    hit = _pick_named(
+        catalog,
+        (
+            "tool:topaz",
+            "tool:seedvr",
+            "tool:topaz wonder",
+            "tool:nano banana 3 upsample",
+            "tool:recraft crisp",
+        ),
+    )
+    if hit:
+        return hit
+    for row in catalog:
+        if _is_upscale_row(row, kind="image"):
             return row
     return None
 
@@ -574,8 +857,71 @@ def rule_recommend(
             return {
                 "recommended_model_id": pick["id"],
                 "recommended_reason": (
-                    "Happy Wan Prime Edit Video keeps the camera and restyles "
-                    "3D or playblast clips toward photoreal."
+                    "Happy Wan Prime Edit Video keeps the camera and actions "
+                    "and restyles the clip toward a photoreal cinematic scene."
+                ),
+                "recommended_label": pick.get("label") or pick["id"],
+                "source": "rules",
+            }
+
+    if (
+        media.get("clip")
+        and _wants_bit_depth(prompt)
+        and not _wants_quality_upscale(prompt)
+        and not _is_bit_depth_row(current)
+    ):
+        pick = _bit_depth_row(catalog)
+        if pick and str(pick.get("id") or "") != current_id:
+            return {
+                "recommended_model_id": pick["id"],
+                "recommended_reason": (
+                    "This asks for 8-bit to 10-bit conversion or debanding — "
+                    "Topaz 8-bit to 10-bit SDR keeps the source resolution and "
+                    "reduces banding."
+                ),
+                "recommended_label": pick.get("label") or pick["id"],
+                "source": "rules",
+            }
+
+    if media.get("clip") and _wants_upscale(prompt) and not (
+        _is_upscale_row(current, kind="video") and not _is_bit_depth_row(current)
+    ):
+        pick = _video_upscale_row(catalog, prompt)
+        if pick and str(pick.get("id") or "") != current_id:
+            label = pick.get("label") or pick["id"]
+            if _wants_color_grade(prompt) or _wants_rec709(prompt):
+                reason = (
+                    f"{label} handles the video quality upscale. The Rec.709 "
+                    "color grade still needs to be done separately, for example "
+                    "on Resolve's Color page."
+                )
+            else:
+                reason = (
+                    "This asks to raise clip quality — a video upscaler on the "
+                    "Upscale tab fits better than a generate or edit model."
+                )
+            return {
+                "recommended_model_id": pick["id"],
+                "recommended_reason": reason,
+                "recommended_label": label,
+                "source": "rules",
+            }
+
+    still_attached = bool(media.get("start") or _int(media.get("images")) > 0)
+    if (
+        still_attached
+        and not media.get("clip")
+        and _wants_upscale(prompt)
+        and not _is_upscale_row(current, kind="image")
+        and which in ("image", "edit", "upscale", "")
+    ):
+        pick = _image_upscale_row(catalog)
+        if pick and str(pick.get("id") or "") != current_id:
+            return {
+                "recommended_model_id": pick["id"],
+                "recommended_reason": (
+                    "This asks to sharpen or upscale the still — an image "
+                    "upscaler on the Upscale tab fits better."
                 ),
                 "recommended_label": pick.get("label") or pick["id"],
                 "source": "rules",
@@ -676,11 +1022,64 @@ def rule_recommend(
     return None
 
 
-def catalog_prompt_block(catalog: list[dict[str, Any]], *, limit: int = 28) -> str:
+def _clip_relevant(row: dict[str, Any]) -> bool:
+    mods = [str(m).lower() for m in (row.get("modalities") or [])]
+    if "v2v" in mods or "extend" in mods:
+        return True
+    if _is_upscale_row(row, kind="video"):
+        return True
+    return takes_video(row)
+
+
+def _prompt_catalog_rows(
+    catalog: list[dict[str, Any]],
+    media: dict[str, Any] | None,
+    *,
+    limit: int,
+) -> list[dict[str, Any]]:
+    summary = media if isinstance(media, dict) else {}
+    rows = list(catalog)
+    if summary.get("clip"):
+        relevant = [row for row in rows if _clip_relevant(row)]
+        if relevant:
+            rows = relevant
+        def _rank(row: dict[str, Any]) -> tuple[int, str]:
+            mods = [str(m).lower() for m in (row.get("modalities") or [])]
+            if "v2v" in mods:
+                bucket = 0
+            elif _is_upscale_row(row, kind="video"):
+                bucket = 1
+            elif "extend" in mods:
+                bucket = 2
+            else:
+                bucket = 3
+            return (bucket, str(row.get("id") or ""))
+
+        rows = sorted(rows, key=_rank)
+        return rows
+    if summary.get("start") or _int(summary.get("images")) > 0:
+        fitting = [row for row in rows if fits_media(row, summary) or _is_upscale_row(row, kind="image")]
+        if fitting:
+            rows = fitting
+        rows = sorted(
+            rows,
+            key=lambda row: (0 if _is_upscale_row(row, kind="image") else 1, str(row.get("id") or "")),
+        )
+        return rows[: max(limit, len(rows))]
+    return rows[:limit]
+
+
+def catalog_prompt_block(
+    catalog: list[dict[str, Any]],
+    *,
+    limit: int = 28,
+    media: dict[str, Any] | None = None,
+) -> str:
     lines = [
         "Live catalog subset (recommend ONLY an exact id from this list, or omit both recommendation fields):"
     ]
-    for row in catalog[:limit]:
+    note_cap = 80 if media and media.get("clip") else 140
+    for row in _prompt_catalog_rows(catalog, media, limit=limit):
         bits = [str(row.get("id") or ""), str(row.get("label") or "")]
         cap = max_refs(row)
         flags = []
@@ -690,10 +1089,16 @@ def catalog_prompt_block(catalog: list[dict[str, Any]], *, limit: int = 28) -> s
             flags.append("video-clip")
         if cap:
             flags.append(f"refs<={cap}")
+        if _is_upscale_row(row):
+            flags.append("upscale")
+            flags.append("no-prompt")
+            kind = str(row.get("kind") or "")
+            if kind:
+                flags.append(kind)
         req = ",".join(row.get("required_slots") or []) or "text"
         note = str(row.get("notes") or "").strip().replace("\n", " ")
         if note:
-            note = note[:140].rstrip()
+            note = note[:note_cap].rstrip()
         lines.append(
             f"- {bits[0]} | {bits[1]} | needs:{req}"
             + (f" | {', '.join(flags)}" if flags else "")
@@ -730,6 +1135,26 @@ def recommendation_instructions() -> str:
         "ONLY if another catalog model is meaningfully better suited for this prompt "
         "plus the attached media, also return recommended_model_id (exact id from the "
         "catalog list) and a concise 1-sentence recommended_reason. "
+        "The recommended model may live on another tab (Video→Video, Upscale, Extend). "
+        "If a video clip is attached and the user asks to raise quality, upscale, "
+        "sharpen, clean up, or also mentions a Rec.709 / color grade, recommend a "
+        "real video upscaler. Current video upscalers do not take a free-text prompt "
+        "and do not apply a color grade: SeedVR2 is the default general temporal "
+        "upscale; Gemini Omni Flash 1.2 · Upscale Video is the fast 4K path; "
+        "LTX 2.5 · Upscale reaches 8K. If you recommend an upscaler for a grade "
+        "request, say in recommended_reason that the upscaler handles quality and "
+        "the Rec.709 grade still needs to be done separately, for example on "
+        "Resolve's Color page. Do NOT recommend Topaz 8-bit to 10-bit SDR for "
+        "quality, upscale, or Rec.709 grade requests — it keeps source resolution "
+        "and only reduces banding. Recommend Topaz 8-bit to 10-bit SDR only when "
+        "the user specifically asks for 8-bit to 10-bit, bit-depth conversion, or "
+        "debanding. "
+        "If a clip is attached and the user asks to remake, restyle, or transform it "
+        "into a realistic or cinematic scene while keeping the camera movement or "
+        "actions, recommend Happy Wan Prime · Edit Video even when they never say "
+        "3D, Blender, or playblast. "
+        "If a still is attached and the user asks to sharpen, upscale, or clean it "
+        "up, recommend an image upscaler. "
         "If the current model is already a good fit, omit both fields.\n"
     )
 

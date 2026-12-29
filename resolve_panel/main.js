@@ -599,10 +599,28 @@ app.whenReady().then(() => {
       query && query.videoKind,
     );
     if (query && query.modality && spec.mode !== "tool") spec.modality = query.modality;
-    const pathAndQuery =
-      spec.mode === "tool"
-        ? `/tools?category=upscale&kind=${encodeURIComponent((query && query.kind) || spec.kind || "image")}`
-        : `/models?${client.queryString({ mode: spec.mode, modality: spec.modality })}`;
+    if (spec.mode === "tool") {
+      const requested = String((query && query.kind) || spec.kind || "all").toLowerCase();
+      const kinds = requested === "image" || requested === "video" ? [requested] : ["image", "video"];
+      const models = [];
+      let default_id = "";
+      for (const kind of kinds) {
+        const response = await client.getJson(
+          aims.port,
+          `/tools?category=upscale&kind=${encodeURIComponent(kind)}`,
+        );
+        models.push(...normalizeModels(response.body));
+        if (!default_id && response.body && response.body.default_id) {
+          default_id = response.body.default_id;
+        }
+      }
+      if (source && source.kind === "video") {
+        const videoDefault = models.find((row) => row.kind === "video");
+        if (videoDefault) default_id = videoDefault.id;
+      }
+      return { models, default_id };
+    }
+    const pathAndQuery = `/models?${client.queryString({ mode: spec.mode, modality: spec.modality })}`;
     const response = await client.getJson(aims.port, pathAndQuery);
     return {
       models: normalizeModels(response.body),

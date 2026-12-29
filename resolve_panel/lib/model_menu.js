@@ -102,28 +102,60 @@
     );
   }
 
+  function upscaleKind(row) {
+    const item = row || {};
+    const kind = String(item.kind || "").toLowerCase();
+    if (kind === "video" || kind === "image") return kind;
+    const required = Array.isArray(item.required_slots) ? item.required_slots : [];
+    if (required.indexOf("source_video") >= 0) return "video";
+    const text = blob(item);
+    if (text.indexOf("video") >= 0 || text.indexOf("upscale video") >= 0) return "video";
+    return "image";
+  }
+
+  function groupedUpscaleModels(models) {
+    const image = [];
+    const video = [];
+    (models || []).forEach((row) => {
+      if (!row) return;
+      if (upscaleKind(row) === "video") video.push(row);
+      else image.push(row);
+    });
+    return [
+      { label: "Image Upscalers", models: image },
+      { label: "Video Upscalers", models: video },
+    ].filter((group) => group.models.length);
+  }
+
+  function paintGroups(select, groups) {
+    groups.forEach((group) => {
+      const box = document.createElement("optgroup");
+      box.label = group.label;
+      group.models.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id;
+        option.textContent = displayLabel(row.label || row.id);
+        box.appendChild(option);
+      });
+      select.appendChild(box);
+    });
+  }
+
   function paintModelSelect(select, models, options) {
     if (!select) return "";
     const opts = options || {};
     const rows = Array.isArray(models) ? models : [];
     const grouped = Boolean(opts.groupV2V);
+    const groupedUpscale = Boolean(opts.groupUpscale);
     if (typeof select.replaceChildren === "function") select.replaceChildren();
     else {
       select.innerHTML = "";
       if (Array.isArray(select.children)) select.children.length = 0;
     }
     if (grouped) {
-      groupedV2VModels(rows).forEach((group) => {
-        const box = document.createElement("optgroup");
-        box.label = group.label;
-        group.models.forEach((row) => {
-          const option = document.createElement("option");
-          option.value = row.id;
-          option.textContent = displayLabel(row.label || row.id);
-          box.appendChild(option);
-        });
-        select.appendChild(box);
-      });
+      paintGroups(select, groupedV2VModels(rows));
+    } else if (groupedUpscale) {
+      paintGroups(select, groupedUpscaleModels(rows));
     } else {
       rows.forEach((row) => {
         const option = document.createElement("option");
@@ -141,6 +173,8 @@
     displayLabel,
     v2vGroup,
     groupedV2VModels,
+    upscaleKind,
+    groupedUpscaleModels,
     paintModelSelect,
   };
 
