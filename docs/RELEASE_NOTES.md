@@ -1,5 +1,17 @@
 # AI Media Studio V2 — release notes
 
+## 2.0.0-rc9 (Windows, 2026-12-29)
+
+Windows zip: `AIMediaStudioV2-2.0.0-rc9-windows.zip`. Everything since 2.0.0-rc8 is included.
+
+- **Resolve panel Phase 1 (#12).** Auto-launch AIMS headlessly, drag-and-drop, `Ctrl+V` paste and multi-reference slots, Refresh, Undo Enhance, timecode, and `Ctrl+Enter` / `Esc` shortcuts.
+- **Resolve panel Phase 2 and UI fixes (#13).** Transparent minimize pill, slimmer horizontal bar, graded playhead frame, default-on graded clip pull via Deliver range render with preset backup and restore, image and video previews, and smart audio/video track placement for To Timeline.
+- **Resolve panel Phase 3 (#14).** Smart Enhance model recommendations with a one-click Switch chip, Switch chips for Fal policy and input mismatches, inline model hints, and timeline-change warnings.
+- **Resolve panel Video-to-Video (#15).** Text/Image/Video-to-Video sub-pills, automatic switching and a Clip thumbnail when pulling or dropping a video, and a fixed Text-to-Video hint.
+- **New Fal models (#16).** Seedance 2.6 Flash, Kling 4.5 Preview reference-to-video, Mischief 2 and Mischief 1, MiniMax H3 Max looping, Iris360 Dev, Ideogram 4.6 Layerize, Mirelo SFX 2.1, and MAI-Voice-2.1 / 2.1 Flash.
+- **Happy Wan Edit Video and Video-to-Video cleanup (#17).** Added Happy Wan Prime and Happy Wan US Prime Edit Video. Upscalers and Video→Image were removed from Video-to-Video, `Video · ` prefixes were stripped, and the dropdown is now grouped.
+- **Smart Enhance upgrade and grouped Upscale tab (#18).** Smart Enhance can recommend upscalers across tabs (Video→Upscale and Image/Edit→Upscale) and considers a compact catalog based on the attached media. Natural-language prompts for realistic restyles and quality improvements now match suitable models: general video quality improvements suggest SeedVR2 and note that color grading is separate, while Topaz 8-bit to 10-bit SDR is reserved for bit-depth and debanding requests. The Resolve Upscale tab groups Image Upscalers and Video Upscalers.
+
 ## Fal catalog (2026-12-25)
 
 Added: Seedance 2.6 Flash (T2V / I2V / R2V, 720p or 1080p), Kling 4.5 Preview reference-to-video, Mischief 2 (T2V / I2V) and Mischief 1 (I2V), H3 Max looping T2V and I2V, Iris360 Dev panorama stills, Ideogram 4.6 Layerize, Mirelo SFX 2.1 text, video-to-audio, and video-to-video mix (SFX 2.0 stays), and MAI-Voice-2.1 plus Flash.
