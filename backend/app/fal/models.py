@@ -3678,6 +3678,19 @@ def build_edit_arguments(
             or "png"
         ).strip().lower()
         args["output_format"] = "png" if fmt == "png" else "jpeg"
+    elif "ideogram/v4.6/layerize" in ep:
+        args.pop("strength", None)
+        args.pop("num_images", None)
+        args.pop("negative_prompt", None)
+        args.pop("image_size", None)
+        args.pop("aspect_ratio", None)
+        args.pop("output_format", None)
+        args.pop("seed", None)
+        if not str(args.get("prompt") or "").strip():
+            args.pop("prompt", None)
+        res = str(args.get("resolution") or spec.default_resolution or "auto").strip()
+        allowed = {a.lower(): a for a in (spec.allowed_resolutions or ("auto", "1K", "2K"))}
+        args["resolution"] = allowed.get(res.lower(), "auto")
 
     return args, notes
 

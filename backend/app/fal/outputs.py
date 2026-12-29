@@ -7,6 +7,8 @@ Live shapes (checked 13 Dec 2026, file objects with ``url``, not bare strings):
   ``preview_image`` (PNG).
 - ``google/nano-banana-3/layer-decomposition``: ``layers`` list of full-canvas
   PNGs. Index 0 is the inpainted background.
+- ``ideogram/v4.6/layerize``: ``layers`` list whose image layers nest the file
+  under ``image``. Index 0 is the background.
 - ``google/nano-banana-3/dense-perception``: one ``image`` PNG plus ``task``
   (metric_depth, surface_normals, or instance_segmentation).
 """
@@ -114,8 +116,18 @@ def _ext_for(remote: RemoteFile, fallback: str) -> str:
     return fallback if fallback.startswith(".") else f".{fallback}"
 
 
+def _layer_file(item: Any) -> RemoteFile | None:
+    """Nano Banana layers are file objects. Ideogram nests the file under image."""
+    remote = _as_file(item)
+    if remote is not None:
+        return remote
+    if isinstance(item, dict):
+        return _as_file(item.get("image"))
+    return None
+
+
 def _is_file_list(node: Any) -> bool:
-    return isinstance(node, list) and any(_as_file(item) is not None for item in node)
+    return isinstance(node, list) and any(_layer_file(item) is not None for item in node)
 
 
 def plan_output_files(result: Any) -> list[PlannedFile] | None:
@@ -152,7 +164,7 @@ def plan_output_files(result: Any) -> list[PlannedFile] | None:
     if _is_file_list(result.get("layers")):
         planned = []
         for index, item in enumerate(result.get("layers") or []):
-            remote = _as_file(item)
+            remote = _layer_file(item)
             if remote is None:
                 continue
             if index == 0:

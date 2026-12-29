@@ -138,6 +138,41 @@ GEMINI_TTS_VOICES: list[str] = [
 ]
 
 # xAI Grok TTS stock voices (API expects lowercase ids)
+# MAI-Voice-2.1 prebuilt voices (fal enum). Locale prefix sets the language.
+MAI_VOICE_VOICES: list[str] = [
+    "cs-CZ-Grant", "cs-CZ-Harper", "da-DK-Grant", "da-DK-Harper",
+    "de-DE-Grant", "de-DE-Harper", "de-DE-Klaus", "de-DE-Mia",
+    "en-AU-Isla", "en-GB-Emily", "en-GB-Harry", "en-IN-Dhruv", "en-IN-Priya",
+    "en-US-Ethan", "en-US-Grant", "en-US-Harper", "en-US-Iris", "en-US-Jasper",
+    "en-US-Olivia", "en-US-Sage", "es-ES-Marta", "es-MX-Alejo", "es-MX-Grant",
+    "es-MX-Harper", "es-MX-Valeria", "fi-FI-Grant", "fi-FI-Harper",
+    "fr-FR-Grant", "fr-FR-Harper", "fr-FR-Marc", "fr-FR-Soleil",
+    "hi-IN-Arjun", "hi-IN-Dhruv", "hi-IN-Grant", "hi-IN-Harper", "hi-IN-Kavya",
+    "hi-IN-Priya", "hu-HU-Bence", "hu-HU-Grant", "hu-HU-Harper", "hu-HU-Levente",
+    "hu-HU-Lilla", "hu-HU-Reka", "id-ID-Grant", "id-ID-Harper", "it-IT-Grant",
+    "it-IT-Harper", "it-IT-Luca", "it-IT-Rosa", "ko-KR-Grant", "ko-KR-Haena",
+    "ko-KR-Harper", "ko-KR-Junho", "nb-NO-Grant", "nb-NO-Harper", "nl-NL-Grant",
+    "nl-NL-Harper", "nl-NL-Sander", "pl-PL-Grant", "pl-PL-Harper", "pt-BR-Caio",
+    "pt-BR-Grant", "pt-BR-Harper", "pt-BR-Luana", "pt-BR-Pedro", "pt-BR-Rafael",
+    "pt-PT-Grant", "pt-PT-Harper", "pt-PT-Rui", "ro-RO-Andrei", "ro-RO-Elena",
+    "ro-RO-Grant", "ro-RO-Harper", "ro-RO-Ioana", "ro-RO-Radu", "ru-RU-Grant",
+    "ru-RU-Harper", "ru-RU-Lev", "ru-RU-Masha", "sv-SE-Grant", "sv-SE-Harper",
+    "th-TH-Grant", "th-TH-Harper", "th-TH-Krit", "th-TH-Nattapong", "tr-TR-Aydin",
+    "tr-TR-Elif", "tr-TR-Grant", "tr-TR-Harper", "vi-VN-Grant", "vi-VN-Harper",
+    "zh-CN-Bo", "zh-CN-Grant", "zh-CN-Harper", "zh-CN-Lan", "zh-CN-Mei", "zh-CN-Wei",
+]
+MAI_VOICE_STYLES: frozenset[str] = frozenset(
+    {
+        "adventurous", "agent", "angry", "audiobook", "caringempathy", "confused",
+        "curious", "customer_call_center", "determined", "disgusted", "educational",
+        "embarrassed", "encouraging", "excited", "fearful", "friendlycheerful",
+        "happy", "hopeful", "jealous", "joyful", "narrator", "neutral", "nostalgic",
+        "reflective", "regretful", "relieved", "sad", "saddisappointed", "serious",
+        "shouting", "softvoice", "surprised", "whispering",
+    }
+)
+
+# xAI Grok TTS stock voices (API expects lowercase ids)
 GROK_VOICES: list[str] = [
     "Eve",
     "Ara",
@@ -389,6 +424,29 @@ SFX_MODELS: dict[str, AudioSpec] = {
             "audio_format": "mp3",
         },
     ),
+    "mirelo sfx 2.1 text": AudioSpec(
+        key="mirelo sfx 2.1 text",
+        label="Mirelo SFX 2.1 (Text-to-Audio)",
+        category="sfx",
+        endpoint="mirelo-ai/sfx2.1/text-to-audio",
+        cost_estimate_usd=0.60,
+        notes=(
+            "Stereo text → SFX or ambience, 0.1–600s (default 30s). "
+            "$0.020/s per sample. The app always requests one sample. "
+            "SFX 2.0 stays in the list."
+        ),
+        supports_duration=True,
+        duration_min_s=0.1,
+        duration_max_s=600.0,
+        duration_default_s=30.0,
+        cost_per_second=0.020,
+        pricing_mode="per_sec",
+        max_prompt_chars=2000,
+        extra_defaults={
+            "num_samples": 1,
+            "upload_audio_format": "wav",
+        },
+    ),
     "mirelo sfx 2.0 text": AudioSpec(
         key="mirelo sfx 2.0 text",
         label="Mirelo SFX 2.0 (Text-to-Audio)",
@@ -454,6 +512,31 @@ SFX_MODELS: dict[str, AudioSpec] = {
 # Prefer audio-track models first (Resolve A1 layering); muxed video models labeled clearly.
 # controlfoley (fal-ai/controlfoley) is omitted — OpenAPI 404 / not stable on fal.
 VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
+    "mirelo sfx 2.1": AudioSpec(
+        key="mirelo sfx 2.1",
+        label="Mirelo SFX 2.1 (audio track · Resolve A1)",
+        category="video_sfx",
+        endpoint="mirelo-ai/sfx2.1/video-to-audio",
+        cost_estimate_usd=0.20,
+        notes=(
+            "Stereo synced SFX track. Optional prompt. "
+            "$0.020/s. The app requests one sample. Speech in the source is kept. "
+            "SFX 2.0 stays in the list."
+        ),
+        supports_duration=True,
+        duration_min_s=1.0,
+        duration_max_s=600.0,
+        duration_default_s=10.0,
+        cost_per_second=0.020,
+        extra_defaults={
+            "num_samples": 1,
+            "preserve_speech": True,
+            "_prompt_field": "text_prompt",
+            "_max_video_seconds": 600.0,
+            "_max_file_mb": 200.0,
+            "_output_kind": "audio",
+        },
+    ),
     "mirelo sfx 2.0": AudioSpec(
         key="mirelo sfx 2.0",
         label="Mirelo SFX 2.0 (audio track · Resolve A1)",
@@ -565,6 +648,31 @@ VIDEO_SFX_MODELS: dict[str, AudioSpec] = {
             "audio_format": "mp3",
             "_prefer_video": True,
             "_max_file_mb": 250.0,
+            "_output_kind": "muxed",
+        },
+    ),
+    "mirelo sfx 2.1 mix": AudioSpec(
+        key="mirelo sfx 2.1 mix",
+        label="Mirelo SFX 2.1 Video+SFX Mix (muxed video)",
+        category="video_sfx",
+        endpoint="mirelo-ai/sfx2.1/video-to-video",
+        cost_estimate_usd=0.20,
+        notes=(
+            "Returns the clip with generated stereo SFX mixed in. "
+            "$0.020/s. The app requests one sample."
+        ),
+        supports_duration=True,
+        duration_min_s=1.0,
+        duration_max_s=600.0,
+        duration_default_s=10.0,
+        cost_per_second=0.020,
+        extra_defaults={
+            "num_samples": 1,
+            "preserve_speech": True,
+            "_prompt_field": "text_prompt",
+            "_prefer_video": True,
+            "_max_video_seconds": 600.0,
+            "_max_file_mb": 200.0,
             "_output_kind": "muxed",
         },
     ),
@@ -768,6 +876,39 @@ VOICEOVER_MODELS: dict[str, AudioSpec] = {
         voice_provider="gemini",
         extra_defaults={},
     ),
+    "mai voice 2.1": AudioSpec(
+        key="mai voice 2.1",
+        label="MAI-Voice-2.1",
+        category="voiceover",
+        endpoint="microsoft/mai-voice-2.1/text-to-speech",
+        cost_estimate_usd=0.02,
+        notes=(
+            "Microsoft expressive TTS. Spoken text is the text field. "
+            "Default voice en-US-Harper. $0.022 per 1,000 characters. "
+            "A delivery note is sent as style only when it matches a fal style name."
+        ),
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="en-US-Harper",
+        voice_provider="mai",
+        extra_defaults={"output_format": "mp3"},
+    ),
+    "mai voice 2.1 flash": AudioSpec(
+        key="mai voice 2.1 flash",
+        label="MAI-Voice-2.1 Flash",
+        category="voiceover",
+        endpoint="microsoft/mai-voice-2.1/flash/text-to-speech",
+        cost_estimate_usd=0.02,
+        notes=(
+            "Faster MAI-Voice-2.1. Same voices and text field. "
+            "$0.015 per 1,000 characters. Default voice en-US-Harper."
+        ),
+        pricing_mode="per_char",
+        supports_voice=True,
+        default_voice="en-US-Harper",
+        voice_provider="mai",
+        extra_defaults={"output_format": "mp3"},
+    ),
 }
 
 # --- Voice clone ---
@@ -960,6 +1101,10 @@ def estimate_audio_cost(
             per_char = 0.00005  # ~$0.05 / 1k
         elif "gemini-3.8-flash-tts" in endpoint or spec.voice_provider == "gemini":
             per_char = 0.000045  # $0.045 / 1k spoken characters
+        elif "mai-voice-2.1/flash" in endpoint:
+            per_char = 0.000015  # $0.015 / 1k characters
+        elif "mai-voice-2.1" in endpoint or spec.voice_provider == "mai":
+            per_char = 0.000022  # $0.022 / 1k characters
         elif "grok" in spec.key or "xai" in spec.endpoint:
             per_char = 0.000015  # $0.015 / 1k (fal xai/tts/v1)
         elif "minimax" in spec.key:
@@ -1645,6 +1790,32 @@ def build_voiceover_args(
             args.pop(key, None)
         return args
 
+    if spec.voice_provider == "mai" or "mai-voice-2.1" in spec.endpoint:
+        spoken_voice = (voice or spec.default_voice or "en-US-Harper").strip()
+        if spoken_voice not in MAI_VOICE_VOICES:
+            spoken_voice = spec.default_voice or "en-US-Harper"
+        spoken = body[:5000]
+        args["text"] = spoken
+        args["voice"] = spoken_voice
+        style = (notes or "").strip().lower().replace(" ", "")
+        if style in MAI_VOICE_STYLES:
+            args["style"] = style
+        else:
+            args.pop("style", None)
+        args.setdefault("output_format", "mp3")
+        for key in (
+            "prompt",
+            "voice_setting",
+            "stability",
+            "similarity_boost",
+            "speed",
+            "language",
+            "instruction",
+            "style_instructions",
+        ):
+            args.pop(key, None)
+        return args
+
     if spec.voice_provider == "gemini" or "gemini-3.8-flash-tts" in spec.endpoint:
         spoken_voice = (voice or spec.default_voice or "Kore").strip()
         if spoken_voice not in GEMINI_TTS_VOICES:
@@ -1728,6 +1899,8 @@ def default_voices_for_model(spec: AudioSpec | None) -> list[str]:
         return QWEN_VOICES
     if spec.voice_provider == "gemini" or "gemini-3.8-flash-tts" in spec.endpoint:
         return GEMINI_TTS_VOICES
+    if spec.voice_provider == "mai" or "mai-voice-2.1" in spec.endpoint:
+        return MAI_VOICE_VOICES
     if spec.voice_provider == "grok" or "xai/tts" in spec.endpoint:
         return GROK_VOICES
     return ELEVENLABS_VOICES

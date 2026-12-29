@@ -147,6 +147,22 @@ _MODEL_ALIASES: dict[str, str] = {
     "descript lipsync 2.5": "descript-lipsync",
     "pixelcut expand": "pixelcut-expand",
     "topaz bit depth": "topaz-bit-depth",
+    "seedance 2.6 flash t2v": "seedance-26-flash-t2v",
+    "seedance 2.6 flash i2v": "seedance-26-flash-i2v",
+    "seedance 2.6 flash reference": "seedance-26-flash-r2v",
+    "kling 4.5 preview reference": "kling-45-r2v",
+    "mischief 2 t2v": "mischief-2-t2v",
+    "mischief 2 i2v": "mischief-2-i2v",
+    "mischief 1 i2v": "mischief-1-i2v",
+    "h3 max loop t2v": "h3-max-loop-t2v",
+    "h3 max loop i2v": "h3-max-loop-i2v",
+    "iris360 dev t2i": "iris360-dev",
+    "ideogram 4.6 layerize": "ideogram-layerize",
+    "mirelo sfx 2.1 text": "mirelo-sfx-21-t2a",
+    "mirelo sfx 2.1": "mirelo-sfx-21",
+    "mirelo sfx 2.1 mix": "mirelo-sfx-21-mix",
+    "mai voice 2.1": "mai-voice-21",
+    "mai voice 2.1 flash": "mai-voice-21-flash",
 }
 
 

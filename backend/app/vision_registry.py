@@ -3462,6 +3462,9 @@ SEEDANCE_25_ROUGH_PER_S = {"1080p": 1.164, "4k": 1.840, "2160p": 1.840}
 # 1080p and 4K frames are the 720p table scaled 1.5× and 3× (1920×1080, 3840×2160 at 16:9).
 SEEDANCE_26_TOKEN_USD_PER_1K = {"720p": 0.0226, "1080p": 0.0248, "4k": 0.0100}
 SEEDANCE_26_VIDEO_REF_TOKEN = {"720p": 0.0136, "1080p": 0.0148, "4k": 0.0062}
+# Flash rates from the live fal price line, 25 Dec 2026. No 4K tier.
+SEEDANCE_26_FLASH_TOKEN_USD_PER_1K = {"720p": 0.0094, "1080p": 0.0084}
+SEEDANCE_26_FLASH_VIDEO_REF_TOKEN = {"720p": 0.0056, "1080p": 0.0050}
 
 
 def is_seedance_26_endpoint(endpoint: str | None) -> bool:
@@ -3499,16 +3502,25 @@ def estimate_seedance_26_cost(
     aspect_ratio: str | None = "16:9",
     has_video_refs: bool = False,
     input_video_duration_s: float = 0.0,
+    endpoint: str | None = None,
 ) -> float:
     """Seedance 2.6 token formula. Audio does not change the rate."""
+    flash = "/flash/" in (endpoint or "").strip().lower()
     res = (resolution or "720p").strip().lower()
     if res in ("2160p", "4k"):
-        res = "4k"
+        res = "1080p" if flash else "4k"
     elif res != "1080p":
         res = "720p"
     out_dur = max(0.5, float(duration_s or 5.0))
     in_dur = max(0.0, float(input_video_duration_s or 0.0)) if has_video_refs else 0.0
-    table = SEEDANCE_26_VIDEO_REF_TOKEN if has_video_refs else SEEDANCE_26_TOKEN_USD_PER_1K
+    if flash:
+        table = (
+            SEEDANCE_26_FLASH_VIDEO_REF_TOKEN
+            if has_video_refs
+            else SEEDANCE_26_FLASH_TOKEN_USD_PER_1K
+        )
+    else:
+        table = SEEDANCE_26_VIDEO_REF_TOKEN if has_video_refs else SEEDANCE_26_TOKEN_USD_PER_1K
     rate = table[res]
     w, h = _seedance_26_frame(res, aspect_ratio or "16:9")
     tokens = (h * w * (in_dur + out_dur) * 24.0) / 1024.0
@@ -3761,6 +3773,7 @@ def estimate_vision_cost(
             aspect_ratio=aspect_ratio or spec.default_aspect or "16:9",
             has_video_refs=bool(has_video_refs),
             input_video_duration_s=float(input_video_duration_s or 0.0),
+            endpoint=spec.endpoint,
         )
 
     # Seedance 2.5 — token formula (prefer over flat $/s tables)
@@ -4093,6 +4106,13 @@ def build_vision_arguments(
             args.pop("image_size", None)
         elif "flux-2" in ep:
             args["image_size"] = flux_t2i_image_size(aspect_ratio or size, res)
+        elif "iris360" in ep:
+            # Fixed 3200×1600 panorama. Schema has prompt, not image_size.
+            args.pop("num_images", None)
+            args.pop("image_size", None)
+            args.pop("aspect_ratio", None)
+            args.pop("resolution", None)
+            args.setdefault("output_format", "png")
         else:
             # Flux 2 family: image_size enum
             args["image_size"] = size
@@ -4144,6 +4164,11 @@ def build_vision_arguments(
                 dur = spec.default_duration
             if str(dur).lower() == "auto":
                 args[spec.duration_param] = "auto"
+            elif "/loop" in ep and "h3-max" in ep:
+                try:
+                    args[spec.duration_param] = float(str(dur).replace("s", ""))
+                except (TypeError, ValueError):
+                    args[spec.duration_param] = 8.5
             elif getattr(spec, "duration_as_int", False) or is_h3 or is_flux3:
                 try:
                     args[spec.duration_param] = int(str(dur).replace("s", ""))
@@ -4701,6 +4726,35 @@ def build_vision_arguments(
             args.pop("duration", None)
         if str(args.get("aspect_ratio") or "").lower() == "auto":
             args["aspect_ratio"] = "adaptive"
+    if "mischief" in ep:
+        args.pop("negative_prompt", None)
+        args.pop("generate_audio", None)
+        if "mischief-2" in ep:
+            args.pop("resolution", None)
+            if spec.supports_audio:
+                args["audio"] = bool(
+                    generate_audio if generate_audio is not None else args.get("audio", True)
+                )
+        else:
+            args.pop("aspect_ratio", None)
+            args.pop("audio", None)
+            args.pop("end_image_url", None)
+        if "duration" in args:
+            try:
+                args["duration"] = int(args["duration"])
+            except (TypeError, ValueError):
+                args["duration"] = 5
+    if "h3-max" in ep and ep.rstrip("/").endswith("/loop"):
+        args.pop("generate_audio", None)
+        args.pop("negative_prompt", None)
+        args.pop("end_image_url", None)
+        if "image-to-video" in ep:
+            args.pop("aspect_ratio", None)
+        if "duration" in args:
+            try:
+                args["duration"] = float(args["duration"])
+            except (TypeError, ValueError):
+                args["duration"] = 8.5
     if not str(args.get("prompt") or "").strip():
         args.pop("prompt", None)
     args = sanitize_seedance_r2v_arguments(args, endpoint=spec.endpoint)
