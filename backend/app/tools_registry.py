@@ -53,8 +53,11 @@ UPSCALERS: dict[str, ToolSpec] = {
         category="upscale",
         endpoint="fal-ai/seedvr/upscale/image",
         cost_estimate_usd=0.04,
-        notes="SeedVR2 image upscale — sharp, balanced enhancement.",
-        extra_defaults={"upscale_mode": "target", "upscale_factor": 2},
+        notes=(
+            "SeedVR2 image upscale — sharp, balanced enhancement. "
+            "Targets: 720p / 1080p / 1440p / 2160p, or factor 1×–10×."
+        ),
+        extra_defaults={"upscale_mode": "factor", "upscale_factor": 2},
     ),
     "recraft crisp": ToolSpec(
         key="recraft crisp",
@@ -129,7 +132,8 @@ VIDEO_UPSCALERS: dict[str, ToolSpec] = {
         notes=(
             "Default general upscale. SeedVR2 temporal — sharp, balanced. "
             "Not a dedicated denoise path (use Video Denoise for high-ISO). "
-            "Targets: 720p / 1080p / 1440p / 2160p (4K)."
+            "Targets: 720p / 1080p / 1440p / 2160p (4K), or factor 1×–10×. "
+            "If the clip is already at the chosen target, factor 1× keeps the size and enhances."
         ),
         extra_defaults={"upscale_mode": "target", "target_resolution": "1080p"},
     ),
@@ -1502,6 +1506,26 @@ def build_upscale_args(spec: ToolSpec, image_url: str, upscale_factor: float = 2
     return args
 
 
+SEEDVR_FACTOR_MIN = 1.0
+SEEDVR_FACTOR_MAX = 10.0
+SEEDVR_TARGET_SHORT = {
+    "720p": 720,
+    "1080p": 1080,
+    "1440p": 1440,
+    "2160p": 2160,
+}
+SEEDVR_VIDEO_CHOICES = ["720p", "1080p", "1440p", "2160p", "1×", "1.5×", "2×", "4×"]
+SEEDVR_IMAGE_CHOICES = ["720p", "1080p", "1440p", "2160p", "1×", "2×", "3×", "4×"]
+
+
+def clamp_seedvr_factor(value: float | int | str | None, default: float = 2.0) -> float:
+    try:
+        factor = float(value) if value is not None and str(value).strip() != "" else float(default)
+    except (TypeError, ValueError):
+        factor = float(default)
+    return max(SEEDVR_FACTOR_MIN, min(SEEDVR_FACTOR_MAX, factor))
+
+
 def parse_video_upscale_target(label: str | None) -> dict[str, Any]:
     """
     Map UI target labels → API kwargs.
@@ -1509,22 +1533,114 @@ def parse_video_upscale_target(label: str | None) -> dict[str, Any]:
     Returns keys used by build_video_upscale_args:
       target_resolution (e.g. '1080p'), scale_factor (float), or empty.
     """
-    raw = (label or "").strip().lower()
+    raw = (label or "").strip().lower().replace("×", "x")
     if not raw:
         return {"target_resolution": "1080p"}
-    if "4k" in raw or "2160" in raw:
+    compact = raw.replace(" ", "")
+    if "4k" in compact or "2160" in compact:
         return {"target_resolution": "2160p"}
-    if "1440" in raw or "2k" in raw:
+    if "1440" in compact or "2k" in compact:
         return {"target_resolution": "1440p"}
-    if "1080" in raw:
+    if "1080" in compact:
         return {"target_resolution": "1080p"}
-    if "720" in raw:
+    if "720p" in compact or compact == "720":
         return {"target_resolution": "720p"}
-    if "4×" in raw or "4x" in raw or raw.startswith("4"):
+    token = compact.replace("scale", "")
+    if token.endswith("x"):
+        token = token[:-1]
+    try:
+        factor = float(token)
+    except ValueError:
+        factor = None
+    if factor is not None and factor > 0:
+        return {"scale_factor": factor}
+    if compact.startswith("4"):
         return {"scale_factor": 4.0}
-    if "2×" in raw or "2x" in raw or raw.startswith("2"):
+    if compact.startswith("2"):
         return {"scale_factor": 2.0}
     return {"target_resolution": "1080p"}
+
+
+def parse_seedvr_choice(
+    label: str | None,
+    *,
+    default_mode: str = "target",
+    default_factor: float = 2.0,
+    default_target: str = "1080p",
+) -> dict[str, Any]:
+    """Map a SeedVR UI label onto upscale_mode + target_resolution or upscale_factor."""
+    raw = (label or "").strip()
+    if not raw:
+        if default_mode == "factor":
+            return {
+                "upscale_mode": "factor",
+                "upscale_factor": clamp_seedvr_factor(default_factor),
+            }
+        return {"upscale_mode": "target", "target_resolution": default_target}
+    parsed = parse_video_upscale_target(raw)
+    if parsed.get("scale_factor") is not None:
+        return {
+            "upscale_mode": "factor",
+            "upscale_factor": clamp_seedvr_factor(parsed.get("scale_factor"), default_factor),
+        }
+    target = str(parsed.get("target_resolution") or default_target)
+    if target not in SEEDVR_TARGET_SHORT:
+        target = default_target
+    return {"upscale_mode": "target", "target_resolution": target}
+
+
+def seedvr_source_meets_target(width: int, height: int, target: str | None) -> bool:
+    """True when the source short side is already at or above the named target."""
+    short = min(int(width or 0), int(height or 0))
+    need = SEEDVR_TARGET_SHORT.get(str(target or "").strip().lower(), 0)
+    return short > 0 and need > 0 and short >= need
+
+
+def apply_seedvr_target_fallback(
+    args: dict[str, Any],
+    width: int,
+    height: int,
+) -> dict[str, Any]:
+    """
+    Fal rejects target mode when the source is already at or above the target.
+
+    Fall back to factor 1× (schema minimum) so same-size SeedVR2 enhancement still runs.
+    """
+    out = dict(args)
+    if str(out.get("upscale_mode") or "") != "target":
+        if out.get("upscale_mode") == "factor":
+            out["upscale_factor"] = clamp_seedvr_factor(out.get("upscale_factor"), 2.0)
+            out.pop("target_resolution", None)
+        return out
+    target = str(out.get("target_resolution") or "1080p")
+    if seedvr_source_meets_target(width, height, target):
+        out["upscale_mode"] = "factor"
+        out["upscale_factor"] = SEEDVR_FACTOR_MIN
+        out.pop("target_resolution", None)
+    return out
+
+
+def build_seedvr_image_args(
+    spec: ToolSpec,
+    image_url: str,
+    factor_label: str | None = None,
+) -> dict[str, Any]:
+    args = dict(spec.extra_defaults)
+    args["image_url"] = image_url
+    choice = parse_seedvr_choice(
+        factor_label,
+        default_mode="factor",
+        default_factor=2.0,
+        default_target="1080p",
+    )
+    args["upscale_mode"] = choice["upscale_mode"]
+    if choice["upscale_mode"] == "factor":
+        args["upscale_factor"] = float(choice["upscale_factor"])
+        args.pop("target_resolution", None)
+    else:
+        args["target_resolution"] = choice["target_resolution"]
+        args.pop("upscale_factor", None)
+    return args
 
 
 def build_video_upscale_args(
@@ -1544,16 +1660,27 @@ def build_video_upscale_args(
         scale = float(upscale_factor)
 
     ep = spec.endpoint.lower()
-    # SeedVR: upscale_mode target|factor + target_resolution | upscale_factor
+    # SeedVR: upscale_mode target|factor + target_resolution | upscale_factor (1–10)
     if "seedvr" in ep:
-        if scale is not None and not target_res:
-            args["upscale_mode"] = "factor"
-            args["upscale_factor"] = float(scale)
+        choice = parse_seedvr_choice(
+            target_label if target_label else (str(scale) if scale is not None else None),
+            default_mode="target",
+            default_factor=2.0,
+            default_target="1080p",
+        )
+        if upscale_factor is not None and (
+            not target_label or parse_video_upscale_target(target_label).get("scale_factor") is not None
+        ):
+            choice = {
+                "upscale_mode": "factor",
+                "upscale_factor": clamp_seedvr_factor(upscale_factor),
+            }
+        args["upscale_mode"] = choice["upscale_mode"]
+        if choice["upscale_mode"] == "factor":
+            args["upscale_factor"] = float(choice["upscale_factor"])
             args.pop("target_resolution", None)
         else:
-            args["upscale_mode"] = "target"
-            # SeedVR accepts 720p, 1080p, 1440p, 2160p
-            res = str(target_res or "1080p")
+            res = str(choice.get("target_resolution") or target_res or "1080p")
             if res == "2k":
                 res = "1440p"
             if res in ("4k", "4K"):
@@ -1636,8 +1763,8 @@ def estimate_video_upscale_cost(
             "2160p": 8.29,
         }.get(res, 2.07)
         if scale:
-            # unknown source — ballpark from 720p source
-            mp_per_frame = 0.92 * (float(scale) ** 2)
+            # unknown source — ballpark from 1080p-class source; 1× stays near source size
+            mp_per_frame = 2.07 * (float(scale) ** 2)
         frames = dur * 30.0
         return max(0.05, frames * mp_per_frame * 0.001)
 

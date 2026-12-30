@@ -781,8 +781,7 @@ def subscribe(
                     raise FalClientError(MUSE_FETCH_FAIL) from exc2
                 raise FalClientError(
                     "This model could not fetch the fal.media source. "
-                    "Try a smaller JPEG export. "
-                    f"RAW fal: {raw2[:600]}"
+                    "Try a smaller JPEG export."
                 ) from exc2
         else:
             # Prefer RAW fal body in UI/logs (not only rewritten help text)
@@ -813,12 +812,12 @@ def subscribe(
                     )
                 except Exception:
                     pass
-            friendly = friendly_error(exc, context=f"fal ({endpoint})")
-            raise FalClientError(
-                f"RAW fal: {raw_body[:1200]}\n{friendly}"
-                if raw_body
-                else friendly
-            ) from exc
+            from app.errors import format_fal_user_error
+
+            friendly = format_fal_user_error(
+                exc, context=f"fal ({endpoint})", raw_body=raw_body
+            )
+            raise FalClientError(friendly) from exc
 
     if result is None:
         raise FalClientError(f"fal returned empty result for {endpoint}")

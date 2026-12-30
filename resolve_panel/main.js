@@ -13,6 +13,7 @@ const slots = require("./lib/slots");
 const bridge = require("./lib/resolve_bridge");
 const preview = require("./lib/preview");
 const panelVersion = require("./lib/version");
+const falErrors = require("./lib/errors");
 
 const PLUGIN_ID = "com.aims.studio.panel";
 
@@ -684,7 +685,8 @@ app.whenReady().then(() => {
         return { ok: false, error: client.staleStudioMessage(aims.port) };
       }
       if (response.status >= 400 || body.ok === false) {
-        return { ok: false, error: body.error || body.detail || body.status || "Generate failed." };
+        const raw = body.error || body.detail || body.status || "Generate failed.";
+        return { ok: false, error: falErrors.formatPanelError(raw) };
       }
       return {
         ok: true,

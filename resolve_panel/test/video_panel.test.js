@@ -228,6 +228,11 @@ test("Enhance Switch can land on a video upscaler and keep the clip and prompt",
     slots.primarySource("upscale", switched.slots, "music", "v2v", upscaler).path,
     "clip.mp4",
   );
-  const kept = slots.compatibleSlots(switched.slots, slots.slotPlan("upscale", upscaler, "music"));
+  const plan = slots.slotPlan("upscale", upscaler, "music");
+  assert.deepEqual(
+    plan.map((row) => row.role),
+    ["source_video"],
+  );
+  const kept = slots.compatibleSlots(switched.slots, plan);
   assert.equal(kept.source_video.path, "clip.mp4");
 });

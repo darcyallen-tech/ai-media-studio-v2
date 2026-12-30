@@ -450,6 +450,144 @@ def format_friendly_error(
     return FriendlyError(message=msg, detail=_clip(detail, 400) if detail else "", suggested_fix=fix)
 
 
+_FAL_MSG_RE = re.compile(r"""['"]msg['"]\s*:\s*['"]([^'"]+)['"]""", re.I)
+_FAL_INPUT_RE = re.compile(r"""['"]input['"]\s*:\s*['"]([^'"]+)['"]""", re.I)
+_FAL_FIELD_RE = re.compile(
+    r"""['"]loc['"]\s*:\s*\[[^\]]*['"]([A-Za-z0-9_]+)['"]\s*\]""",
+    re.I,
+)
+_FAL_NOISE_RE = re.compile(
+    r"https?://docs\.fal\.ai/errors\S*|x-fal-served-from['\":\s]*[^,\]\s]*|"
+    r"RAW fal:\s*|FalClientHTTPError:\s*",
+    re.I,
+)
+
+
+def _fal_blob(exc: BaseException | str, extra: str = "") -> str:
+    raw = str(exc).strip() if not isinstance(exc, str) else exc.strip()
+    bits = [raw]
+    if extra:
+        bits.append(str(extra))
+    if not isinstance(exc, str):
+        for attr in ("body", "message", "detail", "error"):
+            try:
+                val = getattr(exc, attr, None)
+            except Exception:
+                continue
+            if val not in (None, ""):
+                bits.append(str(val))
+    return " | ".join(bits)
+
+
+def extract_fal_validation_messages(raw: str) -> list[str]:
+    """Unique Pydantic/Fal `msg` strings from a 422 payload or exception dump."""
+    found: list[str] = []
+    seen: set[str] = set()
+    for match in _FAL_MSG_RE.finditer(raw or ""):
+        msg = re.sub(r"\s+", " ", match.group(1)).strip()
+        key = msg.lower()
+        if not msg or key in seen:
+            continue
+        seen.add(key)
+        found.append(msg)
+    return found
+
+
+def _seedvr_target_from_blob(raw: str) -> str:
+    hit = _FAL_INPUT_RE.search(raw or "")
+    if hit and re.fullmatch(r"\d{3,4}p", hit.group(1).strip(), re.I):
+        return hit.group(1).strip()
+    named = re.search(r"\b(720p|1080p|1440p|2160p)\b", raw or "", re.I)
+    return named.group(1) if named else ""
+
+
+def _humanize_fal_validation(msg: str, raw: str) -> str:
+    text = re.sub(r"\s+", " ", (msg or "").strip())
+    low = text.lower()
+    if "already at or larger than the target resolution" in low:
+        target = _seedvr_target_from_blob(raw) or "the selected target"
+        media = "video" if ("video" in (raw or "").lower() or "clip" in low) else "source"
+        return (
+            f"The {media} is already at or larger than {target}. "
+            "Pick a higher target resolution or use factor mode."
+        )
+    if text and text[-1] not in ".!?":
+        text += "."
+    return text
+
+
+def _fal_context_label(context: str, raw: str) -> str:
+    blob = f"{context} {raw}".lower()
+    if "seedvr/upscale/video" in blob or "seedvr2 video" in blob:
+        return "SeedVR2 Video Upscale"
+    if "seedvr/upscale/image" in blob or (context or "").lower().startswith("seedvr"):
+        label = (context or "").strip()
+        if label and not label.lower().startswith("fal"):
+            return label
+        return "SeedVR Upscale"
+    ctx = (context or "").strip()
+    if ctx.lower().startswith("fal ("):
+        return ""
+    return ctx
+
+
+def format_fal_user_error(
+    exc: BaseException | str,
+    *,
+    context: str = "",
+    raw_body: str = "",
+) -> str:
+    """
+    One readable sentence from a Fal / FastAPI / Pydantic error.
+
+    Strips duplicated dumps, HTTP headers, args=, and docs.fal.ai links.
+    """
+    raw = _fal_blob(exc, raw_body)
+    msgs = extract_fal_validation_messages(raw)
+    label = _fal_context_label(context, raw)
+    if msgs:
+        sentence = _humanize_fal_validation(msgs[0], raw)
+        field = ""
+        field_hit = _FAL_FIELD_RE.search(raw)
+        if field_hit:
+            field = field_hit.group(1)
+        if (
+            field
+            and field not in ("body", "query")
+            and field.replace("_", " ") not in sentence.lower()
+            and "already at or larger" not in sentence.lower()
+        ):
+            sentence = f"{field}: {sentence}"
+        return f"{label}: {sentence}" if label else sentence
+
+    cleaned = _FAL_NOISE_RE.sub(" ", raw)
+    cleaned = re.sub(r"args=\(.*$", " ", cleaned, flags=re.S)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" |")
+    if not cleaned:
+        cleaned = "The model rejected this request."
+    # Drop leftover header dicts
+    if "content-type" in cleaned.lower() and len(cleaned) > 180:
+        cleaned = cleaned.split("|")[0].strip()
+    cleaned = _clip(cleaned, 220)
+    if label and not cleaned.lower().startswith(label.lower()):
+        return f"{label}: {cleaned}"
+    return cleaned
+
+
+def looks_like_fal_error(raw: str) -> bool:
+    low = (raw or "").lower()
+    return any(
+        token in low
+        for token in (
+            "falclienthttperror",
+            "raw fal:",
+            "x-fal-served-from",
+            "docs.fal.ai/errors",
+            "falclienterror",
+        )
+    ) or ("'msg':" in low or '"msg":' in low) and ("422" in low or "value_error" in low)
+
+
 def friendly_error(
     exc: BaseException | str,
     *,
@@ -466,6 +604,9 @@ def friendly_error(
     low = raw.lower()
     prefix = f"{context}: " if context else ""
     kind = _infer_media_kind(raw, context, media_kind)
+
+    if looks_like_fal_error(raw) or extract_fal_validation_messages(raw):
+        return format_fal_user_error(exc, context=context)
 
     # Credits / quota — specific, not generic unknown
     credits = detect_credits_error(raw, context=context)

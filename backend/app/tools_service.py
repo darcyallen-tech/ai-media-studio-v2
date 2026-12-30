@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.errors import friendly_error
+from app.errors import format_fal_user_error, friendly_error, looks_like_fal_error
 from app.fal.client import (
     FalClientError,
     download_url,
@@ -44,12 +44,18 @@ from app.tools_registry import (
     estimate_video_denoise_cost,
     estimate_video_interpolate_cost,
     estimate_video_upscale_cost,
+    SEEDVR_IMAGE_CHOICES,
+    SEEDVR_VIDEO_CHOICES,
+    apply_seedvr_target_fallback,
+    build_seedvr_image_args,
     find_tool,
     format_tool_cost,
     format_video_denoise_cost,
     format_video_interpolate_cost,
     format_video_upscale_cost,
     parse_interpolate_factor,
+    parse_seedvr_choice,
+    parse_video_upscale_target,
     restore_prompt,
 )
 
@@ -115,9 +121,15 @@ def list_tools(category: str, kind: str) -> list[dict[str, Any]]:
                 if "gemini-omni-flash" in spec.endpoint and "upscale" in spec.endpoint:
                     factor_choices = ["720p", "1080p", "4k"]
                     default_factor = "1080p"
+                elif "seedvr" in spec.endpoint:
+                    factor_choices = list(SEEDVR_VIDEO_CHOICES)
+                    default_factor = "1080p"
                 else:
                     factor_choices = ["720p", "1080p", "1440p", "2160p", "2×"]
                     default_factor = "1080p"
+            elif "seedvr" in spec.endpoint:
+                factor_choices = list(SEEDVR_IMAGE_CHOICES)
+                default_factor = "2×"
             else:
                 factor_choices = ["2", "3", "4"]
                 default_factor = "2"
@@ -212,7 +224,7 @@ def _run_image(
     except FalClientError as exc:
         return ToolResult(
             ok=False,
-            status=str(exc),
+            status=_tool_fail_status(exc, spec.label),
             cost_label=est_label,
             render_seconds=time.perf_counter() - t0,
             model=spec.label,
@@ -246,7 +258,12 @@ def _run_image(
     try:
         download_url(out_url, dest)
     except FalClientError as exc:
-        return ToolResult(ok=False, status=str(exc), cost_label=cost_lbl, model=spec.label)
+        return ToolResult(
+            ok=False,
+            status=_tool_fail_status(exc, spec.label),
+            cost_label=cost_lbl,
+            model=spec.label,
+        )
     return ToolResult(
         ok=True,
         path=str(dest.resolve()),
@@ -291,7 +308,7 @@ def _run_video(
     except FalClientError as exc:
         return ToolResult(
             ok=False,
-            status=str(exc),
+            status=_tool_fail_status(exc, spec.label),
             cost_label=est_label,
             render_seconds=time.perf_counter() - t0,
             model=spec.label,
@@ -325,7 +342,12 @@ def _run_video(
     try:
         download_url(out_url, dest)
     except FalClientError as exc:
-        return ToolResult(ok=False, status=str(exc), cost_label=cost_lbl, model=spec.label)
+        return ToolResult(
+            ok=False,
+            status=_tool_fail_status(exc, spec.label),
+            cost_label=cost_lbl,
+            model=spec.label,
+        )
     return ToolResult(
         ok=True,
         path=str(dest.resolve()),
@@ -339,6 +361,69 @@ def _run_video(
         endpoint=spec.endpoint,
         job_kind=kind,
     )
+
+
+def _tool_fail_status(exc: BaseException, label: str) -> str:
+    raw = str(exc).strip()
+    if looks_like_fal_error(raw):
+        return format_fal_user_error(exc, context=label)
+    if raw.lower().startswith((label or "").lower()):
+        return raw
+    return friendly_error(exc, context=label)
+
+
+def probe_source_size(path: str, media: str) -> tuple[int, int]:
+    """Return (width, height) for a still or clip, or (0, 0) if unreadable."""
+    src = Path(path)
+    if not src.is_file():
+        return 0, 0
+    kind = (media or "").strip().lower()
+    if kind != "video":
+        try:
+            from app.media import image_metadata
+
+            meta = image_metadata(src)
+            return int(meta.get("width") or 0), int(meta.get("height") or 0)
+        except Exception:
+            return 0, 0
+    try:
+        from app.video_prep import probe_clip
+
+        meta = probe_clip(src)
+        width, height = int(meta.get("width") or 0), int(meta.get("height") or 0)
+        if width > 0 and height > 0:
+            return width, height
+    except Exception:
+        pass
+    try:
+        import json
+        import subprocess
+
+        proc = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "json",
+                str(src),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        payload = json.loads(proc.stdout or "{}")
+        streams = payload.get("streams") or []
+        if streams:
+            return int(streams[0].get("width") or 0), int(streams[0].get("height") or 0)
+    except Exception:
+        return 0, 0
+    return 0, 0
 
 
 def generate_tool(
@@ -396,6 +481,25 @@ def generate_tool(
                 est_usd=spec.cost_estimate_usd,
                 est_label=format_tool_cost(spec, mode="image"),
             )
+        if "seedvr" in spec.endpoint:
+            args = build_seedvr_image_args(spec, "pending", factor)
+            width, height = probe_source_size(source_path, "image")
+            args = apply_seedvr_target_fallback(args, width, height)
+            tag = (
+                f"upscale-x{args.get('upscale_factor')}"
+                if args.get("upscale_mode") == "factor"
+                else f"upscale-{args.get('target_resolution') or '1080p'}"
+            )
+            return _run_image(
+                spec=spec,
+                image_path=source_path,
+                arguments=args,
+                output_dir=output_dir,
+                prompt_for_name=tag,
+                kind="upscale",
+                est_usd=spec.cost_estimate_usd,
+                est_label=format_tool_cost(spec, mode="image"),
+            )
         try:
             scale = float(factor or 2)
         except (TypeError, ValueError):
@@ -433,17 +537,28 @@ def generate_tool(
                 est_label=format_tool_cost(spec, mode="video"),
             )
         target = factor or "1080p"
-        try:
-            scale = float(target)
-            target_label = None
-            upscale_factor = scale
-        except (TypeError, ValueError):
-            target_label = target
-            upscale_factor = None
+        parsed = parse_video_upscale_target(str(target))
+        if parsed.get("scale_factor") is not None:
+            target_label = str(target)
+            upscale_factor = float(parsed["scale_factor"])
+        else:
+            try:
+                scale = float(target)
+                target_label = str(target)
+                upscale_factor = scale
+            except (TypeError, ValueError):
+                target_label = str(target)
+                upscale_factor = None
         args = build_video_upscale_args(
             spec, "pending", target_label=target_label, upscale_factor=upscale_factor
         )
-        est = estimate_video_upscale_cost(spec, target_label=target_label or "1080p", duration_s=dur)
+        if "seedvr" in spec.endpoint:
+            width, height = probe_source_size(source_path, "video")
+            args = apply_seedvr_target_fallback(args, width, height)
+        estimate_label = target_label or "1080p"
+        if args.get("upscale_mode") == "factor" and args.get("upscale_factor") is not None:
+            estimate_label = f"{args['upscale_factor']:g}×"
+        est = estimate_video_upscale_cost(spec, target_label=estimate_label, duration_s=dur)
         return _run_video(
             spec=spec,
             video_path=source_path,
@@ -453,7 +568,7 @@ def generate_tool(
             kind="upscale",
             est_usd=est,
             est_label=format_video_upscale_cost(
-                spec, target_label=target_label or "1080p", duration_s=dur
+                spec, target_label=estimate_label, duration_s=dur
             ),
         )
 
@@ -577,7 +692,17 @@ def estimate_tool_label(
         return ""
     dur = float(duration_s or 5.0)
     if category == "upscale" and kind == "video":
-        return format_video_upscale_cost(spec, target_label=factor or "1080p", duration_s=dur)
+        try:
+            label = factor or "1080p"
+            if "seedvr" in spec.endpoint:
+                choice = parse_seedvr_choice(label, default_mode="target", default_target="1080p")
+                if choice.get("upscale_mode") == "factor":
+                    label = f"{float(choice['upscale_factor']):g}×"
+                else:
+                    label = str(choice.get("target_resolution") or "1080p")
+            return format_video_upscale_cost(spec, target_label=label, duration_s=dur)
+        except Exception:
+            return format_tool_cost(spec, mode=kind, duration_s=dur)
     if category == "denoise":
         try:
             scale = float(factor or 1)
