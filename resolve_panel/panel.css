@@ -150,7 +150,13 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
   gap: 8px;
 }
 
-.source { width: 280px; }
+.source {
+  width: 280px;
+  flex: 0 0 auto;
+  min-height: min-content;
+  position: relative;
+  z-index: 1;
+}
 .results { width: 340px; }
 .request { flex: 1; }
 
@@ -162,8 +168,12 @@ h2 em { color: var(--muted); font-style: normal; font-weight: 500; }
 .slot-strip {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 6px;
   min-height: 72px;
+  flex: 0 0 auto;
+  position: relative;
+  overflow: visible;
 }
 .slot {
   position: relative;
@@ -340,6 +350,17 @@ body.drop-target #shell {
   align-items: center;
   flex-wrap: wrap;
 }
+.model-row {
+  flex-wrap: nowrap;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+.model-row .model-label,
+.model-row > span:first-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 body.layout-horizontal .tabs { flex-wrap: nowrap; }
 body.layout-horizontal .columns { gap: 10px; padding: 6px 10px 8px; }
 body.layout-horizontal .source {
@@ -427,7 +448,7 @@ textarea, select, input[type="number"], input[type="text"], #perception-target, 
 }
 #prompt { width: 100%; resize: vertical; min-height: 64px; }
 #negative, #layer-notes { width: 100%; resize: vertical; }
-#model { flex: 1; min-width: 120px; }
+#model { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 #cost { color: var(--muted); white-space: nowrap; }
 .settings label, #nano label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 11px; }
 .settings select, #nano select, #layers { min-width: 88px; }
@@ -473,8 +494,27 @@ textarea, select, input[type="number"], input[type="text"], #perception-target, 
 #result-name { margin: 0; color: var(--muted); min-height: 18px; }
 
 body.layout-vertical .columns { flex-direction: column; overflow: auto; }
-body.layout-vertical .request { flex: 0 0 auto; }
-body.layout-vertical .source, body.layout-vertical .results { width: auto; }
+body.layout-vertical .col,
+body.layout-vertical .source,
+body.layout-vertical .request,
+body.layout-vertical .results {
+  flex: 0 0 auto;
+  min-height: min-content;
+  width: auto;
+}
+body.layout-vertical .source { width: auto; }
+body.layout-vertical .slot-strip {
+  flex: 0 0 auto;
+  min-height: 72px;
+}
+body.layout-vertical .request,
+body.layout-vertical .tabs,
+body.layout-vertical #prompt,
+body.layout-vertical .model-row {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
 body.layout-vertical .grid { grid-template-columns: repeat(4, 1fr); max-height: 220px; }
 
 #badge { display: none; position: relative; height: 100%; width: 100%; }

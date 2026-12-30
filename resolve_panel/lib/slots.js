@@ -56,6 +56,23 @@ function slotPlan(task, model, audioKind, videoKind) {
     return plan;
   }
   if (task === "upscale") {
+    const kind = String((chosen && chosen.kind) || "").toLowerCase();
+    const wantsVideo =
+      kind === "video" ||
+      required.indexOf("source_video") >= 0 ||
+      optional.indexOf("source_video") >= 0;
+    const wantsImage =
+      kind === "image" ||
+      required.indexOf("start_still") >= 0 ||
+      optional.indexOf("start_still") >= 0;
+    if (wantsVideo && !wantsImage) {
+      plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video" });
+      return plan;
+    }
+    if (wantsImage && !wantsVideo) {
+      plan.push({ id: "start_still", role: "start_still", label: "Start", accepts: "image" });
+      return plan;
+    }
     plan.push({ id: "start_still", role: "start_still", label: "Start", accepts: "image" });
     plan.push({ id: "source_video", role: "source_video", label: "Clip", accepts: "video" });
     return plan;

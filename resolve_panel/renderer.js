@@ -73,9 +73,15 @@ function timelineApi() {
   return window.aimsTimelineWatch;
 }
 
+function formatLog(text) {
+  const api = window.aimsErrors;
+  return api && api.formatPanelError ? api.formatPanelError(text) : text || "";
+}
+
 function setLog(text) {
-  $("log").textContent = text || "";
-  paintErrorSwitch(text);
+  const shown = formatLog(text);
+  $("log").textContent = shown;
+  paintErrorSwitch(shown);
 }
 
 function paintErrorSwitch(message) {
