@@ -1,7 +1,7 @@
 {
   "title": "AI Media Studio V2 \u00b7 Model Guide",
   "version": "1.0",
-  "updated": "2026-12-25",
+  "updated": "2027-01-01",
   "app": "AI Media Studio V2",
   "note": "Catalog ids match GET /models. Drop this JSON next to the frontend or fetch it from /model-guide.json. Taglines are routing hints, not Fal marketing. Older sibling SKUs stay callable for existing jobs (endpoints kept) but are hidden from this current list.",
   "sections": [
@@ -196,8 +196,8 @@
           ]
         },
         {
-          "id": "vision:qwen image 3 t2i",
-          "label": "Qwen Image 3",
+          "id": "vision:qwen image 3.5 t2i",
+          "label": "Qwen Image 3.5",
           "modalities": [
             "t2i"
           ],
@@ -205,11 +205,11 @@
           "strengths": [
             "Multilingual text in-image, up to 2K.",
             "Faces and packaging/signage.",
-            "Est. $0.04 @1K / $0.075 @2K."
+            "Est. $0.012 @1K / $0.024 @2K."
           ],
           "weaknesses": [
             "Not the photoreal listing king (use Flux / Seedream).",
-            "Newer SKU \u2014 watch edge cases."
+            "No negative prompt on this version."
           ],
           "use_cases": [
             "For-sale signs",
@@ -689,16 +689,16 @@
           ]
         },
         {
-          "id": "studio:img:qwen image 3",
-          "label": "Qwen Image 3 (edit)",
+          "id": "studio:img:qwen image 3.5",
+          "label": "Qwen Image 3.5 (edit)",
           "modalities": [
             "i2i",
             "r2i"
           ],
           "tagline": "Best for editing type and faces",
           "strengths": [
-            "1\u20133 refs. Faces, type, signage.",
-            "$0.04 @1K \u00b7 $0.075 @2K."
+            "1\u201310 refs. Faces, type, signage.",
+            "$0.008 per input plus $0.012 @1K \u00b7 $0.024 @2K."
           ],
           "weaknesses": [
             "Not the staging workhorse."
@@ -707,6 +707,63 @@
             "Rewrite a sign",
             "Headshot cleanup",
             "Label/packaging edits"
+          ]
+        },
+        {
+          "id": "studio:img:krea 2 large i2i",
+          "label": "Krea 2 Large (image-to-image)",
+          "modalities": [
+            "i2i"
+          ],
+          "tagline": "Best Krea still restyle",
+          "strengths": [
+            "prompt plus one image_url.",
+            "Strength, aspect, creativity, seed.",
+            "$0.060 per image."
+          ],
+          "weaknesses": [
+            "Single source still."
+          ],
+          "use_cases": [
+            "Restyle a plate",
+            "Change lighting"
+          ]
+        },
+        {
+          "id": "studio:img:krea 2 medium i2i",
+          "label": "Krea 2 Medium (image-to-image)",
+          "modalities": [
+            "i2i"
+          ],
+          "tagline": "Faster Krea still restyle",
+          "strengths": [
+            "Same image-to-image controls as Large.",
+            "$0.030 per image."
+          ],
+          "weaknesses": [
+            "Single source still."
+          ],
+          "use_cases": [
+            "Look tests",
+            "Cheaper restyles"
+          ]
+        },
+        {
+          "id": "studio:img:krea 2 medium turbo i2i",
+          "label": "Krea 2 Medium Turbo (image-to-image)",
+          "modalities": [
+            "i2i"
+          ],
+          "tagline": "Fastest Krea still restyle",
+          "strengths": [
+            "Same image-to-image controls as Medium.",
+            "$0.015 per image."
+          ],
+          "weaknesses": [
+            "Single source still."
+          ],
+          "use_cases": [
+            "Quick restyle passes"
           ]
         },
         {
@@ -917,16 +974,16 @@
           ]
         },
         {
-          "id": "studio:img:qwen image 3",
-          "label": "Qwen Image 3 (edit)",
+          "id": "studio:img:qwen image 3.5",
+          "label": "Qwen Image 3.5 (edit)",
           "modalities": [
             "i2i",
             "r2i"
           ],
           "tagline": "Best for editing type and faces",
           "strengths": [
-            "1\u20133 refs. Faces, type, signage.",
-            "$0.04 @1K \u00b7 $0.075 @2K."
+            "1\u201310 refs. Faces, type, signage.",
+            "$0.008 per input plus $0.012 @1K \u00b7 $0.024 @2K."
           ],
           "weaknesses": [
             "Not the staging workhorse."
@@ -2478,24 +2535,64 @@
           ]
         },
         {
-          "id": "audio:lyria 3.5",
-          "label": "Lyria 3.5",
+          "id": "audio:lyria 4",
+          "label": "Lyria 4",
           "modalities": [
             "music"
           ],
           "tagline": "Newest Google music \u2014 flat $0.10",
           "strengths": [
-            "Fal google/lyria-3.5. One prompt: style, then lyrics when sung.",
-            "Optional source still as image_url.",
+            "Fal google/lyria-4. One prompt: style, then lyrics when sung.",
+            "Length steered in the prompt, about 45 seconds to 5 minutes.",
             "Est. $0.10 per generation."
           ],
           "weaknesses": [
-            "Length is model-chosen and prompt-steered, not a duration API field.",
+            "No duration API field and no source still.",
             "Instrumental runs omit the Lyrics block."
           ],
           "use_cases": [
             "A full song from style and lyrics",
-            "Mood from a still"
+            "Instrumental beds"
+          ]
+        },
+        {
+          "id": "audio:mureka 9.6 song",
+          "label": "Mureka 9.6 Song",
+          "modalities": [
+            "music"
+          ],
+          "tagline": "Mureka song with optional lyrics",
+          "strengths": [
+            "Prompt is enough. Lyrics go in a separate field when sung.",
+            "Duration 120\u2013300s. $0.15 with lyrics, $0.50 from a prompt alone."
+          ],
+          "weaknesses": [
+            "No streaming route in this app.",
+            "Shorter than 120s is clamped up."
+          ],
+          "use_cases": [
+            "Full songs",
+            "Prompt-only song sketches"
+          ]
+        },
+        {
+          "id": "audio:mureka 9.6 instrumental",
+          "label": "Mureka 9.6 Instrumental",
+          "modalities": [
+            "music"
+          ],
+          "tagline": "Mureka instrumental bed",
+          "strengths": [
+            "Prompt-only instrumental.",
+            "Duration 120\u2013300s. Est. $0.15 per track."
+          ],
+          "weaknesses": [
+            "No vocals or lyrics field.",
+            "Shorter than 120s is clamped up."
+          ],
+          "use_cases": [
+            "Listing beds",
+            "Underscore"
           ]
         },
         {
@@ -3674,8 +3771,8 @@
       ]
     },
     {
-      "id": "vision:qwen image 3 t2i",
-      "label": "Qwen Image 3",
+      "id": "vision:qwen image 3.5 t2i",
+      "label": "Qwen Image 3.5",
       "modalities": [
         "t2i"
       ],
@@ -3683,11 +3780,11 @@
       "strengths": [
         "Multilingual text in-image, up to 2K.",
         "Faces and packaging/signage.",
-        "Est. $0.04 @1K / $0.075 @2K."
+        "Est. $0.012 @1K / $0.024 @2K."
       ],
       "weaknesses": [
         "Not the photoreal listing king (use Flux / Seedream).",
-        "Newer SKU \u2014 watch edge cases."
+        "No negative prompt on this version."
       ],
       "use_cases": [
         "For-sale signs",
@@ -3977,16 +4074,16 @@
       ]
     },
     {
-      "id": "studio:img:qwen image 3",
-      "label": "Qwen Image 3 (edit)",
+      "id": "studio:img:qwen image 3.5",
+      "label": "Qwen Image 3.5 (edit)",
       "modalities": [
         "i2i",
         "r2i"
       ],
       "tagline": "Best for editing type and faces",
       "strengths": [
-        "1\u20133 refs. Faces, type, signage.",
-        "$0.04 @1K \u00b7 $0.075 @2K."
+        "1\u201310 refs. Faces, type, signage.",
+        "$0.008 per input plus $0.012 @1K \u00b7 $0.024 @2K."
       ],
       "weaknesses": [
         "Not the staging workhorse."
@@ -3995,6 +4092,63 @@
         "Rewrite a sign",
         "Headshot cleanup",
         "Label/packaging edits"
+      ]
+    },
+    {
+      "id": "studio:img:krea 2 large i2i",
+      "label": "Krea 2 Large (image-to-image)",
+      "modalities": [
+        "i2i"
+      ],
+      "tagline": "Best Krea still restyle",
+      "strengths": [
+        "prompt plus one image_url.",
+        "Strength, aspect, creativity, seed.",
+        "$0.060 per image."
+      ],
+      "weaknesses": [
+        "Single source still."
+      ],
+      "use_cases": [
+        "Restyle a plate",
+        "Change lighting"
+      ]
+    },
+    {
+      "id": "studio:img:krea 2 medium i2i",
+      "label": "Krea 2 Medium (image-to-image)",
+      "modalities": [
+        "i2i"
+      ],
+      "tagline": "Faster Krea still restyle",
+      "strengths": [
+        "Same image-to-image controls as Large.",
+        "$0.030 per image."
+      ],
+      "weaknesses": [
+        "Single source still."
+      ],
+      "use_cases": [
+        "Look tests",
+        "Cheaper restyles"
+      ]
+    },
+    {
+      "id": "studio:img:krea 2 medium turbo i2i",
+      "label": "Krea 2 Medium Turbo (image-to-image)",
+      "modalities": [
+        "i2i"
+      ],
+      "tagline": "Fastest Krea still restyle",
+      "strengths": [
+        "Same image-to-image controls as Medium.",
+        "$0.015 per image."
+      ],
+      "weaknesses": [
+        "Single source still."
+      ],
+      "use_cases": [
+        "Quick restyle passes"
       ]
     },
     {
@@ -4925,6 +5079,67 @@
       "use_cases": [
         "Match VO to a talking head",
         "Fix mouth on a take"
+      ]
+    },
+    {
+      "id": "audio:lyria 4",
+      "label": "Lyria 4",
+      "modalities": [
+        "music"
+      ],
+      "tagline": "Newest Google music \u2014 flat $0.10",
+      "strengths": [
+        "Fal google/lyria-4. One prompt: style, then lyrics when sung.",
+        "Length steered in the prompt, about 45 seconds to 5 minutes.",
+        "Est. $0.10 per generation."
+      ],
+      "weaknesses": [
+        "No duration API field and no source still.",
+        "Instrumental runs omit the Lyrics block."
+      ],
+      "use_cases": [
+        "A full song from style and lyrics",
+        "Instrumental beds"
+      ]
+    },
+    {
+      "id": "audio:mureka 9.6 song",
+      "label": "Mureka 9.6 Song",
+      "modalities": [
+        "music"
+      ],
+      "tagline": "Mureka song with optional lyrics",
+      "strengths": [
+        "Prompt is enough. Lyrics go in a separate field when sung.",
+        "Duration 120\u2013300s. $0.15 with lyrics, $0.50 from a prompt alone."
+      ],
+      "weaknesses": [
+        "No streaming route in this app.",
+        "Shorter than 120s is clamped up."
+      ],
+      "use_cases": [
+        "Full songs",
+        "Prompt-only song sketches"
+      ]
+    },
+    {
+      "id": "audio:mureka 9.6 instrumental",
+      "label": "Mureka 9.6 Instrumental",
+      "modalities": [
+        "music"
+      ],
+      "tagline": "Mureka instrumental bed",
+      "strengths": [
+        "Prompt-only instrumental.",
+        "Duration 120\u2013300s. Est. $0.15 per track."
+      ],
+      "weaknesses": [
+        "No vocals or lyrics field.",
+        "Shorter than 120s is clamped up."
+      ],
+      "use_cases": [
+        "Listing beds",
+        "Underscore"
       ]
     },
     {

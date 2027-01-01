@@ -75,6 +75,9 @@ SUPERSEDED: dict[str, str] = {
     "bytedance/seedance-2.0/fast/image-to-video": "bytedance/seedance-2.5/flash/image-to-video",
     "bytedance/seedance-2.0/fast/reference-to-video": "bytedance/seedance-2.5/reference-to-video",
     "fal-ai/minimax/hailuo-02/standard/image-to-video": "minimax/h3/image-to-video",
+    # Qwen Image 3 -> 3.5
+    "alibaba/qwen-image-3/text-to-image": "alibaba/qwen-image-3.5/text-to-image",
+    "alibaba/qwen-image-3/edit": "alibaba/qwen-image-3.5/edit",
     # Voice / music
     "fal-ai/elevenlabs/tts/eleven-v3": "elevenlabs/tts/eleven-v4",
     "fal-ai/elevenlabs/tts/turbo-v2.5": "elevenlabs/tts/eleven-v4-turbo",
@@ -83,6 +86,7 @@ SUPERSEDED: dict[str, str] = {
     "fal-ai/elevenlabs/music": "elevenlabs/music/v2.5",
     "fal-ai/lyria2": "google/lyria-3.5",
     "fal-ai/lyria3/pro": "google/lyria-3.5",
+    "google/lyria-3.5": "google/lyria-4",
     "fal-ai/minimax-music/v2.6": "minimax/music-3",
     # Removed 18 Dec 2026. The live Gemini Flash TTS id.
     "fal-ai/gemini-3.1-flash-tts": "google/gemini-3.8-flash-tts",

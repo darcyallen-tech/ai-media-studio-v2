@@ -213,6 +213,61 @@ MUSIC_MODELS: dict[str, AudioSpec] = {
         pricing_mode="flat_per_track",
         extra_defaults={"output_format": "mp3_48000_192"},
     ),
+    "lyria 4": AudioSpec(
+        key="lyria 4",
+        label="Lyria 4",
+        category="music",
+        endpoint="google/lyria-4",
+        cost_estimate_usd=0.10,
+        notes=(
+            "Google Lyria 4 on fal. One prompt (style, then lyrics when sung). "
+            "Length is steered in the prompt, about 45 seconds to 5 minutes. "
+            "Est. $0.10 per generation, regardless of duration or format."
+        ),
+        supports_duration=True,
+        duration_min_s=45.0,
+        duration_max_s=300.0,
+        duration_default_s=60.0,
+        pricing_mode="flat_per_track",
+        max_prompt_chars=5000,
+        extra_defaults={"output_format": "mp3"},
+    ),
+    "mureka 9.6 song": AudioSpec(
+        key="mureka 9.6 song",
+        label="Mureka 9.6 Song",
+        category="music",
+        endpoint="mureka/v9.6/generate/song",
+        cost_estimate_usd=0.50,
+        notes=(
+            "Mureka 9.6 song. Prompt is enough; lyrics are sent separately when sung. "
+            "Duration 120–300s when set. $0.15 with lyrics, $0.50 from a prompt alone."
+        ),
+        supports_duration=True,
+        duration_min_s=120.0,
+        duration_max_s=300.0,
+        duration_default_s=120.0,
+        pricing_mode="flat_per_track",
+        max_prompt_chars=2000,
+        extra_defaults={"output_format": "mp3", "num_outputs": 1},
+    ),
+    "mureka 9.6 instrumental": AudioSpec(
+        key="mureka 9.6 instrumental",
+        label="Mureka 9.6 Instrumental",
+        category="music",
+        endpoint="mureka/v9.6/generate/instrumental",
+        cost_estimate_usd=0.15,
+        notes=(
+            "Mureka 9.6 instrumental. Prompt only, no vocals. "
+            "Duration 120–300s when set. Est. $0.15 per track."
+        ),
+        supports_duration=True,
+        duration_min_s=120.0,
+        duration_max_s=300.0,
+        duration_default_s=120.0,
+        pricing_mode="flat_per_track",
+        max_prompt_chars=1024,
+        extra_defaults={"output_format": "mp3", "num_outputs": 1},
+    ),
     "lyria 3.5": AudioSpec(
         key="lyria 3.5",
         label="Lyria 3.5",
@@ -1015,8 +1070,8 @@ def retired_local_music_message(model_id: str | None) -> str | None:
         return None
     return (
         f"{label} ran on local Comfy, which was removed. "
-        "Pick a cloud music model (ElevenLabs Music v2.5, Lyria 3.5, "
-        "MiniMax Music 3, or Sonilo) and run again. Nothing was sent."
+        "Pick a cloud music model (ElevenLabs Music v2.5, Lyria 4, "
+        "Mureka 9.6, MiniMax Music 3, or Sonilo) and run again. Nothing was sent."
     )
 
 
@@ -1202,6 +1257,70 @@ def build_music_args(
             ms = int(max(spec.duration_min_s, min(spec.duration_max_s, duration_s)) * 1000)
             args["music_length_ms"] = ms
         args["force_instrumental"] = bool(instrumental)
+    elif endpoint == "google/lyria-4":
+        text = pack_style_lyrics(prompt, lyrics, instrumental=False)
+        if instrumental:
+            text = (prompt or "").strip()
+            note = "Instrumental only, no vocals, no lyrics."
+            if note not in text:
+                text = f"{text}\n\n{note}".strip() if text else note
+        if duration_s is not None:
+            try:
+                secs = int(round(max(spec.duration_min_s, min(spec.duration_max_s, float(duration_s)))))
+            except (TypeError, ValueError):
+                secs = int(spec.duration_default_s or 60)
+            if not re.search(
+                r"\b\d+\s*(s|sec|secs|second|seconds|min|mins|minute|minutes)\b",
+                text,
+                re.I,
+            ):
+                text = text.rstrip() + f"\n\nAbout {secs} seconds."
+        if spec.max_prompt_chars is not None and len(text) > spec.max_prompt_chars:
+            text = text[: max(0, spec.max_prompt_chars - 1)].rstrip() + "…"
+        args["prompt"] = text.strip()
+        args.setdefault("output_format", "mp3")
+        args.pop("image_url", None)
+    elif endpoint == "mureka/v9.6/generate/song":
+        lyrics_text = (lyrics or "").strip()
+        sung = (not instrumental) and bool(lyrics_text)
+        text = (prompt or "").strip()
+        if instrumental:
+            note = "Instrumental only, no vocals, no lyrics."
+            if note.lower() not in text.lower():
+                text = f"{text}\n\n{note}".strip() if text else note
+        cap = 1024 if sung else 2000
+        if len(text) > cap:
+            text = text[: max(0, cap - 1)].rstrip() + "…"
+        args["prompt"] = text
+        if sung:
+            args["lyrics"] = lyrics_text[:5000]
+        else:
+            args.pop("lyrics", None)
+            args.pop("styles", None)
+        if duration_s is not None:
+            try:
+                secs = int(round(float(duration_s)))
+            except (TypeError, ValueError):
+                secs = int(spec.duration_default_s or 120)
+            args["duration"] = max(120, min(300, secs))
+        args.setdefault("output_format", "mp3")
+        args.setdefault("num_outputs", 1)
+        args.pop("image_url", None)
+    elif endpoint == "mureka/v9.6/generate/instrumental":
+        text = (prompt or "").strip()
+        if len(text) > 1024:
+            text = text[:1023].rstrip() + "…"
+        args["prompt"] = text
+        args.pop("lyrics", None)
+        if duration_s is not None:
+            try:
+                secs = int(round(float(duration_s)))
+            except (TypeError, ValueError):
+                secs = int(spec.duration_default_s or 120)
+            args["duration"] = max(120, min(300, secs))
+        args.setdefault("output_format", "mp3")
+        args.setdefault("num_outputs", 1)
+        args.pop("image_url", None)
     elif endpoint == "google/lyria-3.5":
         text = pack_style_lyrics(prompt, lyrics, instrumental=False)
         if instrumental:

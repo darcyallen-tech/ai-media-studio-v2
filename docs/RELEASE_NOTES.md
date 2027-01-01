@@ -1,5 +1,9 @@
 # AI Media Studio V2 — release notes
 
+## Fal catalog (2027-01-01)
+
+Added: Mureka 9.6 song and instrumental (non-streaming), Krea 2 Large / Medium / Medium Turbo image-to-image, Qwen Image 3.5 text-to-image and edit, and Lyria 4. Qwen Image 3 and Lyria 3.5 stay callable and are superseded in the dropdowns. Streaming Mureka routes were left out. MiniMax H3 Reference to Video, GPT Image 2.6 Edit, and Fibo 2.0 Edit optional API updates did not need a request change.
+
 ## 2.0.0-rc9 (Windows, 2026-12-29)
 
 Windows zip: `AIMediaStudioV2-2.0.0-rc9-windows.zip`. Everything since 2.0.0-rc8 is included.

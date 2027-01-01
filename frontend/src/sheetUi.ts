@@ -1535,19 +1535,27 @@ export function isQwenDefaultAngleSlot(slot: string): boolean {
   return (QWEN_DEFAULT_ANGLE_SLOTS as readonly string[]).includes(slot);
 }
 
-/** Qwen Image 3 edit/R2I row if present in the list. */
+/** Qwen Image 3.5 edit/R2I row if present, else Qwen Image 3. */
 export function pickQwenImage3(
   rows: ModelRow[] | undefined | null,
 ): ModelRow | undefined {
   const list = Array.isArray(rows) ? rows : [];
-  return list.find((m) => {
+  const editRows = list.filter((m) => {
     const blob = `${m.id || ""} ${m.label || ""} ${m.endpoint || ""}`.toLowerCase();
-    if (blob.includes("t2i") || blob.includes("text-to-image")) return false;
+    return !(blob.includes("t2i") || blob.includes("text-to-image"));
+  });
+  const current = editRows.find((m) => {
+    const blob = `${m.id || ""} ${m.label || ""} ${m.endpoint || ""}`.toLowerCase();
+    return blob.includes("qwen image 3.5") || blob.includes("qwen-image-3.5");
+  });
+  if (current) return current;
+  return editRows.find((m) => {
+    const blob = `${m.id || ""} ${m.label || ""} ${m.endpoint || ""}`.toLowerCase();
     return blob.includes("qwen image 3") || blob.includes("qwen-image-3");
   });
 }
 
-/** Extra-angle R2I: Qwen Image 3 when listed, else the builder fallback. Cloud/fal only. */
+/** Extra-angle R2I: Qwen Image 3.5 when listed, else the builder fallback. Cloud/fal only. */
 export function extraAngleR2iRow(
   slot: string,
   rows: ModelRow[] | undefined | null,

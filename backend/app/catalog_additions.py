@@ -92,6 +92,30 @@ KLING45_DUR = ("3", "5", "8", "10", "15", "20", "30", "45")
 KLING45_RES = ("480p", "1080p")
 KLING45_ASPECTS = ("auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9")
 
+KREA2_I2I_ASPECTS = (
+    "Match source",
+    "1:1",
+    "4:3",
+    "3:2",
+    "16:9",
+    "2.35:1",
+    "4:5",
+    "3:4",
+    "2:3",
+    "9:16",
+)
+KREA2_I2I_API_ASPECTS = (
+    "1:1",
+    "4:3",
+    "3:2",
+    "16:9",
+    "2.35:1",
+    "4:5",
+    "3:4",
+    "2:3",
+    "9:16",
+)
+
 MUSE_IMAGE2_SIZES = (
     "landscape_16_9",
     "landscape_4_3",
@@ -430,6 +454,18 @@ _LIVE_COST: dict[str, dict[str, Any]] = {
     },
     "speridlabs/iris360-dev": {"cost_estimate_usd": 0.15, "still_cost_by_resolution": {}},
     "ideogram/v4.6/layerize": {"cost_estimate_usd": 0.13},
+    "krea/v2/large/image-to-image": {
+        "cost_estimate_usd": 0.06,
+        "still_cost_by_resolution": {},
+    },
+    "krea/v2/medium/image-to-image": {
+        "cost_estimate_usd": 0.03,
+        "still_cost_by_resolution": {},
+    },
+    "krea/v2/medium/turbo/image-to-image": {
+        "cost_estimate_usd": 0.015,
+        "still_cost_by_resolution": {},
+    },
     "lightricks/ltx-2.5/reframe": {
         "cost_estimate_usd": 1.00,
         "cost_per_second": 0.20,
@@ -2518,6 +2554,84 @@ def install_vision_models(
             supports_audio=False,
         ),
     )
+    put(
+        i2i,
+        vid(
+            key="krea 2 large i2i",
+            label="Krea 2 Large · Image→Image",
+            mode="image_to_image",
+            endpoint="krea/v2/large/image-to-image",
+            cost_estimate_usd=0.06,
+            notes=(
+                "Krea 2 Large image-to-image. prompt plus one image_url. "
+                "Strength 0–1. $0.060 per image, $0.065 with style references."
+            ),
+            image_field="image_url",
+            edit_model_key="krea 2 large i2i",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=KREA2_I2I_ASPECTS,
+            default_aspect="Match source",
+            resolution_choices=(),
+            default_resolution="",
+            supports_audio=False,
+            supports_strength=True,
+            max_refs=0,
+        ),
+    )
+    put(
+        i2i,
+        vid(
+            key="krea 2 medium i2i",
+            label="Krea 2 Medium · Image→Image",
+            mode="image_to_image",
+            endpoint="krea/v2/medium/image-to-image",
+            cost_estimate_usd=0.03,
+            notes=(
+                "Krea 2 Medium image-to-image. prompt plus one image_url. "
+                "Strength 0–1. $0.030 per image, $0.035 with style references."
+            ),
+            image_field="image_url",
+            edit_model_key="krea 2 medium i2i",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=KREA2_I2I_ASPECTS,
+            default_aspect="Match source",
+            resolution_choices=(),
+            default_resolution="",
+            supports_audio=False,
+            supports_strength=True,
+            max_refs=0,
+        ),
+    )
+    put(
+        i2i,
+        vid(
+            key="krea 2 medium turbo i2i",
+            label="Krea 2 Medium Turbo · Image→Image",
+            mode="image_to_image",
+            endpoint="krea/v2/medium/turbo/image-to-image",
+            cost_estimate_usd=0.015,
+            notes=(
+                "Krea 2 Medium Turbo image-to-image. prompt plus one image_url. "
+                "Strength 0–1. $0.015 per image, $0.0175 with style references."
+            ),
+            image_field="image_url",
+            edit_model_key="krea 2 medium turbo i2i",
+            duration_choices=(),
+            default_duration="",
+            duration_param="",
+            aspect_choices=KREA2_I2I_ASPECTS,
+            default_aspect="Match source",
+            resolution_choices=(),
+            default_resolution="",
+            supports_audio=False,
+            supports_strength=True,
+            max_refs=0,
+        ),
+    )
 
     # r2i stays empty; image edits above cover multi-still Muse.
     _ = r2i
@@ -2924,6 +3038,93 @@ def install_image_edits(models: dict[str, Any]) -> None:
                 "Splits one still into a background and object layers at 1K or 2K. "
                 "Prompt is optional. $0.04 per input image plus $0.03 per foreground layer, "
                 "capped at 30 foreground layers."
+            ),
+        )
+    )
+    put(
+        ImageEditModelSpec(
+            key="krea 2 large i2i",
+            label="Image · Krea 2 Large (image-to-image)",
+            endpoint="krea/v2/large/image-to-image",
+            image_field="image_url",
+            multi_image=False,
+            max_ref_images=1,
+            max_num_images=1,
+            aspect_ratio_param="aspect_ratio",
+            allowed_aspect_ratios=KREA2_I2I_API_ASPECTS,
+            default_aspect_ratio="1:1",
+            resolution_param=None,
+            image_size_param=None,
+            allowed_resolutions=(),
+            default_resolution="",
+            output_format_param=None,
+            cost_per_image=0.06,
+            extra_defaults={
+                "strength": 0.99,
+                "creativity": "medium",
+                "enable_safety_checker": True,
+            },
+            notes=(
+                "Krea 2 Large image-to-image. Required prompt and image_url. "
+                "Optional strength, aspect_ratio, creativity, seed. $0.060 per image."
+            ),
+        )
+    )
+    put(
+        ImageEditModelSpec(
+            key="krea 2 medium i2i",
+            label="Image · Krea 2 Medium (image-to-image)",
+            endpoint="krea/v2/medium/image-to-image",
+            image_field="image_url",
+            multi_image=False,
+            max_ref_images=1,
+            max_num_images=1,
+            aspect_ratio_param="aspect_ratio",
+            allowed_aspect_ratios=KREA2_I2I_API_ASPECTS,
+            default_aspect_ratio="1:1",
+            resolution_param=None,
+            image_size_param=None,
+            allowed_resolutions=(),
+            default_resolution="",
+            output_format_param=None,
+            cost_per_image=0.03,
+            extra_defaults={
+                "strength": 0.99,
+                "creativity": "medium",
+                "enable_safety_checker": True,
+            },
+            notes=(
+                "Krea 2 Medium image-to-image. Required prompt and image_url. "
+                "Optional strength, aspect_ratio, creativity, seed. $0.030 per image."
+            ),
+        )
+    )
+    put(
+        ImageEditModelSpec(
+            key="krea 2 medium turbo i2i",
+            label="Image · Krea 2 Medium Turbo (image-to-image)",
+            endpoint="krea/v2/medium/turbo/image-to-image",
+            image_field="image_url",
+            multi_image=False,
+            max_ref_images=1,
+            max_num_images=1,
+            aspect_ratio_param="aspect_ratio",
+            allowed_aspect_ratios=KREA2_I2I_API_ASPECTS,
+            default_aspect_ratio="1:1",
+            resolution_param=None,
+            image_size_param=None,
+            allowed_resolutions=(),
+            default_resolution="",
+            output_format_param=None,
+            cost_per_image=0.015,
+            extra_defaults={
+                "strength": 0.99,
+                "creativity": "medium",
+                "enable_safety_checker": True,
+            },
+            notes=(
+                "Krea 2 Medium Turbo image-to-image. Required prompt and image_url. "
+                "Optional strength, aspect_ratio, creativity, seed. $0.015 per image."
             ),
         )
     )

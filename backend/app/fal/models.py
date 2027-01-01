@@ -1287,6 +1287,32 @@ IMAGE_EDIT_MODELS: dict[str, ImageEditModelSpec] = {
             "Est. $0.04 @1K · $0.075 @2K."
         ),
     ),
+    "qwen image 3.5": ImageEditModelSpec(
+        key="qwen image 3.5",
+        label="Image · Qwen Image 3.5 (edit)",
+        endpoint="alibaba/qwen-image-3.5/edit",
+        image_field="image_urls",
+        multi_image=True,
+        max_ref_images=10,
+        max_num_images=6,
+        resolution_param=None,
+        image_size_param="image_size",
+        allowed_resolutions=("1K", "2K"),
+        default_resolution="1K",
+        max_resolution="2K",
+        aspect_ratio_param=None,
+        default_output_format="png",
+        cost_per_image=0.02,
+        resolution_cost_mult={"1K": 1.0, "2K": 1.6, "1k": 1.0, "2k": 1.6},
+        extra_defaults={
+            "enable_prompt_expansion": True,
+            "enable_safety_checker": True,
+        },
+        notes=(
+            "Qwen Image 3.5 edit — 1–10 refs. Faces, type, signage. "
+            "Est. $0.008 per input plus $0.012 @1K · $0.024 @2K."
+        ),
+    ),
     "fibo edit 1.5": ImageEditModelSpec(
         key="fibo edit 1.5",
         label="Image · Fibo Edit 1.5",
@@ -2681,7 +2707,23 @@ _ALIASES: dict[str, str] = {
     "qwen image 3 (edit)": "qwen image 3",
     "image · qwen image 3 (edit)": "qwen image 3",
     "alibaba/qwen-image-3/edit": "qwen image 3",
-    "qwen": "qwen image 3",
+    "qwen image 3.5": "qwen image 3.5",
+    "qwen image 3.5 (edit)": "qwen image 3.5",
+    "image · qwen image 3.5 (edit)": "qwen image 3.5",
+    "alibaba/qwen-image-3.5/edit": "qwen image 3.5",
+    "qwen": "qwen image 3.5",
+    "krea 2 large i2i": "krea 2 large i2i",
+    "krea 2 large": "krea 2 large i2i",
+    "image · krea 2 large (image-to-image)": "krea 2 large i2i",
+    "krea/v2/large/image-to-image": "krea 2 large i2i",
+    "krea 2 medium i2i": "krea 2 medium i2i",
+    "krea 2 medium": "krea 2 medium i2i",
+    "image · krea 2 medium (image-to-image)": "krea 2 medium i2i",
+    "krea/v2/medium/image-to-image": "krea 2 medium i2i",
+    "krea 2 medium turbo i2i": "krea 2 medium turbo i2i",
+    "krea 2 medium turbo": "krea 2 medium turbo i2i",
+    "image · krea 2 medium turbo (image-to-image)": "krea 2 medium turbo i2i",
+    "krea/v2/medium/turbo/image-to-image": "krea 2 medium turbo i2i",
     "flux 2 pro": "flux 2 pro",
     "flux 2 pro (edit)": "flux 2 pro",
     "image · flux 2 pro (edit)": "flux 2 pro",
@@ -2999,7 +3041,11 @@ def model_dropdown_choices() -> list[str]:
         "mai image 2.7",
         "nano banana pro",
         "nano banana 2",
+        "qwen image 3.5",
         "qwen image 3",
+        "krea 2 large i2i",
+        "krea 2 medium i2i",
+        "krea 2 medium turbo i2i",
         "seedream 5 pro",
         "flux 2 flex",
         "flux kontext pro",
@@ -3379,7 +3425,7 @@ def build_edit_arguments(
             }
             q_s = str(q_in or "high").strip().lower()
             args["quality"] = q_allowed.get(q_s) or spec.default_resolution or "high"
-        elif "qwen-image-3" in ep:
+        elif "qwen-image-3.5" in ep or "qwen-image-3" in ep:
             from app.vision_registry import map_t2i_image_size, qwen_t2i_image_size
 
             asp = str(
@@ -3399,6 +3445,24 @@ def build_edit_arguments(
             if not enum:
                 enum = "portrait_16_9"
             args[spec.image_size_param] = qwen_t2i_image_size(enum, res)
+            if "qwen-image-3.5" in ep:
+                args.pop("negative_prompt", None)
+        elif "krea/v2/" in ep and "image-to-image" in ep:
+            args.pop("num_images", None)
+            args.pop("output_format", None)
+            args.pop("resolution", None)
+            args.pop("image_size", None)
+            args.pop("negative_prompt", None)
+            strength_raw = args.get("strength")
+            if strength_raw is None:
+                args["strength"] = float(spec.extra_defaults.get("strength", 0.99))
+            else:
+                try:
+                    args["strength"] = max(0.0, min(1.0, float(strength_raw)))
+                except (TypeError, ValueError):
+                    args["strength"] = 0.99
+                    notes.append("strength was not a number; using 0.99.")
+            args.setdefault("creativity", spec.extra_defaults.get("creativity", "medium"))
         else:
             size = (
                 params.get("image_size")
@@ -3691,6 +3755,8 @@ def build_edit_arguments(
         res = str(args.get("resolution") or spec.default_resolution or "auto").strip()
         allowed = {a.lower(): a for a in (spec.allowed_resolutions or ("auto", "1K", "2K"))}
         args["resolution"] = allowed.get(res.lower(), "auto")
+    elif "qwen-image-3.5" in ep:
+        args.pop("negative_prompt", None)
 
     return args, notes
 
