@@ -602,6 +602,33 @@ T2I_MODELS: dict[str, VisionModelSpec] = {
             "enable_safety_checker": True,
         },
     ),
+    "qwen image 3.5 t2i": VisionModelSpec(
+        key="qwen image 3.5 t2i",
+        label="Qwen Image 3.5 (T2I)",
+        mode="text_to_image",
+        endpoint="alibaba/qwen-image-3.5/text-to-image",
+        cost_estimate_usd=0.012,
+        notes=(
+            "Qwen Image 3.5 — faces, type, signage, multilingual text. "
+            "Up to 2K. Est. $0.012 @1K · $0.024 @2K."
+        ),
+        duration_choices=(),
+        default_duration="",
+        aspect_choices=T2I_ASPECT_CHOICES,
+        default_aspect="16:9 landscape",
+        resolution_choices=("1K", "2K"),
+        default_resolution="1K",
+        supports_audio=False,
+        supports_negative=False,
+        max_num_images=6,
+        still_cost_by_resolution={"1K": 0.012, "2K": 0.024, "1k": 0.012, "2k": 0.024},
+        extra_defaults={
+            "num_images": 1,
+            "output_format": "png",
+            "enable_prompt_expansion": True,
+            "enable_safety_checker": True,
+        },
+    ),
     # --- Nano Banana family ---
     "nano banana t2i": VisionModelSpec(
         key="nano banana t2i",
@@ -1242,6 +1269,37 @@ I2I_MODELS: dict[str, VisionModelSpec] = {
         image_field="image_urls",
         edit_model_key="qwen image 3",
         supports_strength=False,
+        extra_defaults={
+            "num_images": 1,
+            "output_format": "png",
+            "enable_prompt_expansion": True,
+            "enable_safety_checker": True,
+        },
+    ),
+    "qwen image 3.5 i2i": VisionModelSpec(
+        key="qwen image 3.5 i2i",
+        label="Qwen Image 3.5 (edit)",
+        mode="image_to_image",
+        endpoint="alibaba/qwen-image-3.5/edit",
+        cost_estimate_usd=0.02,
+        notes=(
+            "Qwen Image 3.5 edit — 1–10 refs. Strong faces, type, and signage. "
+            "Est. $0.008 per input plus $0.012 @1K · $0.024 @2K."
+        ),
+        duration_choices=(),
+        default_duration="",
+        aspect_choices=I2I_ASPECT_CHOICES,
+        default_aspect="Match source",
+        resolution_choices=("1K", "2K"),
+        default_resolution="1K",
+        supports_audio=False,
+        supports_negative=False,
+        max_refs=9,
+        image_field="image_urls",
+        edit_model_key="qwen image 3.5",
+        supports_strength=False,
+        max_num_images=6,
+        still_cost_by_resolution={"1K": 0.02, "2K": 0.032, "1k": 0.02, "2k": 0.032},
         extra_defaults={
             "num_images": 1,
             "output_format": "png",
@@ -2253,6 +2311,34 @@ R2I_MODELS: dict[str, VisionModelSpec] = {
         max_refs=3,
         image_field="image_urls",
         edit_model_key="qwen image 3",
+        extra_defaults={
+            "num_images": 1,
+            "output_format": "png",
+            "enable_prompt_expansion": True,
+            "enable_safety_checker": True,
+        },
+    ),
+    "qwen image 3.5 r2i": VisionModelSpec(
+        key="qwen image 3.5 r2i",
+        label="Qwen Image 3.5 · R2I",
+        mode="reference_to_image",
+        endpoint="alibaba/qwen-image-3.5/edit",
+        cost_estimate_usd=0.02,
+        notes=(
+            "Build a still from 1–10 identity/style/signage refs. "
+            "Strong type and faces. Est. $0.008 per input plus $0.012 @1K · $0.024 @2K."
+        ),
+        duration_choices=(),
+        default_duration="",
+        aspect_choices=I2I_ASPECT_CHOICES,
+        default_aspect="Match source",
+        resolution_choices=("1K", "2K"),
+        default_resolution="1K",
+        supports_audio=False,
+        supports_negative=False,
+        max_refs=10,
+        image_field="image_urls",
+        edit_model_key="qwen image 3.5",
         extra_defaults={
             "num_images": 1,
             "output_format": "png",
@@ -3686,6 +3772,12 @@ def estimate_vision_cost(
             if unit is not None:
                 return round(max(0.01, unit * n), 4)
         res = (resolution or spec.default_resolution or "").lower()
+        if "qwen-image-3.5" in ep_still:
+            if "edit" in ep_still:
+                unit = 0.032 if res in ("2k", "2048") else 0.02
+            else:
+                unit = 0.024 if res in ("2k", "2048") else 0.012
+            return round(max(0.01, unit * n), 3)
         if "qwen-image-3" in ep_still:
             unit = 0.075 if res in ("2k", "2048") else 0.04
             return round(max(0.01, unit * n), 3)
@@ -4040,7 +4132,7 @@ def build_vision_arguments(
         elif "seedream" in ep or "bytedance" in ep:
             # Seedream T2I: image_size preset or auto_2K / auto_4K
             args["image_size"] = size
-        elif "qwen-image-3" in ep:
+        elif "qwen-image-3.5" in ep or "qwen-image-3" in ep:
             args["image_size"] = qwen_t2i_image_size(size, res)
         elif "recraft/v4" in ep:
             args["image_size"] = size
